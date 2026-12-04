@@ -189,7 +189,8 @@ router.get("/operations/promos", async (_req, res) => {
   );
   const names = await db.all(
     `SELECT t.promo_id,u.id,u.first_name,u.last_name,u.phone FROM platform_promo_users t
-     JOIN users u ON u.id=t.user_id WHERE t.promo_id IN (SELECT id FROM platform_promos ORDER BY id DESC LIMIT 500)
+     JOIN users u ON u.id=t.user_id
+     JOIN (SELECT id FROM platform_promos ORDER BY id DESC LIMIT 500) recent_promos ON recent_promos.id=t.promo_id
      ORDER BY t.promo_id, u.id LIMIT 5000`,
   );
   const targets = new Map();

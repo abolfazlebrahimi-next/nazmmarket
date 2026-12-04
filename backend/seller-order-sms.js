@@ -33,7 +33,12 @@ export function sellerOrderMessage(order) {
 export async function notifySellerOrder(db, sellerId, order) {
   const config = smsConfig();
   if (!config) {
-    console.warn("[seller-order-sms] not configured");
+    const missing = ["MELIPAYAMAK_ORDER_SMS_URL", "MELIPAYAMAK_ORDER_SMS_FROM"]
+      .filter((name) => !process.env[name]?.trim());
+    console.warn("[seller-order-sms] not configured", {
+      reason: missing.length ? "missing_environment_variables" : "invalid_simple_api_url",
+      missing,
+    });
     return false;
   }
   try {
