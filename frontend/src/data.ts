@@ -1,3 +1,4 @@
+import { addressInServiceArea } from "../../shared/serviceArea.mjs";
 import type { LucideIcon } from "lucide-react";
 import {
   Apple,
@@ -266,10 +267,9 @@ export function cityOfAddress(a?: Address | null): string {
   return "";
 }
 
-/** نشانی بدون شهر/ناشناخته برای سازگاری قدیمی مجاز فرض می‌شود. */
+/** نشانی باید مختصات معتبر داخل محدودهٔ سرویس داشته باشد. */
 export function inDeliveryZone(a?: Address | null): boolean {
-  const c = cityOfAddress(a);
-  return !c || ZONE_CITIES.includes(c);
+  return addressInServiceArea(a);
 }
 
 export const discountOf = (p: Product) =>

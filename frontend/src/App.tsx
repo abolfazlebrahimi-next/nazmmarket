@@ -753,6 +753,7 @@ export default function App() {
   };
 
   const go = (v: View) => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setMenuOpen(false);
     if (v === "cart" && isDesktop()) {
       setCartDrawer(true);
@@ -1031,6 +1032,11 @@ export default function App() {
       </div>
     );
   else content = <HomePage c={c} />;
+
+  const catalogBlocked = selectedAddress && !inDeliveryZone(selectedAddress) && (
+    sub ? ["store", "stores", "category", "search", "favorites"].includes(sub.name) : view === "easy"
+  );
+  if (catalogBlocked) content = <HomePage c={c} />;
 
   const navItems: { key: View; label: string; active: boolean }[] = [
     { key: "home", label: "خانه", active: !sub && view === "home" },

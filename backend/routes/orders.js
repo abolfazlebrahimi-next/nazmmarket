@@ -3,7 +3,7 @@ import { notifySellerOrder } from "../seller-order-sms.js";
 import { readDeliveryCode } from "../trip-security.js";
 import { firstOffer } from "../product-rules.js";
 import { recordOrderEvent } from "../order-workflow.js";
-import { isZoneCity, resolveCity } from "../zones.js";
+import { serviceCity, addressInServiceArea } from "../../shared/serviceArea.mjs";
 import { Router } from "express";
 import crypto from "node:crypto";
 import { db, mapOrder, walletMovement } from "../db.js";
@@ -91,6 +91,8 @@ router.post("/delivery/quote", requireAuth, async (req, res) => {
     "SELECT * FROM addresses WHERE id=? AND user_id=?",
     [Number(req.body.addressId) || 0, req.user.id],
   );
+  if (!addressInServiceArea(address))
+    return res.status(422).json({ error: { code: "out_of_zone", message: "نشانی خارج از محدوده است؛ موقعیت معتبر روی نقشه انتخاب کنید." } });
   let weightKg = 0;
   for (const [id, qty] of Object.entries(req.body.items || {})) {
     const p = await db.get(
@@ -266,13 +268,8 @@ router.post("/orders", requireAuth, async (req, res) => {
       });
     // محدودهٔ ارسال: نظرآباد، آبیک و هشتگرد؛ سفارش خارج از این سه شهر
     // پذیرفته نمی‌شود («خارج از محدوده»).
-    const addressCity =
-      deliveryMode === "pickup"
-        ? ""
-        : String(addressRow?.city ?? "").trim() ||
-          resolveCity(addressText, addressRow?.lat, addressRow?.lng) ||
-          "";
-    if (deliveryMode !== "pickup" && !isZoneCity(addressCity))
+    const addressCity = deliveryMode === "pickup" ? "" : serviceCity(addressRow?.lat, addressRow?.lng) || "";
+    if (deliveryMode !== "pickup" && !addressInServiceArea(addressRow))
       return res.status(422).json({
         error: {
           code: "out_of_zone",
@@ -291,7 +288,7 @@ router.post("/orders", requireAuth, async (req, res) => {
     const payment = body.payment === "wallet" ? "wallet" : "cash",
       id = `NM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const createdAt = new Date().toISOString(),
-      slot = String(body.slot ?? "ارسال فوری").slice(0, 60);
+      slot = deliveryMode === "pickup" ? "دریافت حضوری" : "ارسال فوری";
     const row = await db.transaction(async (tx) => {
       // Serialize simultaneous first orders for this account so the one-time offer cannot be redeemed twice.
       const account = await tx.get(

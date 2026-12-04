@@ -12,7 +12,6 @@ import {
   Trash2,
   Wallet,
   X,
-  Zap,
 } from "lucide-react";
 import {
   BackButton,
@@ -391,11 +390,11 @@ export function CheckoutView({ c }: { c: AppCtx }) {
   const [step, setStep] = useState<CheckoutStep>(
     needsStore ? "store" : "address",
   );
-  const [slot, setSlot] = useState("now");
   const [payment, setPayment] = useState<"online" | "cash" | "wallet">("cash");
   const [codeInput, setCodeInput] = useState("");
   const [placing, setPlacing] = useState(false);
   const pickup = c.orderDeliveryMode === "pickup";
+  const deliveryBlocked = !pickup && !inDeliveryZone(c.selectedAddress);
 
   const items = Object.entries(c.cart.items)
     .map(([id, qty]) => {
@@ -430,9 +429,10 @@ export function CheckoutView({ c }: { c: AppCtx }) {
       return c.toast(
         "موجودی کیف پول کافی نیست؛ روش پرداخت دیگری را انتخاب کنید.",
       );
+    if (deliveryBlocked) return c.toast("نشانی خارج از محدوده است؛ موقعیت معتبر روی نقشه انتخاب کنید.");
     setPlacing(true);
     await c.placeOrder({
-      slot: slot === "now" ? (pickup ? "دریافت حضوری" : "ارسال فوری") : slot,
+      slot: pickup ? "دریافت حضوری" : "ارسال فوری",
       payment,
       deliveryMode: c.orderDeliveryMode,
     });
@@ -560,51 +560,9 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 <Timer className="h-4.5 w-4.5 text-brand" />{" "}
                 {pickup ? "زمان مراجعه" : "زمان تحویل"}
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSlot("now")}
-                  aria-pressed={slot === "now"}
-                  className={`rounded-2xl border p-3 text-right transition ${slot === "now" ? "border-brand bg-brand-soft" : "border-line"}`}
-                >
-                  <p className="flex items-center gap-1 text-[12px] font-black text-ink">
-                    <Zap className="h-3.5 w-3.5 text-brand" />{" "}
-                    {pickup ? "در اولین فرصت" : "ارسال فوری"}
-                  </p>
-                  <p className="mt-1 text-[10px] font-medium text-muted">
-                    تا {pd(c.cartStore?.minutes ?? 45)} دقیقه دیگر
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSlot("۱۲ تا ۱۴")}
-                  aria-pressed={slot !== "now"}
-                  className={`rounded-2xl border p-3 text-right transition ${slot !== "now" ? "border-brand bg-brand-soft" : "border-line"}`}
-                >
-                  <p className="flex items-center gap-1 text-[12px] font-black text-ink">
-                    <Timer className="h-3.5 w-3.5 text-brand" /> زمان‌بندی‌شده
-                  </p>
-                  <p className="mt-1 text-[10px] font-medium text-muted">
-                    انتخاب بازه
-                  </p>
-                </button>
-              </div>
-              {slot !== "now" && (
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {["۱۲ تا ۱۴", "۱۴ تا ۱۶", "۱۶ تا ۱۸", "۱۸ تا ۲۰"].map(
-                    (s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setSlot(s)}
-                        className={`min-w-0 rounded-xl px-1 py-2 text-[11px] font-extrabold transition ${slot === s ? "bg-ink text-white" : "bg-[#f4f3f0] text-ink"}`}
-                      >
-                        {s}
-                      </button>
-                    ),
-                  )}
-                </div>
-              )}
+              <p className="mt-3 rounded-2xl bg-brand-soft p-3 text-[12px] font-bold text-brand">
+                {pickup ? "دریافت در اولین فرصت" : "ارسال فوری پس از تأیید فروشگاه"}
+              </p>
             </div>
 
               {!pickup &&
@@ -633,6 +591,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                     );
                   setStep("done");
                 }}
+                disabled={deliveryBlocked}
                 className="flex-1 rounded-2xl bg-brand py-3.5 text-[13px] font-black text-white shadow-lg shadow-brand/30 transition active:scale-[0.99]"
               >
                 ادامه: پایان خرید
@@ -655,11 +614,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 </p>
                 <p>
                   زمان:{" "}
-                  {slot === "now"
-                    ? pickup
-                      ? "دریافت در اولین فرصت"
-                      : "ارسال فوری"
-                    : slot}
+                  {pickup ? "دریافت در اولین فرصت" : "ارسال فوری"}
                 </p>
               </div>
 
@@ -896,7 +851,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
             <button
               type="button"
               onClick={submit}
-              disabled={placing}
+              disabled={placing || deliveryBlocked}
               className="w-full rounded-2xl bg-brand py-4 text-[14px] font-black text-white shadow-lg shadow-brand/40 transition enabled:active:scale-[0.99] disabled:opacity-60"
             >
               {placing ? "در حال ثبت سفارش..." : "ثبت سفارش"}

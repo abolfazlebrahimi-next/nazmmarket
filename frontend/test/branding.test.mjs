@@ -14,3 +14,17 @@ test('customer branding uses blue actions, orange promotions and the new logo', 
  for (const file of ['logo', 'speed', 'icon'])
   await access(new URL(`../public/branding/nazarabad-shop-${file}.png`, import.meta.url));
 });
+
+test('floating phone labels inherit the customer brand instead of hard-coded green', async () => {
+ const shared = await read('../../shared/formValidation.ts');
+ assert.match(shared, /color: var\(--color-brand, #16865b\)/);
+});
+
+test('checkout removes scheduled windows and blocks final submission outside coverage', async () => {
+ const checkout = await read('../src/pages/CartFlow.tsx');
+ assert.doesNotMatch(checkout, /انتخاب بازه|setSlot|۱۲ تا ۱۴/);
+ assert.match(checkout, /disabled=\{placing \|\| deliveryBlocked\}/);
+ assert.match(checkout, /if \(deliveryBlocked\) return/);
+ const app = await read('../src/App.tsx');
+ assert.match(app, /const go = \(v: View\) => \{\s*window.scrollTo\(\{ top: 0, behavior: "smooth" \}\)/);
+});
