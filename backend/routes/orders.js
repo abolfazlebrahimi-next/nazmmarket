@@ -557,7 +557,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
         message: "این سفارش دیگر قابل لغو نیست.",
       },
     });
-  const seller = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     const changed = await tx.run(
       "UPDATE orders SET status=0 WHERE id=? AND user_id=? AND status=1",
       [row.id, req.user.id],
@@ -593,12 +593,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
         row.id,
       ]);
     }
-    return tx.get(
-      "SELECT s.seller_id FROM stores s JOIN orders o ON o.store_id=s.id WHERE o.id=?",
-      [row.id],
-    );
   });
-  await notifySellerOrder(db, seller?.seller_id, row, "cancelled");
   res.json({ order: mapOrder({ ...row, status: 0 }) });
 });
 export default router;

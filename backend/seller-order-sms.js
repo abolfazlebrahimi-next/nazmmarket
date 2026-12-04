@@ -15,24 +15,22 @@ function smsConfig() {
   }
 }
 
-export function sellerOrderMessage(order, event = "placed") {
+export function sellerOrderMessage(order) {
   const items = typeof order.items === "string" ? JSON.parse(order.items) : order.items;
   return [
     "فروشنده عزیز",
-    event === "cancelled" ? "سفارش لغو شد" : "سفارش جدید دارید",
+    "سفارش جدید دارید",
     `شماره سفارش: ${order.id}`,
     ...items.map((item) => `${item.qty} عدد ${item.name}`),
     `مبلغ نهایی سفارش: ${Number(order.total).toLocaleString("fa-IR")} تومان`,
-    event === "cancelled"
-      ? "این سفارش لغو شده است؛ لطفاً آن را آماده یا ارسال نکنید."
-      : "لطفاً سفارش را در پنل فروشنده تأیید کنید.",
+    "لطفاً سفارش را در پنل فروشنده تأیید کنید.",
     "💙",
   ].join("\n");
 }
 
 // Called only after the order transaction commits. Notification failures must
 // never turn a successfully placed/paid order into an API error or retry it.
-export async function notifySellerOrder(db, sellerId, order, event = "placed") {
+export async function notifySellerOrder(db, sellerId, order) {
   const config = smsConfig();
   if (!config) {
     const missing = ["MELIPAYAMAK_ORDER_SMS_URL", "MELIPAYAMAK_ORDER_SMS_FROM"]
@@ -49,7 +47,7 @@ export async function notifySellerOrder(db, sellerId, order, event = "placed") {
     const response = await fetch(config.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ from: config.from, to: seller.phone, text: sellerOrderMessage(order, event) }),
+      body: JSON.stringify({ from: config.from, to: seller.phone, text: sellerOrderMessage(order) }),
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
