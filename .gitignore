@@ -1,0 +1,16 @@
+**/node_modules/
+**/dist/
+**/*.tsbuildinfo
+backend/.env
+backend/.env.local
+.env
+.env.local
+backend/data-legacy/
+backend/uploads/
+*.log
+.DS_Store
+
+**/private-uploads/
+
+# تصاویر مرجع آپلودشده
+.*-reference.jpg
