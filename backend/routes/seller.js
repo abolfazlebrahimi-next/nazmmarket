@@ -1,3 +1,4 @@
+import { notifySellerOrder } from "../seller-order-sms.js";
 import { dispatchStatus } from "../dispatch-status.js";
 import { promoDateBound, releasePromo } from "../promos.js";
 import { sellerPrice } from "../product-rules.js";
@@ -1124,6 +1125,7 @@ router.post("/orders/:id/reject", async (req, res) => {
       "order_status_conflict",
       "وضعیت سفارش تغییر کرده است.",
     );
+  await notifySellerOrder(db, req.seller.id, row, "cancelled");
   res.json({
     order: mapOrder(await db.get("SELECT * FROM orders WHERE id=?", [id])),
   });

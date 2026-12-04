@@ -74,3 +74,15 @@ test("server-only simple API delivery and isolated failures", async (t) => {
     assert.equal(await notifySellerOrder(db, 42, order), false);
   }
 });
+
+test("cancellation message identifies the order and tells seller not to fulfil it", () => {
+  const message = sellerOrderMessage(order, "cancelled");
+  assert.ok(message.includes("سفارش لغو شد"));
+  assert.ok(message.includes("شماره سفارش: ORDER-123"));
+  assert.ok(message.includes("2 عدد ماست پرچرب کاله ۹۰۰ گرمی"));
+  assert.ok(message.includes("۱۸۵٬۰۰۰ تومان"));
+  assert.ok(message.includes("آماده یا ارسال نکنید"));
+  assert.ok(!message.includes("سفارش جدید دارید"));
+  assert.ok(!message.includes("تأیید کنید"));
+  assert.ok(message.endsWith("💙"));
+});
