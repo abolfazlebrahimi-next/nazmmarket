@@ -457,7 +457,12 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               سبد شما هنوز به فروشگاهی وصل نیست؛ فروشگاه مدنظر را انتخاب کنید.
             </p>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {stores.map((s) => (
+              {c.selectedAddress && !inDeliveryZone(c.selectedAddress) && (
+                <button type="button" onClick={() => c.openAddress("checkout")} className="rounded-2xl bg-brand-soft p-4 text-[12px] font-bold text-brand">
+                  خارج از محدودهٔ پوشش؛ تغییر آدرس
+                </button>
+              )}
+              {(c.selectedAddress && !inDeliveryZone(c.selectedAddress) ? [] : stores).map((s) => (
                 <button
                   key={s.id}
                   type="button"
@@ -569,8 +574,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 c.selectedAddress &&
                 !inDeliveryZone(c.selectedAddress) && (
                   <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-[10.5px] font-bold leading-5 text-red-600">
-                    این منطقه خارج از محدودهٔ ارسال (نظرآباد، آبیک و هشتگرد)
-                    است؛ برای ادامه، آدرس را تغییر دهید.
+                    این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ برای ادامه، آدرس را تغییر دهید.
                   </p>
                 )}
 

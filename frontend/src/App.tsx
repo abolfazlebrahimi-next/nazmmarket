@@ -694,7 +694,7 @@ export default function App() {
       return showToast("ابتدا آدرس تحویل را انتخاب کنید");
     if (mode === "courier" && !inDeliveryZone(selectedAddress))
       return showToast(
-        "این منطقه خارج از محدودهٔ ارسال (نظرآباد، آبیک و هشتگرد) است.",
+        "این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ آدرس را تغییر دهید.",
       );
     if (!cart.storeId || cartCount === 0) {
       setStorePicker(true);
@@ -1033,7 +1033,8 @@ export default function App() {
     );
   else content = <HomePage c={c} />;
 
-  const catalogBlocked = selectedAddress && !inDeliveryZone(selectedAddress) && (
+  const outsideCoverage = !!selectedAddress && !inDeliveryZone(selectedAddress);
+  const catalogBlocked = outsideCoverage && (
     sub ? ["store", "stores", "category", "search", "favorites"].includes(sub.name) : view === "easy"
   );
   if (catalogBlocked) content = <HomePage c={c} />;
@@ -1463,7 +1464,7 @@ export default function App() {
       )}
 
       {/* global overlays */}
-      <ProductModal c={c} />
+      {!outsideCoverage && <ProductModal c={c} />}
       {storePicker && <StorePickerSheet c={c} />}
       <ReplacePrompt c={c} />
       {confirmBox && (

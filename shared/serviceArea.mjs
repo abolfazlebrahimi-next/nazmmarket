@@ -1,25 +1,55 @@
-// Operational delivery coverage, not administrative city boundaries.
-export const SERVICE_CENTERS = [
-  ["نظرآباد", 35.9548, 50.6042],
-  ["آبیک", 36.0396, 50.5292],
-  ["هشتگرد", 35.9925, 50.6806],
+// Business coverage approved by the user: the enclosed area between all eight
+// endpoints of the four supplied routes, NOT the roads/routes or a city radius.
+// Coordinates are [latitude, longitude]. See docs/delivery-coverage.md for sources.
+export const SERVICE_POINTS = [
+  [36.0005784, 50.6195419],
+  [35.9407996, 50.5995718],
+  [35.9792581, 50.5912177],
+  [35.9468846, 50.6176536],
+  [35.964347, 50.6175012],
+  [35.9671681, 50.5868731],
+  [35.9738909, 50.5910585],
+  [35.9443131, 50.5955496],
 ];
-export const SERVICE_RADIUS_KM = 12;
-export function serviceCity(lat, lng) {
-  if (lat === null || lat === undefined || lat === "" || lng === null || lng === undefined || lng === "") return null;
-  const la = Number(lat), ln = Number(lng);
-  if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return null;
-  let result = null, nearest = SERVICE_RADIUS_KM;
-  for (const [city, clat, clng] of SERVICE_CENTERS) {
-    const km = Math.hypot((la - clat) * 111, (ln - clng) * 111 * Math.cos(la * Math.PI / 180));
-    if (km <= nearest) { result = city; nearest = km; }
-  }
-  return result;
+
+// Convex outer envelope of SERVICE_POINTS, ordered around the boundary.
+// The other two supplied points are inside this envelope. No radius/buffer.
+export const SERVICE_POLYGON = [
+  [35.9671681, 50.5868731],
+  [35.9443131, 50.5955496],
+  [35.9407996, 50.5995718],
+  [35.9468846, 50.6176536],
+  [36.0005784, 50.6195419],
+  [35.9792581, 50.5912177],
+];
+
+function coordinate(value, max) {
+  if ((typeof value !== "number" && typeof value !== "string") ||
+      (typeof value === "string" && !value.trim())) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && Math.abs(n) <= max ? n : null;
 }
+
+export function serviceCity(lat, lng) {
+  const y = coordinate(lat, 90), x = coordinate(lng, 180);
+  if (y === null || x === null) return null;
+  let inside = false;
+  for (let i = 0, j = SERVICE_POLYGON.length - 1; i < SERVICE_POLYGON.length; j = i++) {
+    const [ay, ax] = SERVICE_POLYGON[j];
+    const [by, bx] = SERVICE_POLYGON[i];
+    // Include boundary points; numerical tolerance is sub-millimetre, not a buffer.
+    const cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax);
+    if (Math.abs(cross) <= 1e-12 &&
+        x >= Math.min(ax, bx) - 1e-12 && x <= Math.max(ax, bx) + 1e-12 &&
+        y >= Math.min(ay, by) - 1e-12 && y <= Math.max(ay, by) + 1e-12)
+      return "نظرآباد";
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax)
+      inside = !inside;
+  }
+  return inside ? "نظرآباد" : null;
+}
+
 export function addressInServiceArea(address) {
-  if (!address) return false;
-  const city = String(address.city ?? "").trim();
-  if (city && !SERVICE_CENTERS.some(([name]) => name === city)) return false;
-  // A city name in free text must never override an outside/missing map pin.
-  return serviceCity(address.lat, address.lng) !== null;
+  // Map coordinates alone decide coverage. A typed city/address cannot extend it.
+  return !!address && serviceCity(address.lat, address.lng) !== null;
 }

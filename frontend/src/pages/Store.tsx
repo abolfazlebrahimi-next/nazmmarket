@@ -25,6 +25,7 @@ import {
 import type { AppCtx } from "../ctx";
 import {
   categories,
+  inDeliveryZone,
   faNum,
   firstOffers,
   matchWords,
@@ -607,6 +608,7 @@ function HeartIcon({ filled }: { filled: boolean }) {
 
 /* ---------------- Store picker sheet ---------------- */
 export function StorePickerSheet({ c }: { c: AppCtx }) {
+  const outsideCoverage = !!c.selectedAddress && !inDeliveryZone(c.selectedAddress);
   return (
     <div
       className="fixed inset-0 z-[84] flex items-end justify-center lg:items-center lg:p-6"
@@ -637,7 +639,13 @@ export function StorePickerSheet({ c }: { c: AppCtx }) {
           کالاهای سبد شما از فروشگاه انتخابی آماده و ارسال می‌شوند.
         </p>
         <div className="space-y-2">
-          {stores.map((s) => (
+          {outsideCoverage && (
+            <div className="rounded-2xl bg-brand-soft p-4 text-[12px] font-bold text-brand">
+              <p>این نقطه خارج از محدودهٔ پوشش نظرآباد است.</p>
+              <button type="button" onClick={() => { c.closeStorePicker(); c.openAddress("home"); }} className="mt-3 underline">تغییر آدرس</button>
+            </div>
+          )}
+          {(outsideCoverage ? [] : stores).map((s) => (
             <button
               key={s.id}
               type="button"

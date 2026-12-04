@@ -71,8 +71,7 @@ export function HomePage({ c }: { c: AppCtx }) {
     c.selectFirstOffer(product, storeId);
     c.openSub({ name: "store", id: storeId });
   };
-  // خارج از محدوده (شهرهایی غیر از نظرآباد، آبیک و هشتگرد): محصولات نمایش
-  // داده نمی‌شوند؛ فقط پیام «خارج از محدوده» با سنجاق سبز و تغییر آدرس.
+  // Outside the approved coverage polygon: hide the catalog and offer an address change.
   if (c.selectedAddress && !inDeliveryZone(c.selectedAddress))
     return (
       <div className="market-home">
@@ -82,8 +81,8 @@ export function HomePage({ c }: { c: AppCtx }) {
           </span>
           <h2 className="mt-5 text-[18px] font-black text-ink">خارج از محدوده</h2>
           <p className="mt-2 max-w-72 text-[11.5px] font-medium leading-6 text-muted">
-            این منطقه خارج از محدودهٔ ارسال است؛ فعلاً به «نظرآباد»، «آبیک» و
-            «هشتگرد» ارسال داریم.
+            این نقطه خارج از محدودهٔ پوشش نظرآباد است. برای مشاهدهٔ کالاها،
+            یک آدرس داخل محدوده انتخاب کنید.
           </p>
           <button
             type="button"

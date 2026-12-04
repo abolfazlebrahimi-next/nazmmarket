@@ -249,14 +249,14 @@ export type Address = {
   detail: string;
   phone: string;
   type: "home" | "work";
-  /** شهر/منطقه — «نظرآباد»، «آبیک»، «هشتگرد» یا خارج از محدوده. */
+  /** شهر/منطقه؛ مجاز بودن ارسال فقط از چندضلعی پوشش تعیین می‌شود. */
   city?: string;
   lat?: number;
   lng?: number;
 };
 
-/** محدودهٔ ارسال: فقط نظرآباد، آبیک و هشتگرد. */
-export const ZONE_CITIES = ["نظرآباد", "آبیک", "هشتگرد"];
+/** عنوان شهر؛ محدودهٔ واقعی از مختصات و چندضلعی مشترک محاسبه می‌شود. */
+export const ZONE_CITIES = ["نظرآباد"];
 export const PLATFORM_CITY = "نظرآباد";
 export const OTHER_CITY = "سایر شهرها";
 

@@ -3,8 +3,9 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LoaderCircle, LocateFixed, MapPin, Search, X } from "lucide-react";
 import type { LatLng } from "../ctx";
+import { SERVICE_POLYGON, addressInServiceArea } from "../../../shared/serviceArea.mjs";
 
-const NAZARBAD: LatLng = { lat: 35.96721, lng: 50.65043 };
+const NAZARBAD: LatLng = { lat: 35.967, lng: 50.604 };
 
 const pinIcon = L.divIcon({
   className: "nz-pin",
@@ -50,6 +51,11 @@ export default function MapPicker({
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       { attribution: "&copy; OpenStreetMap", maxZoom: 19 },
     ).addTo(map);
+    const coverage = L.polygon(SERVICE_POLYGON, {
+      color: "#0076c8", weight: 2, fillColor: "#0076c8", fillOpacity: 0.06,
+      interactive: false,
+    }).addTo(map);
+    map.fitBounds(coverage.getBounds(), { padding: [24, 72] });
     let fallback = false,
       errors = 0;
     tiles.on("tileload", () => setTileError(false));
@@ -165,6 +171,12 @@ export default function MapPicker({
         }}
         className="z-0 overflow-hidden rounded-3xl"
       />
+
+      {!tileError && (
+        <div role="status" className={`pointer-events-none absolute bottom-5 right-14 z-[1000] rounded-xl bg-white/95 px-3 py-2 text-[10px] font-bold shadow-md ${marker && !addressInServiceArea(marker) ? "text-red-600" : "text-brand"}`}>
+          {marker ? addressInServiceArea(marker) ? "داخل محدودهٔ پوشش" : "خارج از محدودهٔ پوشش" : "محدودهٔ ارسال با خط آبی مشخص شده است"}
+        </div>
+      )}
 
       {tileError && (
         <div className="absolute inset-x-3 bottom-3 z-[1000] rounded-2xl border border-amber-200 bg-white p-3 text-[10px] leading-5 text-amber-800">

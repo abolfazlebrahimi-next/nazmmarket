@@ -266,14 +266,13 @@ router.post("/orders", requireAuth, async (req, res) => {
           message: "نشانی تحویل سفارش لازم است.",
         },
       });
-    // محدودهٔ ارسال: نظرآباد، آبیک و هشتگرد؛ سفارش خارج از این سه شهر
-    // پذیرفته نمی‌شود («خارج از محدوده»).
+    // Only the approved polygon is accepted, regardless of the typed city name.
     const addressCity = deliveryMode === "pickup" ? "" : serviceCity(addressRow?.lat, addressRow?.lng) || "";
     if (deliveryMode !== "pickup" && !addressInServiceArea(addressRow))
       return res.status(422).json({
         error: {
           code: "out_of_zone",
-          message: "این منطقه خارج از محدودهٔ ارسال (نظرآباد، آبیک و هشتگرد) است.",
+          message: "این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ آدرس را تغییر دهید.",
         },
       });
     // A real payment gateway is not connected yet; do not mark a simulated online payment as paid.

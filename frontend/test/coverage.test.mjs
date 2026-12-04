@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { addressInServiceArea, SERVICE_POINTS } from "../../shared/serviceArea.mjs";
+const read = (file) => readFile(new URL(file, import.meta.url),"utf8");
+test("customer, checkout and map use exactly the same polygon as the API", async () => {
+ const data = await read("../src/data.ts");
+ assert.match(data,/return addressInServiceArea\(a\)/);
+ assert.match(data,/export const ZONE_CITIES = \["نظرآباد"\]/);
+ const map = await read("../src/components/MapPicker.tsx");
+ assert.match(map,/L\.polygon\(SERVICE_POLYGON/);
+ assert.match(map,/addressInServiceArea\(marker\)/);
+ for(const [lat,lng] of SERVICE_POINTS) assert.equal(addressInServiceArea({lat,lng}),true);
+ const checkout = await read("../src/pages/CartFlow.tsx");
+ assert.match(checkout,/const deliveryBlocked = !pickup && !inDeliveryZone\(c.selectedAddress\)/);
+ assert.match(checkout,/disabled=\{placing \|\| deliveryBlocked\}/);
+ const app = await read("../src/App.tsx");
+ assert.match(app,/!outsideCoverage && <ProductModal/);
+ assert.match(await read("../src/pages/Store.tsx"),/outsideCoverage \? \[\] : stores/);
+});
