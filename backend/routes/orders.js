@@ -1,4 +1,5 @@
 import { deliveryQuote, platformSettings } from "../delivery.js";
+import { notifySellerOrder } from "../seller-order-sms.js";
 import { readDeliveryCode } from "../trip-security.js";
 import { firstOffer } from "../product-rules.js";
 import { recordOrderEvent } from "../order-workflow.js";
@@ -476,6 +477,7 @@ router.post("/orders", requireAuth, async (req, res) => {
       );
       return tx.get("SELECT * FROM orders WHERE id=?", [id]);
     });
+    await notifySellerOrder(db, storeRow.seller_id, row);
     res.status(201).json({ order: mapOrder(row) });
   } catch (err) {
     if (err?.code === "ER_DUP_ENTRY" && promoCode)
