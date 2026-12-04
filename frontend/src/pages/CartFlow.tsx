@@ -333,7 +333,7 @@ export function CartBody({
             c.openSub({ name: "checkout" });
           }}
           disabled={!c.cartStore || minLeft > 0}
-          className="mt-3 w-full rounded-2xl bg-brand py-3.5 text-[13px] font-black text-white shadow-lg shadow-brand/30 transition enabled:active:scale-[0.99] disabled:bg-[#a9cbb8] disabled:shadow-none"
+          className="mt-3 w-full rounded-2xl bg-brand py-3.5 text-[13px] font-black text-white shadow-lg shadow-brand/30 transition enabled:active:scale-[0.99] disabled:bg-[#a9bccb] disabled:shadow-none"
         >
           تکمیل خرید
         </button>
@@ -548,7 +548,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                   <p className="mt-1 text-[10px] font-medium leading-5 text-muted">
                     {c.cartStore?.name} · {c.cartStore?.address || c.cartStore?.area}
                   </p>
-                  <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-700">
+                  <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-[10px] font-bold text-sky-700">
                     برای دریافت حضوری هزینه‌ای بابت ارسال گرفته نمی‌شود.
                   </p>
                 </div>
@@ -830,15 +830,15 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 <TicketPercent className="h-4.5 w-4.5 text-brand" /> کد تخفیف
               </p>
               {c.appliedCode ? (
-                <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl bg-emerald-50 px-3.5 py-3">
+                <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl bg-sky-50 px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-[12px] font-black text-emerald-700">
+                    <p className="text-[12px] font-black text-sky-700">
                       {c.appliedCode} اعمال شد · {fa(c.codeDiscount)} تومان
                       تخفیف
                     </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-emerald-700/80">
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-sky-700/80">
                       {!!c.appliedPromo && (
-                        <span className="rounded-lg bg-white/70 px-1.5 py-0.5 text-[9px] font-black text-emerald-700">
+                        <span className="rounded-lg bg-white/70 px-1.5 py-0.5 text-[9px] font-black text-sky-700">
                           {codeFamilyLabel(c.appliedPromo)}
                         </span>
                       )}
@@ -860,7 +860,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                       c.setAppliedCode(null);
                     }}
                     aria-label="حذف کد تخفیف"
-                    className="shrink-0 text-emerald-700"
+                    className="shrink-0 text-sky-700"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -925,10 +925,10 @@ export function DoneView({ c, order }: { c: AppCtx; order: Order }) {
     <div className="fade-rise flex min-h-[360px] flex-col items-center justify-center px-6 py-16 text-center lg:min-h-0">
       <div className="relative h-24 w-24">
         <span
-          className="absolute inset-0 rounded-full bg-emerald-100"
+          className="absolute inset-0 rounded-full bg-sky-100"
           style={{ animation: "success-ring 1.6s ease-out infinite" }}
         />
-        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl">
+        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-sky-500 text-white shadow-xl">
           <Check className="h-11 w-11" strokeWidth={3} />
         </span>
       </div>

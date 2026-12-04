@@ -379,10 +379,11 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(120%_120%_at_100%_0%,#eaf4ee_0%,#fafcfb_45%,#edf1ee_100%)] px-4 py-8 sm:px-6">
       <div className="grid w-full max-w-4xl overflow-hidden rounded-[30px] border border-line bg-white shadow-[0_30px_80px_-40px_rgba(40,25,10,0.45)] lg:grid-cols-[0.85fr_1fr]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#16865b] to-[#26352e] p-9 text-white lg:flex">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0076c8] to-[#123452] p-9 text-white lg:flex">
           <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
           <div className="absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-white/10" />
           <div className="relative">
+            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" className="h-24 w-28 object-contain" />
             <h2 className="mt-6 text-[26px] font-black leading-9">
               نظرآباد شاپ
               <span className="mt-2 block text-[15px] font-bold leading-7 text-white/85">
@@ -410,7 +411,8 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
           dir="rtl"
         >
           <div className="flex min-h-14 items-center">
-            <span className="text-[20px] font-black tracking-tight text-brand">
+            <span className="inline-flex items-center gap-3 text-[20px] font-black tracking-tight text-brand">
+              <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" className="h-14 w-16 object-contain" />
               نظرآباد شاپ
             </span>
           </div>
@@ -561,7 +563,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
             {step === "register" && (
               <>
-                <div className="flex items-center gap-2 rounded-2xl bg-[#eef8f2] px-4 py-3 text-[11px] font-bold text-[#276647]">
+                <div className="flex items-center gap-2 rounded-2xl bg-[#eef4f8] px-4 py-3 text-[11px] font-bold text-[#274a66]">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   شماره <b dir="ltr" className="tracking-wide">{maskPhone(verifiedPhone)}</b> تأیید شد.
                 </div>
@@ -624,7 +626,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
             {step === "resetPassword" && (
               <>
-                <div className="flex items-center gap-2 rounded-2xl bg-[#eef8f2] px-4 py-3 text-[11px] font-bold text-[#276647]">
+                <div className="flex items-center gap-2 rounded-2xl bg-[#eef4f8] px-4 py-3 text-[11px] font-bold text-[#274a66]">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   شماره <b dir="ltr" className="tracking-wide">{maskPhone(verifiedPhone)}</b> تأیید شد.
                 </div>

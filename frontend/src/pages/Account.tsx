@@ -257,7 +257,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
     case "invite":
       return (
         <Sheet title="دعوت دوستان" onClose={close}>
-          <div className="rounded-3xl bg-gradient-to-l from-[#eaf4ee] to-[#f5f8f5] p-5 text-center">
+          <div className="rounded-3xl bg-gradient-to-l from-[#eaf5ff] to-[#f5f8f5] p-5 text-center">
             <Gift className="mx-auto h-10 w-10 text-brand" />
             <p className="mt-3 text-[14px] font-black text-ink">
               با هر دعوت موفق، هر دو نفر تخفیف می‌گیرید!

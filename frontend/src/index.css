@@ -28,15 +28,18 @@
 @theme {
   --font-sans: "Vazirmatn Variable", "Vazirmatn", ui-sans-serif, system-ui, -apple-system,
     sans-serif;
-  --color-brand: #16865b;
-  --color-brand-dark: #26352e;
-  --color-brand-soft: #eaf4ee;
-  --color-peach: #eef5f0;
+  --color-brand: #0076c8;
+  --color-accent: #ff9200;
+  --color-accent-dark: #a84900;
+  --color-accent-soft: #fff3e5;
+  --color-brand-dark: #123452;
+  --color-brand-soft: #eaf5ff;
+  --color-peach: #fff3e5;
   --color-ink: #1c1b1a;
   --color-muted: #75726e;
   --color-line: #eeece9;
   --color-app: #fff;
-  --color-mint: #16865b;
+  --color-mint: #0076c8;
 }
 
 :root {
@@ -58,11 +61,11 @@ body {
 }
 
 ::selection {
-  background: #cce5d8;
+  background: #cce9ff;
 }
 
 :focus-visible {
-  outline: 2px solid #16865b;
+  outline: 2px solid #0076c8;
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -269,7 +272,7 @@ textarea::placeholder {
   background: rgba(255, 255, 255, 0.8);
 }
 .leaflet-container a {
-  color: #16865b;
+  color: #0076c8;
 }
 
 .app-scroll {
@@ -340,20 +343,20 @@ textarea::placeholder {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #26352e;
+  color: #123452;
   cursor: pointer;
   transition: background 0.15s;
 }
 .back-button:hover {
-  background: #e8eeea;
+  background: #e8ebee;
 }
 .back-button:focus-visible {
-  outline: 2px solid #16865b;
+  outline: 2px solid #0076c8;
   outline-offset: 2px;
 }
 .back-on-cover {
   background: #ffffffed;
-  color: #26352e;
+  color: #123452;
 }
 .back-on-cover:hover {
   background: #fff;
@@ -370,7 +373,7 @@ textarea::placeholder {
   min-width: 0;
   font-size: 15px;
   font-weight: 800;
-  color: #26352e;
+  color: #123452;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -412,7 +415,7 @@ textarea::placeholder {
 }
 .search-field:focus-within {
   background: #fff;
-  box-shadow: 0 0 0 2px #16865b20;
+  box-shadow: 0 0 0 2px #0076c820;
 }
 .search-field .search-input {
   width: 100%;
@@ -426,7 +429,7 @@ textarea::placeholder {
   background: transparent;
   font-size: 13px;
   font-weight: 500;
-  color: #26352e;
+  color: #123452;
   appearance: none;
   -webkit-appearance: none;
 }
@@ -466,7 +469,7 @@ textarea::placeholder {
 .market-shelf-heading h2 {
   font-size: 18px;
   font-weight: 800;
-  color: #26352e;
+  color: #123452;
   line-height: 1.9;
 }
 .shelf-all {
@@ -475,7 +478,7 @@ textarea::placeholder {
   border: 0;
   border-radius: 50%;
   background: #f4f5f3;
-  color: #26352e;
+  color: #123452;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -495,7 +498,7 @@ textarea::placeholder {
   direction: rtl;
 }
 .market-product-rail:focus-visible {
-  outline: 2px solid #16865b40;
+  outline: 2px solid #0076c840;
   outline-offset: 4px;
 }
 .market-product {
@@ -557,7 +560,7 @@ textarea::placeholder {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  border: 1px solid #e8eeea;
+  border: 1px solid #e8ebee;
   border-radius: 18px;
   background: #fff;
 }
@@ -590,7 +593,7 @@ textarea::placeholder {
   width: 29px;
   height: 29px;
   background: #ffffffdc;
-  color: #90958f;
+  color: #8f9295;
   border: 0;
   border-radius: 50%;
 }
@@ -600,7 +603,7 @@ textarea::placeholder {
   right: 0;
   padding: 2px 8px;
   border-radius: 7px 0 0 7px;
-  background: #16865b;
+  background: #0076c8;
   color: #fff;
   font-size: 12px;
   font-weight: 800;
@@ -615,20 +618,20 @@ textarea::placeholder {
 .product-add-button {
   width: 42px;
   height: 42px;
-  border: 1px solid #e8eeea;
+  border: 1px solid #e8ebee;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: #fff;
-  box-shadow: 0 3px 8px #26352e16;
-  color: #26352e;
+  box-shadow: 0 3px 8px #12345216;
+  color: #123452;
   transition:
     background 0.15s,
     color 0.15s;
 }
 .product-add-button:hover,
 .product-add-button.is-selected {
-  background: #16865b;
+  background: #0076c8;
   color: #fff;
 }
 .market-product-name {
@@ -642,7 +645,7 @@ textarea::placeholder {
   line-height: 1.5;
   font-size: 12px;
   font-weight: 500;
-  color: #26352e;
+  color: #123452;
   background: none;
   border: 0;
 }
@@ -674,7 +677,7 @@ textarea::placeholder {
 }
 .market-product-price del {
   font-size: 11px;
-  color: #a4aaa5;
+  color: #a4a7aa;
   font-weight: 400;
 }
 .market-product-saving {
@@ -682,13 +685,13 @@ textarea::placeholder {
   font-size: 9.5px;
   font-style: normal;
   font-weight: 700;
-  color: #16865b;
+  color: #0076c8;
 }
 .market-offer-unit {
   margin-top: 5px;
   font-size: 10px;
   font-weight: 600;
-  color: #16865b;
+  color: #0076c8;
 }
 .first-order-banner {
   position: relative;
@@ -699,15 +702,15 @@ textarea::placeholder {
   width: 100%;
   min-height: 165px;
   padding: 24px 30px;
-  border: 1px solid #0d6748;
+  border: 1px solid #0d3f67;
   border-radius: 22px;
   background:
     repeating-linear-gradient(132deg, #ffffff08 0 2px, transparent 2px 15px),
     radial-gradient(circle at 10% 15%, #ffffff1c, transparent 34%),
-    linear-gradient(112deg, #084d3e, #16865b 58%, #075442);
+    linear-gradient(112deg, #082e4d, #0076c8 58%, #073154);
   text-align: right;
   overflow: hidden;
-  box-shadow: 0 12px 28px #0b624526;
+  box-shadow: 0 12px 28px #0b3b6226;
 }
 .first-order-banner::before {
   position: absolute;
@@ -722,7 +725,7 @@ textarea::placeholder {
 .campaign-eyebrow {
   font-size: 11px;
   font-weight: 800;
-  color: #c9f0dc;
+  color: #c9def0;
 }
 .first-order-banner h1 {
   margin: 8px 0 6px;
@@ -732,7 +735,7 @@ textarea::placeholder {
 }
 .first-order-banner p {
   font-size: 13px;
-  color: #e5f5ec;
+  color: #e5eef5;
 }
 .campaign-link {
   display: inline-flex;
@@ -755,17 +758,17 @@ textarea::placeholder {
   color: #fff;
   transform: rotate(-7deg);
   padding: 12px 20px;
-  border: 1px solid #b5e4ca;
+  border: 1px solid #b5cfe4;
   border-radius: 12px 22px 12px 22px;
   background: repeating-linear-gradient(
     135deg,
-    #20a877 0 9px,
-    #0e704f 9px 17px
+    #ff9800 0 9px,
+    #ed7900 9px 17px
   );
-  text-shadow: 0 2px 2px #064a3490;
+  text-shadow: 0 2px 2px #062b4a90;
   box-shadow:
-    0 7px 0 #084b37,
-    0 12px 22px #092d253f,
+    0 7px 0 #082d4b,
+    0 12px 22px #091d2d3f,
     inset 0 1px 0 #ffffff88;
 }
 .campaign-percent small {
@@ -775,7 +778,7 @@ textarea::placeholder {
   white-space: nowrap;
 }
 .first-order-banner:focus-visible {
-  outline: 3px solid #16865b;
+  outline: 3px solid #0076c8;
   outline-offset: 3px;
 }
 .market-category-section {
@@ -791,7 +794,7 @@ textarea::placeholder {
 }
 .market-category-heading h2 {
   margin: 0;
-  color: #26352e;
+  color: #123452;
   font-size: 13px;
   font-weight: 800;
   line-height: 1.8;
@@ -804,7 +807,7 @@ textarea::placeholder {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #16865b;
+  color: #0076c8;
   font-size: 10px;
   font-weight: 800;
   white-space: nowrap;
@@ -825,7 +828,7 @@ textarea::placeholder {
   gap: 7px;
   background: none;
   border: 0;
-  color: #26352e;
+  color: #123452;
 }
 .market-category-shortcuts > button > span {
   display: grid;
@@ -834,7 +837,7 @@ textarea::placeholder {
   height: 53px;
   border-radius: 17px;
   background: #f4f7f4;
-  color: #16865b;
+  color: #0076c8;
 }
 .market-category-shortcuts small {
   font-size: 10px;
@@ -947,7 +950,7 @@ textarea::placeholder {
   border-right: 4px solid #f0a744;
   border-radius: 5px 13px 13px 5px;
   background: linear-gradient(105deg, #fff3d5, #f7dfae);
-  color: #26352e;
+  color: #123452;
   font-size: 11px;
   font-weight: 850;
   box-shadow: 0 4px 10px #0c315448;
@@ -1007,21 +1010,21 @@ textarea::placeholder {
 }
 .market-footer-links strong {
   margin-bottom: 3px;
-  color: #26352e;
+  color: #123452;
   font-size: 13px;
   font-weight: 850;
 }
 .market-footer-links button {
-  color: #8a938d;
+  color: #8a8f93;
   font-size: 12px;
   transition: color 0.15s;
 }
 .market-footer-links button:hover {
-  color: #16865b;
+  color: #0076c8;
 }
 .market-footer-links small {
   margin-top: 3px;
-  color: #a1a8a3;
+  color: #a1a5a8;
   font-size: 10px;
 }
 .market-footer-service {
@@ -1032,20 +1035,20 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid #e0e6e2;
+  border: 1px solid #e0e3e6;
   border-radius: 12px;
   background: linear-gradient(145deg, #fff, #f7faf8);
-  color: #16865b;
+  color: #0076c8;
   direction: rtl;
   text-align: center;
 }
 .market-footer-service strong {
-  color: #26352e;
+  color: #123452;
   font-size: 11px;
   font-weight: 850;
 }
 .market-footer-service span {
-  color: #89948d;
+  color: #898f94;
   font-size: 10px;
 }
 .skeleton-shimmer {
@@ -1073,7 +1076,7 @@ textarea::placeholder {
   height: 64px;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #e8eeea;
+  border-bottom: 1px solid #e8ebee;
   padding-inline: max(20px, calc((100vw - 1200px) / 2));
 }
 .loading-content {
@@ -1140,7 +1143,7 @@ textarea::placeholder {
 }
 .loading-footer {
   height: 90px;
-  border-top: 1px solid #e8eeea;
+  border-top: 1px solid #e8ebee;
   background: #fff;
 }
 .loading-mobile-nav {
@@ -1151,7 +1154,7 @@ textarea::placeholder {
   height: 58px;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  border-top: 1px solid #e8eeea;
+  border-top: 1px solid #e8ebee;
   background: #ffffffed;
   padding-inline: 12px;
 }
@@ -1181,18 +1184,17 @@ textarea::placeholder {
 .product-modal-suggestions .market-product-price small {
   font-size: 10px;
 }
-/* The saving line is dark green on light shelves; on the coloured deal/blue
-   shelves it must switch to a light green or it disappears into the gradient. */
+/* Orange savings accents remain visible on the dark blue deal shelves. */
 .market-shelf-deals .market-product-saving,
 .market-shelf-blue .market-product-saving {
-  color: #7fe6a6;
+  color: #ffb340;
 }
 #first-order-products {
   scroll-margin-top: 150px;
 }
 .campaign-terms {
   margin-top: 8px;
-  color: #87938a;
+  color: #878e93;
   font-size: 10px;
   line-height: 1.9;
   padding: 0 4px;
@@ -1205,9 +1207,9 @@ textarea::placeholder {
   overflow: hidden;
   border-radius: 20px;
   background:
-    radial-gradient(circle at 8% 0%, #bfe8d366, transparent 40%),
-    linear-gradient(120deg, #12805a, #1f9c68 55%, #2bb374);
-  box-shadow: 0 12px 26px #16865b33;
+    radial-gradient(circle at 8% 0%, #fff2cc88, transparent 40%),
+    linear-gradient(120deg, #ff9200, #ffac32 55%, #ffc267);
+  box-shadow: 0 12px 26px #0076c833;
 }
 .first-order-shelf::before {
   content: "";
@@ -1229,7 +1231,7 @@ textarea::placeholder {
 .first-order-shelf-head h2 {
   font-size: 17px;
   font-weight: 900;
-  text-shadow: 0 1px 3px #0d5c3f66;
+  text-shadow: 0 1px 3px #0d385c66;
 }
 .first-order-shelf-badge {
   font-size: 32px;
@@ -1237,7 +1239,7 @@ textarea::placeholder {
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 2px #fff;
-  text-shadow: 0 2px 6px #0d5c3f40;
+  text-shadow: 0 2px 6px #0d385c40;
 }
 .first-order-rail {
   display: grid;
@@ -1281,7 +1283,7 @@ textarea::placeholder {
   gap: 2px;
   padding: 2px 6px;
   border-radius: 8px;
-  background: #16865b;
+  background: #0076c8;
   color: #fff;
   font-size: 8.5px;
   font-weight: 900;
@@ -1292,7 +1294,7 @@ textarea::placeholder {
   right: 4px;
   padding: 2px 6px;
   border-radius: 8px 8px 8px 2px;
-  background: #16865b;
+  background: #0076c8;
   color: #fff;
   font-size: 7.5px;
   font-weight: 900;
@@ -1309,7 +1311,7 @@ textarea::placeholder {
   border: 1px solid #eee9e3;
   border-radius: 999px;
   background: #fff;
-  color: #26352e;
+  color: #123452;
   box-shadow: 0 3px 8px #0000001f;
   transition: transform 0.15s ease;
 }
@@ -1327,7 +1329,7 @@ textarea::placeholder {
   background: transparent;
   font-size: 9.5px;
   font-weight: 800;
-  color: #26352e;
+  color: #123452;
   text-align: right;
 }
 .first-order-card-price {
@@ -1338,7 +1340,7 @@ textarea::placeholder {
 .first-order-card-price strong {
   font-size: 10.5px;
   font-weight: 900;
-  color: #26352e;
+  color: #123452;
 }
 .first-order-card-price del {
   font-size: 8.5px;
@@ -1361,9 +1363,9 @@ textarea::placeholder {
   padding: 10px 12px;
   border: 0;
   border-radius: 28px;
-  background: linear-gradient(120deg, #12805a, #1f9c68);
+  background: linear-gradient(120deg, #124f80, #1f649c);
   color: #fff;
-  box-shadow: 0 12px 26px #16865b55;
+  box-shadow: 0 12px 26px #0076c855;
   text-align: right;
 }
 .min-basket-bar-cart {
@@ -1387,7 +1389,7 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: #26352e;
+  background: #123452;
   font-size: 9px;
   font-style: normal;
   font-weight: 900;
@@ -1418,7 +1420,7 @@ textarea::placeholder {
   background: #fff;
 }
 .first-order-card.is-selected {
-  outline: 2px solid #16865b;
+  outline: 2px solid #0076c8;
   outline-offset: -1px;
 }
 .first-order-card-limit.is-selected-label {
@@ -1445,11 +1447,11 @@ textarea::placeholder {
   gap: 12px;
   width: 100%;
   padding: 18px;
-  border: 1px solid #e8eeea;
+  border: 1px solid #e8ebee;
   border-radius: 18px;
   margin: 30px 0 0;
   background: #fff;
-  color: #26352e;
+  color: #123452;
   text-align: right;
 }
 .favorite-emblem {
@@ -1473,7 +1475,7 @@ textarea::placeholder {
 }
 .market-favorites small {
   font-size: 11px;
-  color: #87938a;
+  color: #878e93;
 }
 .market-stores {
   margin-top: 30px;
@@ -1485,17 +1487,17 @@ textarea::placeholder {
   margin-bottom: 14px;
 }
 .market-store-filters button {
-  border: 1px solid #e8eeea;
+  border: 1px solid #e8ebee;
   border-radius: 24px;
   background: #fff;
   padding: 8px 14px;
   font-size: 11px;
-  color: #26352e;
+  color: #123452;
 }
 .market-store-filters button[aria-pressed="true"] {
-  border-color: #16865b;
-  color: #16865b;
-  background: #f1f8f3;
+  border-color: #0076c8;
+  color: #0076c8;
+  background: #f1f5f8;
 }
 .market-store-list {
   display: grid;
@@ -1503,7 +1505,7 @@ textarea::placeholder {
   gap: 0 18px;
 }
 .market-store-list > button {
-  border-bottom: 1px solid #e8eeea;
+  border-bottom: 1px solid #e8ebee;
   border-radius: 0;
   padding-inline: 0;
 }
@@ -1518,13 +1520,13 @@ textarea::placeholder {
   border: 0;
   border-radius: 12px;
   background: none;
-  color: #16865b;
+  color: #0076c8;
   font-size: 12px;
   font-weight: 700;
 }
 .market-empty {
   padding: 26px 12px;
-  color: #87938a;
+  color: #878e93;
   text-align: center;
   font-size: 12px;
   line-height: 2;
@@ -1538,7 +1540,7 @@ textarea::placeholder {
 .easy-buy-categories h2 {
   font-size: 16px;
   font-weight: 800;
-  color: #26352e;
+  color: #123452;
   margin-bottom: 16px;
 }
 .easy-buy-categories > div {
@@ -1553,14 +1555,14 @@ textarea::placeholder {
   justify-content: center;
   gap: 10px;
   padding: 17px 8px;
-  border: 1px solid #e8eeea;
+  border: 1px solid #e8ebee;
   border-radius: 17px;
-  color: #16865b;
+  color: #0076c8;
   background: #fff;
 }
 .easy-buy-categories span {
   font-size: 11px;
-  color: #26352e;
+  color: #123452;
   text-align: center;
 }
 @media (max-width: 1023px) {
@@ -1656,14 +1658,14 @@ textarea::placeholder {
     border: 0;
     border-radius: 10px;
     padding: 0 6px;
-    background: #eaf4ee;
-    color: #16865b;
+    background: #eaf5ff;
+    color: #0076c8;
     font-size: 8px;
     font-weight: 800;
     pointer-events: auto;
   }
   .mobile-app-actions > .mobile-header-cart span {
-    color: #16865b;
+    color: #0076c8;
   }
   .mobile-app-actions > .relative {
     position: absolute;
@@ -1692,7 +1694,7 @@ textarea::placeholder {
     gap: 12px;
     padding: 0 17px;
     background: #f4f4f3;
-    color: #90958f;
+    color: #8f9295;
     text-align: right;
   }
   .market-mobile-search span {
@@ -2034,4 +2036,25 @@ textarea::placeholder {
     width: 100%;
     justify-content: space-between;
   }
+}
+
+/* Blue actions, warm orange promotions: shared customer brand palette. */
+.first-order-shelf-head { color: var(--color-brand-dark); }
+.first-order-shelf-head h2 { text-shadow: none; }
+.first-order-shelf-badge {
+  color: var(--color-brand-dark);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.first-order-banner { border-color: var(--color-brand); }
+.first-order-banner::after {
+  content: "";
+  position: absolute;
+  left: 20px;
+  bottom: 12px;
+  width: 90px;
+  height: 46px;
+  background: url("/branding/nazarabad-shop-speed.png") center / contain no-repeat;
+  opacity: .16;
+  pointer-events: none;
 }

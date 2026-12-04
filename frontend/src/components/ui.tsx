@@ -32,10 +32,10 @@ export function Wordmark({ twoLine = false, size = "text-[20px]", className = ""
       aria-label="نظرآباد شاپ"
     >
       <img
-        src="/branding/nazarabad-shop-mark.png"
+        src="/branding/nazarabad-shop-logo.png"
         alt=""
         aria-hidden="true"
-        className="h-6 w-9 shrink-0 rounded-md bg-white object-contain"
+        className="h-11 w-14 shrink-0 object-contain"
       />
       <span>
         {twoLine ? (
