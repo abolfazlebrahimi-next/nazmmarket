@@ -1,3 +1,4 @@
+import { apiUrl, apiMedia } from "../../shared/apiBase";
 export type Courier = {
   id: number;
   fullName: string;
@@ -50,7 +51,7 @@ export async function api<T = any>(
   if (token) headers.set("Authorization", `Bearer ${token}`);
   let r: Response;
   try {
-    r = await fetch("/api/courier" + path, { ...init, headers });
+    r = await fetch(apiUrl("/courier" + path), { ...init, headers });
   } catch {
     throw new Error(
       "ارتباط با API قطع شد. روشن بودن بک‌اند را بررسی کنید؛ اگر مدارک ارسال کرده‌اید، پیش از ارسال دوباره وضعیت احراز را تازه‌سازی کنید.",
@@ -78,7 +79,7 @@ export async function api<T = any>(
       reference ? `${message} (شناسه پیگیری: ${reference})` : message,
     );
   }
-  return d;
+  return apiMedia(d);
 }
 export const json = (body: unknown, method = "POST") => ({
   method,

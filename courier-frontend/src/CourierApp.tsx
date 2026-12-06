@@ -1,3 +1,4 @@
+import { apiUrl } from "../../shared/apiBase";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { askConfirm } from "./confirm";
@@ -96,7 +97,7 @@ export default function CourierApp() {
     }
     let url = "";
     const controller = new AbortController();
-    fetch("/api/courier/profile/photo", {
+    fetch(apiUrl("/courier/profile/photo"), {
       headers: { Authorization: `Bearer ${getToken()}` },
       signal: controller.signal,
     })

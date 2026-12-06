@@ -1,10 +1,11 @@
+import { apiUrl } from "../../shared/apiBase";
 import { useCallback, useEffect, useState } from "react";
 type State = "checking" | "ready" | "outdated" | "unreachable";
 export function useBackendReadiness(enabled: boolean) {
   const [state, setState] = useState<State>("checking");
   const check = useCallback(async () => {
     try {
-      const response = await fetch("/api/health", {
+      const response = await fetch(apiUrl("/health"), {
         cache: "no-store",
         signal: AbortSignal.timeout(5000),
       });
@@ -68,9 +69,8 @@ export default function BackendReadiness({
           <pre dir="ltr">npm run dev</pre>
         </li>
         <li>
-          در ترمینال پنل فروشگاه، مقصد API proxy باید به همین بک‌اند اشاره کند.
-          اگر <bdi>API_PROXY_TARGET</bdi> را عوض کرده‌اید، پنل فروشگاه را هم
-          ری‌استارت کنید.
+          نشانی بک‌اند از تنظیم مشترک API خوانده می‌شود. اگر
+          <bdi>VITE_API_URL</bdi> را تغییر داده‌اید، فرانت را ری‌استارت یا دوباره بیلد کنید.
         </li>
       </ol>
       <p>

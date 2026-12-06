@@ -1,3 +1,4 @@
+import { apiUrl, apiMedia } from "../../shared/apiBase";
 export type SellerStore = {
   id: number;
   name: string;
@@ -105,7 +106,7 @@ export type FirstOfferConfig = {
   productIds: number[];
 };
 
-const API = "/api/seller";
+const API = apiUrl("/seller");
 const TOKEN_KEY = "naz_seller_token";
 export const sellerToken = {
   get: () => {
@@ -216,7 +217,7 @@ async function call<T>(
       data?.error?.code ?? "error",
     );
   }
-  return data as T;
+  return apiMedia(data as T);
 }
 export const sellerApi = {
   login: (phone: string, password: string) =>

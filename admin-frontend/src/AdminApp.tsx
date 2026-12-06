@@ -1,3 +1,4 @@
+import { apiUrl, apiMedia } from "../../shared/apiBase";
 import Operations from "./Operations";
 import { askConfirm } from "./confirm";
 import Promotions from "./Promotions";
@@ -227,7 +228,7 @@ async function api(path: string, init: RequestInit = {}) {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   let res: Response;
   try {
-    res = await fetch("/api/admin" + path, { ...init, headers });
+    res = await fetch(apiUrl("/admin" + path), { ...init, headers });
   } catch {
     throw new Error("ارتباط با سرور مدیریت برقرار نشد؛ دوباره تلاش کنید.");
   }
@@ -246,7 +247,7 @@ async function api(path: string, init: RequestInit = {}) {
         : "درخواست مدیریت انجام نشد؛ اطلاعات را بررسی و دوباره تلاش کنید.",
     );
   }
-  return data;
+  return apiMedia(data);
 }
 export default function AdminApp() {
   const [logged, setLogged] = useState(!!adminToken());
@@ -848,7 +849,7 @@ export default function AdminApp() {
                                   const documentToken = adminToken();
                                   const r = documentToken
                                     ? await fetch(
-                                        `/api/admin/couriers/${c.id}/documents/${kind}`,
+                                        apiUrl(`/admin/couriers/${c.id}/documents/${kind}`),
                                         {
                                           headers: {
                                             Authorization: `Bearer ${documentToken}`,

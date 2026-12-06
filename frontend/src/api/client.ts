@@ -9,14 +9,9 @@ import type {
   User,
 } from "../data";
 
-/**
- * HTTP client for the nazmarket Node.js backend (see /server).
- * Dev: Vite proxies `/api` → http://localhost:4000. Prod: same origin.
- */
-const env = (
-  import.meta as unknown as { env?: Record<string, string | undefined> }
-).env;
-export const API_BASE = env?.VITE_API_URL ?? "/api";
+/** Shared remote backend configuration; VITE_API_URL overrides the public default. */
+import { apiUrl, apiMedia } from "../../../shared/apiBase";
+export { API_BASE } from "../../../shared/apiBase";
 
 const TOKEN_KEY = "naz_token";
 
@@ -61,7 +56,7 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(apiUrl(path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -100,7 +95,7 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
     );
   }
 
-  return (data ?? {}) as T;
+  return apiMedia((data ?? {}) as T);
 }
 
 /* ------------------------------------------------------------------ */
