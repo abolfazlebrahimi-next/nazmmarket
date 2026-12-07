@@ -1,3 +1,4 @@
+import AdminSecurity from "./AdminSecurity";
 import { useEffect, useState, type FormEvent } from "react";
 type Row = Record<string, any>;
 export default function Operations({
@@ -50,6 +51,7 @@ export default function Operations({
   }
   return (
     <div className="report-grid">
+      <AdminSecurity api={api} />
       {error && (
         <p className="alert error" role="alert">
           {error}

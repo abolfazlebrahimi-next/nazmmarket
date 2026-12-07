@@ -1,3 +1,4 @@
+import {adminPhone,requestAdminChallenge,consumeAdminChallenge,validAdminPassword} from "../admin-mfa.js";
 import adminOperations from "./admin-operations.js";
 import { Router } from "express";
 import crypto from "node:crypto";
@@ -8,7 +9,7 @@ import { readDocument, decryptPrivateJSON } from "../private-documents.js";
 import multer from "multer";
 import { uploadDir } from "../storage-paths.js";
 import { db, mapOrder } from "../db.js";
-import { bearerToken, loginThrottle, verifyPassword } from "../auth.js";
+import { bearerToken, loginThrottle, normalizePhone, isValidPhone } from "../auth.js";
 import { normalizeImage } from "../images.js";
 export const ADMIN_SESSION_TTL_MS = 8 * 3600 * 1000;
 const unauthorized = (res, message) =>
@@ -16,15 +17,16 @@ const unauthorized = (res, message) =>
 
 /* The session is renewed while the admin keeps working, so an expired token is
    never what breaks a dashboard mid-task; after eight idle hours it still dies.
-   Rows written by older code carry no usable expiry and stay accepted. */
+   Legacy password-only sessions must complete the new second factor. */
 export const requireAdmin = async (req, res, next) => {
   const token = bearerToken(req) || "";
   if (!token) return unauthorized(res, "ورود مدیر الزامی است.");
   const row = await db.get(
-    "SELECT token, expires_at FROM admin_sessions WHERE token=?",
+    "SELECT token, expires_at, mfa_verified FROM admin_sessions WHERE token=?",
     [token],
   );
   if (!row) return unauthorized(res, "ورود مدیر الزامی است.");
+  if (Number(row.mfa_verified) !== 1) return unauthorized(res, "برای ادامه، ورود دومرحله‌ای را تکمیل کنید.");
   const expiresAt = Date.parse(row.expires_at ?? "");
   if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
     try {
@@ -48,31 +50,42 @@ export const requireAdmin = async (req, res, next) => {
 const router = Router();
 const fail = (res, status, message) =>
   res.status(status).json({ error: { message } });
-/* اگر ADMIN_USERNAME/ADMIN_PASSWORD_HASH در .env تنظیم نشده باشد، ورود با
-   اطلاعات پیش‌فرض فعال می‌شود تا پنل ادمین از اولین اجرا قابل استفاده باشد.
-   برای امنیت، هر وقت خواستید آن را با hash-admin-password.js تغییر دهید. */
-const FALLBACK_ADMIN = { username: "admin", password: "NazAdmin@1404" };
-if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD_HASH)
-  console.warn(
-    "[admin] ADMIN_USERNAME/ADMIN_PASSWORD_HASH تنظیم نشده؛ ورود ادمین با admin / NazAdmin@1404 فعال است. برای تغییر، backend/hash-admin-password.js را اجرا و نتیجه را در backend/.env بگذارید.",
-  );
-router.post("/login", loginThrottle, async (req, res) => {
-  const username = String(req.body?.username || "");
-  const password = String(req.body?.password || "");
-  const ok = process.env.ADMIN_PASSWORD_HASH && process.env.ADMIN_USERNAME
-    ? username === process.env.ADMIN_USERNAME &&
-      verifyPassword(password, process.env.ADMIN_PASSWORD_HASH)
-    : username === FALLBACK_ADMIN.username &&
-      password === FALLBACK_ADMIN.password;
-  if (!ok) return fail(res, 401, "اطلاعات ورود مدیر معتبر نیست.");
-  const token = crypto.randomBytes(32).toString("hex");
-  await db.run("INSERT INTO admin_sessions (token,expires_at) VALUES (?,?)", [
-    token,
-    new Date(Date.now() + ADMIN_SESSION_TTL_MS).toISOString(),
-  ]);
-  res.json({ token });
+router.post("/login", loginThrottle, async (req,res)=>{
+ if(!validAdminPassword(String(req.body?.username||""),String(req.body?.password||"")))return fail(res,401,"اطلاعات ورود مدیر معتبر نیست یا حساب مدیر پیکربندی نشده است.");
+ try{res.json(await requestAdminChallenge(db));}catch(e){return fail(res,e.status||503,e.status?e.message:"ارسال کد تأیید انجام نشد.");}
+});
+router.post("/login/verify",loginThrottle,async(req,res)=>{
+ const token=await db.transaction(async tx=>{
+  await tx.get("SELECT phone FROM admin_security WHERE id=1 FOR UPDATE");
+  const challenge=await consumeAdminChallenge(tx,req.body?.challenge,normalizePhone(req.body?.code||""));
+  if(!challenge)return null;
+  const token=crypto.randomBytes(32).toString("hex");
+  await tx.run("INSERT INTO admin_sessions (token,expires_at,mfa_verified) VALUES (?,?,1)",[token,new Date(Date.now()+ADMIN_SESSION_TTL_MS).toISOString()]);return token;
+ });
+ if(!token)return fail(res,401,"کد تأیید نادرست یا منقضی شده است.");
+ res.json({token});
 });
 router.use(requireAdmin);
+router.get("/security",async(_req,res)=>res.json({phone:await adminPhone(db)}));
+router.post("/security/phone/request",loginThrottle,async(req,res)=>{
+ if(!validAdminPassword(String(req.body?.username||""),String(req.body?.password||"")))return fail(res,401,"نام کاربری و رمز مدیر معتبر نیست.");
+ const phone=normalizePhone(req.body?.phone||"");
+ if(!isValidPhone(phone))return fail(res,400,"شماره موبایل معتبر وارد کنید.");
+ try{res.json(await requestAdminChallenge(db,"phone_change",bearerToken(req),phone));}catch(e){return fail(res,e.status||503,e.status?e.message:"ارسال کد انجام نشد.");}
+});
+router.post("/security/phone/confirm",loginThrottle,async(req,res)=>{
+ const ok=await db.transaction(async tx=>{
+  // Use the same lock order as the request path for safe phone changes.
+  await tx.get("SELECT phone FROM admin_security WHERE id=1 FOR UPDATE");
+  const challenge=await consumeAdminChallenge(tx,req.body?.challenge,normalizePhone(req.body?.code||""),"phone_change",bearerToken(req));
+  if(!challenge)return false;
+  await tx.run("UPDATE admin_security SET phone=? WHERE id=1",[challenge.new_phone]);
+  await tx.run("DELETE FROM admin_mfa_challenges");
+  await tx.run("DELETE FROM admin_sessions");return true;
+ });
+ if(!ok)return fail(res,401,"کد تغییر شماره نادرست یا منقضی شده است.");
+ res.json({ok:true,loginRequired:true});
+});
 router.use(adminOperations);
 router.post("/logout", async (req, res) => {
   await db.run("DELETE FROM admin_sessions WHERE token=?", [bearerToken(req)]);

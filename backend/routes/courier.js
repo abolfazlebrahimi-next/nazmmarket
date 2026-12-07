@@ -1,3 +1,4 @@
+import {consumePanelSignup} from "../panel-signup.js";
 import { commissionRate } from "../../shared/commission.mjs";
 import courierOperations from "./courier-operations.js";
 import { distanceKm, validPoint } from "../delivery.js";
@@ -108,16 +109,25 @@ router.post("/auth/register", async (req, res) => {
       "نام، شماره موبایل معتبر، رمز حداقل ۱۰ نویسه و وسیلهٔ موتورسیکلت الزامی است.",
     );
   try {
-    const result = await db.run(
+    const result = await db.transaction(async tx=>{
+      if(!await consumePanelSignup(tx,req.body?.signupToken,phone,"courier"))throw Object.assign(new Error("تأیید شماره منقضی شده است؛ دوباره کد بگیرید."),{status:401});
+      const inserted = await tx.run(
       "INSERT INTO courier_accounts (phone, password_hash, full_name, vehicle, active, created_at) VALUES (?, ?, ?, 'motorcycle', 0, ?)",
       [phone, hashPassword(password), fullName, new Date().toISOString()],
     );
+      const token=crypto.randomBytes(32).toString("hex");
+      await tx.run("INSERT INTO courier_sessions (token,courier_id,created_at) VALUES (?,?,?)",[token,inserted.insertId,new Date().toISOString()]);
+      return {insertId:inserted.insertId,token};
+    });
     return res.status(201).json({
+      token:result.token,
+      courier:shapeCourier(await db.get("SELECT * FROM courier_accounts WHERE id=?",[result.insertId])),
       pendingApproval: true,
       message: "درخواست ثبت شد و پس از بررسی مدارک توسط مدیریت فعال می‌شود.",
       courierId: Number(result.insertId),
     });
   } catch (error) {
+    if(error.status)return fail(res,error.status,"signup_verification_required",error.message);
     if (error?.code === "ER_DUP_ENTRY")
       return fail(
         res,

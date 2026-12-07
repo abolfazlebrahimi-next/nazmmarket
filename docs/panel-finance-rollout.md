@@ -4,7 +4,7 @@
 
 - Blue branding and PNG logos for administrator, seller and courier panels; blue courier illustration.
 - Month/year selectors in panel Persian date fields; clearer courier review validation; buyer address-map header back control.
-- Additional SMS login for existing seller and courier accounts. Admin authentication is unchanged. OTP consumption is role-specific; a seller code cannot create a courier/customer/admin session. Password login remains available as fallback during the SMS delivery incident.
+- Additional SMS login for existing seller and courier accounts. Admin now requires a second SMS factor; see `panel-auth-and-design.md`. OTP consumption is role-specific; a seller code cannot create a courier/customer/admin session. Password login remains available as fallback during the SMS delivery incident.
 - Fixed 5% policy per role after exactly 30 × 24 hours from each account's original `created_at`. A malformed/missing registration timestamp fails free rather than imposing an unverifiable fee.
 - Buyer fee labelled «ارزش افزوده», charged on discounted goods, excluding delivery. Seller «درصد» applies to goods less seller-funded discount (platform subsidies do not reduce seller entitlement). Courier rate is fixed when claiming a trip, on gross fare. Integer-toman fees round to nearest toman.
 - New order snapshots preserve rates and amounts; seller reassignment updates only the seller share. Existing rows are not retroactively charged. Refund paths continue using the frozen order total.
@@ -19,7 +19,7 @@
 - Phone-shopping button needs the single support number from the owner.
 - Bank-backed IBAN owner lookup is not configured. Manual attestation is the implemented safeguard, not proof from a bank.
 - MySQL end-to-end financial/concurrency tests and browser acceptance tests are still required in an ISOLATED staging environment. Do not test financial mutations against production.
-- Registration still uses the existing flows. SMS login is additional, not removal of password fallback. Buyer OTP UI's pre-existing fixed code length needs comparison against the configured provider's actual code length.
+- Seller/courier now use phone-first login and verified role-bound signup proofs; see `panel-auth-and-design.md`. Password remains an alternative for existing accounts. Buyer OTP UI's pre-existing fixed code length still needs comparison against the configured provider's actual code length.
 
 ## Deployment precautions
 

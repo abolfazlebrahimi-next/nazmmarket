@@ -20,7 +20,7 @@ const saved = { get: db.get, all: db.all, run: db.run };
 db.get = async (sql, values = []) => {
   if (sql.includes("FROM admin_sessions"))
     return values[0] === "admin-token"
-      ? { token: "admin-token", expires_at: new Date(Date.now() + 3600e3).toISOString() }
+      ? { token: "admin-token", mfa_verified:1, expires_at: new Date(Date.now() + 3600e3).toISOString() }
       : null;
   if (sql.includes("FROM sessions"))
     return values[0] === "customer-token" ? { id: 1, phone: "09123456789" } : null;

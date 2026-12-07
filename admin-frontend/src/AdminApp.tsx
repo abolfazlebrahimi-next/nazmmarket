@@ -1,3 +1,4 @@
+import AuthShell from "../../shared/authShell";
 import { apiUrl, apiMedia } from "../../shared/apiBase";
 import Operations from "./Operations";
 import { askConfirm } from "./confirm";
@@ -220,7 +221,7 @@ async function api(path: string, init: RequestInit = {}) {
   if (init.body && !(init.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   const token = adminToken();
-  if (!token && path !== "/login") {
+  if (!token && !["/login", "/login/verify"].includes(path)) {
     const message = "برای دیدن این بخش، اول وارد حساب مدیر شوید.";
     expireAdminSession(message);
     throw new Error(message);
@@ -235,7 +236,7 @@ async function api(path: string, init: RequestInit = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const message = data?.error?.message;
-    if (res.status === 401 && path != "/login")
+    if (res.status === 401 && !["/login", "/login/verify", "/security/phone/request", "/security/phone/confirm"].includes(path))
       expireAdminSession(
         typeof message === "string" && message.trim()
           ? message
@@ -251,6 +252,7 @@ async function api(path: string, init: RequestInit = {}) {
 }
 export default function AdminApp() {
   const [logged, setLogged] = useState(!!adminToken());
+  const [loginChallenge, setLoginChallenge] = useState<{challenge:string;phoneHint:string}|null>(null);
   const [page, setPage] = useState("dashboard"),
     [data, setData] = useState<Row>({
       stats: {},
@@ -416,19 +418,21 @@ export default function AdminApp() {
   const ready = Object.keys(data.stats).length > 0;
   if (!logged)
     return (
-      <main className="login-wrap">
+      <AuthShell roleLabel="مدیریت نظرآباد شاپ">
         <form
-          className="login-card"
+          className="admin-mfa-form"
           onSubmit={async (e) => {
             e.preventDefault();
             const b = new FormData(e.currentTarget);
             setBusy(true);
             try {
-              const r = await api("/login", {
+              const r = await api(loginChallenge ? "/login/verify" : "/login", {
                 method: "POST",
-                body: JSON.stringify(Object.fromEntries(b)),
+                body: JSON.stringify(loginChallenge ? {challenge:loginChallenge.challenge,code:b.get("code")} : Object.fromEntries(b)),
               });
+              if (!loginChallenge) { setLoginChallenge(r); setError(""); return; }
               setAdminToken(r.token);
+              setLoginChallenge(null);
               expiring = false;
               setLogged(true);
               setError("");
@@ -439,12 +443,9 @@ export default function AdminApp() {
             }
           }}
         >
-          <span className="brand-icon brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
-          </span>
-          <p className="eyebrow">NAZARABAD SHOP / CONTROL CENTER</p>
-          <h1>مدیریت یکپارچه نظرآباد شاپ</h1>
-          <p>ورود مخصوص مدیر مجاز سامانه</p>
+          <h1>{loginChallenge ? "تأیید دومرحله‌ای" : "ورود مدیر"}</h1>
+          <p className="auth-caption">{loginChallenge ? `کد ارسال‌شده به ${loginChallenge.phoneHint} را وارد کنید.` : "نام کاربری و رمز عبور خود را وارد کنید."}</p>
+          {loginChallenge ? <label>کد تأیید<input name="code" inputMode="numeric" dir="ltr" autoComplete="one-time-code" pattern="[0-9۰-۹٠-٩]{4,12}" minLength={4} maxLength={12} required autoFocus /></label> : <>
           <label className="naz-floating-field">
             <span className="naz-floating-label">نام کاربری</span>
             <input
@@ -464,16 +465,18 @@ export default function AdminApp() {
               placeholder=" "
             />
           </label>
+          </>}
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
-          <button className="primary" disabled={busy}>
-            {busy ? "در حال ورود…" : "ورود به پنل مدیریت"}
+          <button className="auth-submit" disabled={busy}>
+            {busy ? "در حال بررسی…" : loginChallenge ? "تأیید کد و ورود" : "ادامه و دریافت کد"}
           </button>
+          {loginChallenge && <button className="auth-link" type="button" disabled={busy} onClick={()=>{setLoginChallenge(null);setError("");}}>بازگشت به ورود / درخواست کد جدید پس از یک دقیقه</button>}
         </form>
-      </main>
+      </AuthShell>
     );
   return (
     <div className={`admin-shell${navOpen ? " nav-open" : ""}`}>

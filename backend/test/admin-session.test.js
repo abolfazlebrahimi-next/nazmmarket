@@ -69,7 +69,7 @@ test("an unknown token is refused", async () => {
 
 test("a session with hours left passes and is not rewritten", async () => {
   const res = await run(
-    { get: () => ({ token: "t", expires_at: new Date(Date.now() + 6 * HOUR).toISOString() }) },
+    { get: () => ({ token: "t", mfa_verified:1, expires_at: new Date(Date.now() + 6 * HOUR).toISOString() }) },
     "t",
   );
   assert.equal(res.passed, true);
@@ -78,7 +78,7 @@ test("a session with hours left passes and is not rewritten", async () => {
 
 test("a session close to expiry is renewed on use", async () => {
   const res = await run(
-    { get: () => ({ token: "t", expires_at: new Date(Date.now() + HOUR / 4).toISOString() }) },
+    { get: () => ({ token: "t", mfa_verified:1, expires_at: new Date(Date.now() + HOUR / 4).toISOString() }) },
     "t",
   );
   assert.equal(res.passed, true);
@@ -95,7 +95,7 @@ test("a session close to expiry is renewed on use", async () => {
 
 test("an expired session is dropped and asks for a new login", async () => {
   const res = await run(
-    { get: () => ({ token: "t", expires_at: new Date(Date.now() - 1000).toISOString() }) },
+    { get: () => ({ token: "t", mfa_verified:1, expires_at: new Date(Date.now() - 1000).toISOString() }) },
     "t",
   );
   assert.equal(res.status, 401);
@@ -106,10 +106,10 @@ test("an expired session is dropped and asks for a new login", async () => {
   );
 });
 
-test("a row written without an expiry stays accepted", async () => {
+test("legacy password-only sessions must complete MFA", async () => {
   const res = await run({ get: () => ({ token: "t" }) }, "t");
-  assert.equal(res.passed, true);
-  assert.deepEqual(writes(res), [], "an unreadable expiry is not an expired one");
+  assert.equal(res.status,401);
+  assert.match(res.body.error.message,/دومرحله/);
 });
 
 test.after(async () => {

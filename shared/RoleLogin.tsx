@@ -1,0 +1,219 @@
+import { useState, useEffect } from "react";
+import { apiUrl } from "./apiBase";
+import AuthShell from "./authShell";
+export const asciiDigits = (v: string) =>
+  v
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/\D/g, "");
+export default function RoleLogin({
+  role,
+  onToken,
+  onRegister,
+}: {
+  role: "seller" | "courier";
+  onToken: (token: string) => Promise<void>;
+  onRegister: (phone: string, signupToken: string) => void;
+}) {
+  const [phone, setPhone] = useState(""),
+    [password, setPassword] = useState(""),
+    [code, setCode] = useState(""),
+    [method, setMethod] = useState<"phone" | "password" | "code">("phone"),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [seconds, setSeconds] = useState(0),
+    [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = window.setTimeout(() => setSeconds((n) => n - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [seconds]);
+  const call = async (path: string, body: unknown) => {
+    const r = await fetch(apiUrl(path), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok)
+      throw new Error(
+        data.error?.message || "درخواست انجام نشد؛ دوباره تلاش کنید.",
+      );
+    return data;
+  };
+  const send = async () => {
+    await call("/auth/otp/request", { phone, role });
+    setMethod("code");
+    setCode("");
+    setSeconds(60);
+  };
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AuthShell roleLabel={role === "seller" ? "مرکز فروشندگان" : "همراه سفیر"}>
+      <h1>{method === "code" ? "کد تأیید را وارد کنید" : "ورود | ثبت‌نام"}</h1>
+      <p className="auth-caption">
+        {method === "code"
+          ? `کد ارسال‌شده به ${phone} را وارد کنید.`
+          : "سلام! برای ادامه شماره موبایل خود را وارد کنید."}
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            if (!/^09\d{9}$/.test(phone))
+              throw new Error("شماره موبایل معتبر وارد کنید.");
+            if (method === "phone") {
+              await send();
+              return;
+            }
+            const result =
+              method === "code"
+                ? await call("/auth/otp/panel/verify", { phone, code, role })
+                : await call(`/${role}/auth/login`, { phone, password });
+            if (result.needsRegistration) {
+              onRegister(phone, result.signupToken);
+              return;
+            }
+            await onToken(result.token);
+          });
+        }}
+      >
+        {method !== "code" ? (
+          <label>
+            شماره موبایل
+            <input
+              type="tel"
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="tel"
+              value={phone}
+              maxLength={11}
+              required
+              pattern="09[0-9]{9}"
+              placeholder="09xxxxxxxxx"
+              onChange={(e) =>
+                setPhone(asciiDigits(e.target.value).slice(0, 11))
+              }
+            />
+          </label>
+        ) : (
+          <label>
+            کد تأیید
+            <input
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) =>
+                setCode(asciiDigits(e.target.value).slice(0, 12))
+              }
+              minLength={4}
+              maxLength={12}
+              required
+              autoFocus
+            />
+          </label>
+        )}
+        {method === "password" && (
+          <label>
+            رمز عبور
+            <div className="auth-password">
+              <input
+                type={show ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShow((v) => !v)}
+                aria-pressed={show}
+              >
+                {show ? "پنهان" : "نمایش"}
+              </button>
+            </div>
+          </label>
+        )}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="auth-submit" disabled={busy}>
+          {busy
+            ? "در حال بررسی…"
+            : method === "phone"
+              ? "دریافت کد"
+              : method === "password"
+                ? "ورود به حساب"
+                : "تأیید کد و ورود"}
+        </button>
+        {method === "code" ? (
+          <>
+            <button
+              className="auth-link"
+              type="button"
+              disabled={busy || seconds > 0}
+              onClick={() => void run(send)}
+            >
+              {seconds
+                ? `ارسال مجدد پس از ${seconds} ثانیه`
+                : "ارسال دوباره کد"}
+            </button>
+            <button
+              className="auth-link"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMethod("phone");
+                setError("");
+              }}
+            >
+              اصلاح شماره یا تغییر روش ورود
+            </button>
+          </>
+        ) : (
+          <button
+            className="auth-link"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setMethod(method === "password" ? "phone" : "password");
+              setError("");
+            }}
+          >
+            {method === "password" ? "ورود با کد تأیید" : "ورود با رمز عبور"}
+          </button>
+        )}
+        <button
+          type="button"
+          className="auth-link"
+          disabled={busy}
+          onClick={() => {
+            setMethod("phone");
+            setError("");
+          }}
+        >
+          ثبت‌نام با تأیید شماره موبایل
+        </button>
+      </form>
+      <p className="auth-caption">
+        اگر حسابی نداشته باشید، پس از تأیید کد فرم ثبت‌نام باز می‌شود.
+      </p>
+      <p className="auth-fineprint">
+        با ورود، قوانین و حریم خصوصی نظرآباد شاپ را می‌پذیرید.
+      </p>
+    </AuthShell>
+  );
+}

@@ -1,4 +1,5 @@
-import PanelOtpLogin from "../../shared/PanelOtpLogin";
+import RoleLogin from "../../shared/RoleLogin";
+import AuthShell from "../../shared/authShell";
 import { apiUrl } from "../../shared/apiBase";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -57,6 +58,7 @@ export default function CourierApp() {
     [profilePhoto, setProfilePhoto] = useState(""),
     [boot, setBoot] = useState(!!getToken()),
     [mode, setMode] = useState("login"),
+    [signup, setSignup] = useState({phone:"",token:""}),
     [showPassword, setShowPassword] = useState(false),
     [page, setPage] = useState("work"),
     [connected, setConnected] = useState(navigator.onLine),
@@ -535,42 +537,11 @@ export default function CourierApp() {
         <p>در حال بازیابی حساب…</p>
       </div>
     );
+  if (!courier && mode === "login") return <RoleLogin role="courier" onRegister={(phone,token)=>{setSignup({phone,token});setMode("register");setError("");}} onToken={async token=>{setToken(token);try{const r=await api("/auth/me");setCourier(r.courier);void captureQuiet();setError("");}catch(error){setToken(null);throw error;}}} />;
   if (!courier)
     return (
-      <main className="login-page">
-        <section className="login-story">
-          <div className="brand">
-            <span className="brand-logo-mark">
-              <img
-                src="/branding/nazarabad-shop-logo.png"
-                alt=""
-                aria-hidden="true"
-              />
-            </span>
-            <div className="brand-copy">
-              <b>نظرآباد شاپ</b>
-              <small>همراه سفیر</small>
-            </div>
-          </div>
-          <img
-            className="login-illustration"
-            src="/courier-ride-blue.webp"
-            alt="سفیر نظرآباد شاپ با موتور آبی و جعبه ارسال"
-            width="800"
-            height="800"
-          />
-          <h1>
-            مسیر امروزت،
-            <br />
-            درآمد فردایت.
-          </h1>
-          <p>سفارش‌های نزدیک، کرایه شفاف و مدیریت درآمد؛ در یک پنل ساده.</p>
-        </section>
-        <section className="login-card">
-          <span className="hero-icon">
-            <Bike size={30} />
-          </span>
-          <h2>{mode === "login" ? "ورود به حساب سفیر" : "ساخت حساب سفیر"}</h2>
+      <AuthShell roleLabel="ثبت‌نام سفیر">
+          <h2>{"ساخت حساب سفیر"}</h2>
           {mode === "register" && (
             <p className="muted">
               احراز هویت را پس از ورود از تنظیمات تکمیل می‌کنید.
@@ -586,12 +557,14 @@ export default function CourierApp() {
               const f = Object.fromEntries(new FormData(e.currentTarget));
               try {
                 if (mode === "register") {
-                  await api(
+                  const result = await api(
                     "/auth/register",
-                    json({ ...f, vehicle: "motorcycle" }),
+                    json({ ...f, phone:signup.phone,signupToken:signup.token,vehicle: "motorcycle" }),
                   );
-                  setMode("login");
-                  setNotice("حساب ساخته شد. اکنون وارد شوید.");
+                  setToken(result.token);
+                  setCourier(result.courier);
+                  setPage("verify");
+                  setNotice("حساب ساخته شد؛ اطلاعات هویتی و مدارک را تکمیل کنید.");
                 } else {
                   const r = await api("/auth/login", json(f));
                   setToken(r.token);
@@ -623,6 +596,8 @@ export default function CourierApp() {
               <input
                 type="tel"
                 name="phone"
+                value={signup.phone}
+                readOnly
                 required
                 pattern="[0۰٠][9۹٩][0-9۰-۹٠-٩]{9}"
                 inputMode="tel"
@@ -639,7 +614,7 @@ export default function CourierApp() {
                 required
                 minLength={mode === "register" ? 10 : 1}
                 autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
+                  "new-password"
                 }
                 placeholder="رمز عبور خود را وارد کنید"
                 aria-label="رمز عبور"
@@ -658,16 +633,9 @@ export default function CourierApp() {
             <button className="primary" disabled={busy}>
               {busy
                 ? "در حال بررسی…"
-                : mode === "login"
-                  ? "ورود به پنل"
-                  : "ساخت حساب"}
+                : "ساخت حساب"}
             </button>
           </form>
-          {mode === "login" && <PanelOtpLogin role="courier" onToken={async token => {
-            setToken(token);
-            try { const result = await api("/auth/me"); setCourier(result.courier); void captureQuiet(); setError(""); }
-            catch(error) { setToken(null); throw error; }
-          }} />}
           {error && (
             <p role="alert" className="alert error">
               {error}
@@ -676,27 +644,14 @@ export default function CourierApp() {
           {notice && <p className="alert success">{notice}</p>}
           <button
             className="text-btn"
-            onClick={() =>
-              setNotice(
-                "بازیابی پیامکی هنوز به سرویس SMS متصل نشده است؛ برای بازیابی حساب با پشتیبانی پلتفرم تماس بگیرید.",
-              )
-            }
-          >
-            رمز عبور را فراموش کرده‌اید؟
-          </button>
-          <button
-            className="text-btn"
             onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
+              setMode("login");
               setError("");
             }}
           >
-            {mode === "login"
-              ? "حساب ندارید؟ ثبت‌نام کنید"
-              : "قبلاً ثبت‌نام کرده‌اید؟ ورود"}
+            قبلاً ثبت‌نام کرده‌اید؟ ورود
           </button>
-        </section>
-      </main>
+      </AuthShell>
     );
   const isApproved =
     courier.active && courier.verificationStatus === "approved";
@@ -1098,9 +1053,9 @@ export default function CourierApp() {
             </button>
           </p>
         )}
-        {page !== "active" &&
+        {!["active","work","orders"].includes(page) &&
           orders.some((o) => o.claimedByMe && o.status !== 5) && (
-            <button className="primary full" onClick={() => go("active")}>
+            <button className="resume-trip" onClick={() => go("active")}>
               <Bike size={18} /> ادامهٔ سفر فعال
             </button>
           )}

@@ -32,9 +32,10 @@ let providerResponsePayload = { code: "004271", status: "sent" };
 let providerResponseStatus = 200;
 let insertedSessions = [];
 const panelSessions = [];
+let panelAccountExists=true;
 
 db.get = async (sql, values = []) => {
-  if (sql.includes("FROM seller_accounts WHERE phone = ?") || sql.includes("FROM courier_accounts WHERE phone = ?")) return {id:91,active:1};
+  if (sql.includes("FROM seller_accounts WHERE phone = ?") || sql.includes("FROM courier_accounts WHERE phone = ?")) return panelAccountExists?{id:91,active:1}:null;
   if (sql.includes("FROM users WHERE phone = ?")) return users.get(values[0]) ?? null;
   if (sql.includes("FROM auth_otps WHERE phone = ?"))
     return otpRow?.phone === values[0] ? otpRow : null;
@@ -62,7 +63,7 @@ db.run = async (sql, values = []) => {
 db.transaction = async (work) => {
   const tx = {
     get: async (sql, values = []) => {
-      if(sql.includes("FROM seller_accounts WHERE phone = ?") || sql.includes("FROM courier_accounts WHERE phone = ?"))return {id:91,active:1};
+      if(sql.includes("FROM seller_accounts WHERE phone = ?") || sql.includes("FROM courier_accounts WHERE phone = ?"))return panelAccountExists?{id:91,active:1}:null;
       if (sql.includes("FROM auth_otps WHERE phone = ?"))
         return otpRow?.phone === values[0] ? otpRow : null;
       if (sql.includes("FROM auth_otp_challenges WHERE token_hash = ?"))
@@ -328,6 +329,17 @@ test("panel OTP is role-isolated, single-use, and cannot create admin sessions",
   assert.equal(insertedSessions.length,customerSessions);
   assert.match(panelSessions.at(-1).sql,/seller_sessions/);
   assert.equal((await post("/api/auth/otp/panel/verify",{phone:panelPhone,code:"004271",role:"seller"})).status,401);
+});
+
+test("new panel numbers receive only a role-bound registration proof, never a login session",async()=>{
+  panelAccountExists=false;otpRow=null;providerResponseStatus=200;providerResponsePayload={code:"004271"};
+  const number="09128889999",before=panelSessions.length;
+  const sent=await post("/api/auth/otp/request",{phone:number,role:"courier"});assert.equal(sent.status,200);assert.equal(providerRequest.body.to,number);
+  const response=await post("/api/auth/otp/panel/verify",{phone:number,role:"courier",code:"004271"});assert.equal(response.status,200);
+  const payload=await response.json();assert.equal(payload.needsRegistration,true);assert.equal(payload.token,undefined);assert.equal(payload.signupToken.length,64);assert.equal(panelSessions.length,before);
+  assert.equal([...challenges.values()].some(c=>c.phone===number&&c.purpose==="courier_signup"),true);
+  assert.equal((await post("/api/auth/otp/panel/verify",{phone:number,role:"courier",code:"004271"})).status,401);
+  panelAccountExists=true;
 });
 
 test.after(async () => {

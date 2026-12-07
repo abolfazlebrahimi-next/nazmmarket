@@ -93,6 +93,8 @@ async function ensureIndex(table, indexName, columns, unique = false) {
 
 export async function migrate() {
   const schema = [
+    `CREATE TABLE IF NOT EXISTS admin_security (id INT PRIMARY KEY,phone VARCHAR(20) NOT NULL,last_sent_at BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS admin_mfa_challenges (token_hash CHAR(64) PRIMARY KEY,code_hash CHAR(64) NOT NULL,phone VARCHAR(20) NOT NULL,purpose VARCHAR(24) NOT NULL,session_hash VARCHAR(64) NOT NULL DEFAULT '',new_phone VARCHAR(20) NOT NULL DEFAULT '',expires_at BIGINT NOT NULL,attempts INT NOT NULL DEFAULT 0,KEY(expires_at)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS courier_notifications (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,courier_id BIGINT UNSIGNED NOT NULL,event_key VARCHAR(180) NOT NULL,kind VARCHAR(40) NOT NULL,title VARCHAR(180) NOT NULL,body VARCHAR(500) NOT NULL,target VARCHAR(40) NOT NULL,is_read TINYINT NOT NULL DEFAULT 0,created_at VARCHAR(32) NOT NULL,UNIQUE KEY(courier_id,event_key),KEY(courier_id,is_read)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS courier_offers (courier_id BIGINT UNSIGNED NOT NULL,order_id VARCHAR(40) NOT NULL,expires_at VARCHAR(32) NOT NULL,state VARCHAR(20) NOT NULL DEFAULT 'pending',PRIMARY KEY(courier_id,order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS courier_trip_events (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id VARCHAR(40) NOT NULL,courier_id BIGINT UNSIGNED NOT NULL,stage VARCHAR(30) NOT NULL,created_at VARCHAR(32) NOT NULL,UNIQUE KEY(order_id,stage)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -288,6 +290,7 @@ export async function migrate() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   ];
   for (const sql of schema) await db.run(sql);
+  await ensureColumn("admin_sessions", "mfa_verified", "TINYINT NOT NULL DEFAULT 0");
   // Add the purpose to older auth_otp tables without dropping pending rows.
   await ensureColumn("auth_otps", "purpose", "VARCHAR(24) NOT NULL DEFAULT 'login'");
 

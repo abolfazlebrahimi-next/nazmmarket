@@ -6,6 +6,7 @@ import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import "./redesign.css";
 import "./branding.css";
+import "./workspace.css";
 import "../../shared/formValidation";
 
 createRoot(document.getElementById("root")!).render(

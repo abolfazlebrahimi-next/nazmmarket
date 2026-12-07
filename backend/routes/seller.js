@@ -1,3 +1,4 @@
+import {consumePanelSignup} from "../panel-signup.js";
 import {sellerWallet} from "../seller-wallet.js";
 import {normalizeIban,validIban} from "../bank-account.js";
 import { dispatchStatus } from "../dispatch-status.js";
@@ -200,6 +201,7 @@ async function registerSeller(req, res, next) {
     const createdAt = new Date().toISOString();
     const sessionToken = crypto.randomBytes(32).toString("hex");
     const result = await db.transaction(async (tx) => {
+      if(!await consumePanelSignup(tx,body.signupToken,phone,"seller"))throw Object.assign(new Error("تأیید شماره منقضی شده است؛ دوباره کد بگیرید."),{status:401,code:"signup_verification_required"});
       const sellerResult = await tx.run(
         "INSERT INTO seller_accounts (phone, password_hash, owner_name, national_id_enc, iban_enc, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         [
@@ -261,6 +263,7 @@ async function registerSeller(req, res, next) {
       );
     if (error?.code === "seller_encryption_not_configured")
       return fail(res, 503, error.code, error.message);
+    if(error.status)return fail(res,error.status,error.code,error.message);
     next(error);
   }
 }

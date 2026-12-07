@@ -1,4 +1,4 @@
-import PanelOtpLogin from "../../shared/PanelOtpLogin";
+import RoleLogin from "../../shared/RoleLogin";
 import PersianDateField from "./PersianDateField";
 import { formatJalaliDay, toPersianDigits } from "../../shared/persianDate";
 import BackendReadiness, { useBackendReadiness } from "./BackendReadiness";
@@ -384,28 +384,6 @@ export default function SellerApp() {
     };
   }, [seller?.id, page]);
 
-  const submitLogin = async (
-    event: FormEvent,
-    credentials: { phone: string; password: string },
-  ) => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const result = await sellerApi.login(
-        credentials.phone,
-        credentials.password,
-      );
-      sellerToken.set(result.token);
-      setSeller(result.seller);
-      setProfile(profileFromStore(result.seller));
-      setPage("overview");
-      toast("ورود فروشنده با موفقیت انجام شد.");
-    } catch (err) {
-      toast(err instanceof SellerApiError ? err.message : "ورود انجام نشد.");
-    } finally {
-      setBusy(false);
-    }
-  };
   const submitRegister = async (event: FormEvent, body: FormData) => {
     event.preventDefault();
     setBusy(true);
@@ -727,7 +705,6 @@ export default function SellerApp() {
         <AuthScreen
           mode={authMode}
           setMode={setAuthMode}
-          onLogin={submitLogin}
           onOtpLogin={async (token) => {
             sellerToken.set(token);
             try {
@@ -1218,21 +1195,16 @@ function AuthScreen({
   onOtpLogin,
   mode,
   setMode,
-  onLogin,
   onRegister,
   busy,
 }: {
   onOtpLogin: (token: string) => Promise<void>;
   mode: "login" | "register";
   setMode: (m: "login" | "register") => void;
-  onLogin: (
-    e: FormEvent,
-    credentials: { phone: string; password: string },
-  ) => void;
   onRegister: (e: FormEvent, body: FormData) => void;
   busy: boolean;
 }) {
-  const [login, setLogin] = useState({ phone: "", password: "" });
+
   const [register, setRegister] = useState({
     ownerName: "",
     shopName: "",
@@ -1246,14 +1218,17 @@ function AuthScreen({
     lng: "",
     hours: "",
   });
+  const [signupToken,setSignupToken]=useState("");
   const [shopLogo, setShopLogo] = useState<File | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
   const registerSubmit = (e: FormEvent) => {
     const body = new FormData();
+    body.append("signupToken",signupToken);
     Object.entries(register).forEach(([key, value]) => body.append(key, value));
     if (shopLogo) body.append("logo", shopLogo);
     onRegister(e, body);
   };
+  if (mode === "login") return <RoleLogin role="seller" onToken={onOtpLogin} onRegister={(phone,token)=>{setSignupToken(token);setRegister(r=>({...r,phone}));setMode("register");}} />;
   return (
     <div className="auth-screen" dir="rtl">
       <div className="auth-brand">
@@ -1303,69 +1278,18 @@ function AuthScreen({
         <section className="auth-card">
           <div className="auth-tabs">
             <button
-              className={mode === "login" ? "selected" : ""}
+              className=""
               onClick={() => setMode("login")}
             >
               ورود فروشندگان
             </button>
             <button
-              className={mode === "register" ? "selected" : ""}
+              className="selected"
               onClick={() => setMode("register")}
             >
               ثبت فروشگاه
             </button>
           </div>
-          {mode === "login" && <PanelOtpLogin role="seller" onToken={onOtpLogin} />}
-          {mode === "login" ? (
-            <form onSubmit={(e) => onLogin(e, login)} className="auth-form">
-              <div>
-                <h2>خوش برگشتی</h2>
-                <p>شماره موبایل و رمز عبور فروشنده را وارد کن.</p>
-              </div>
-              <Field label="شماره موبایل">
-                <TextInput
-                  type="tel"
-                  inputMode="numeric"
-                  dir="ltr"
-                  required
-                  pattern="09[0-9]{9}"
-                  placeholder="09xxxxxxxxx"
-                  value={login.phone}
-                  onChange={(e) =>
-                    setLogin({
-                      ...login,
-                      phone: toAsciiDigits(e.target.value).replace(/\D/g, "").slice(0, 11),
-                    })
-                  }
-                />
-              </Field>
-              <Field label="رمز عبور">
-                <TextInput
-                  type="password"
-                  required
-                  placeholder="رمز عبور حساب فروشندگی"
-                  value={login.password}
-                  onChange={(e) =>
-                    setLogin({ ...login, password: e.target.value })
-                  }
-                />
-              </Field>
-              <button
-                type="submit"
-                disabled={busy}
-                className="btn primary full"
-              >
-                {busy ? "در حال ورود…" : "ورود به پنل"} <ArrowLeft size={16} />
-              </button>
-              <button
-                type="button"
-                className="text-action"
-                onClick={() => setMode("register")}
-              >
-                هنوز فروشنده نیستی؟ ثبت فروشگاه
-              </button>
-            </form>
-          ) : (
             <form onSubmit={registerSubmit} className="auth-form register-form">
               <div>
                 <h2>ثبت فروشگاه</h2>
@@ -1405,6 +1329,7 @@ function AuthScreen({
                     maxLength={11}
                     placeholder="09xxxxxxxxx"
                     value={register.phone}
+                    readOnly
                     onChange={(e) =>
                       setRegister({
                         ...register,
@@ -1524,7 +1449,7 @@ function AuthScreen({
                 قبلاً ثبت‌نام کرده‌ای؟ ورود
               </button>
             </form>
-          )}
+
         </section>
       </div>
     </div>
