@@ -1,3 +1,5 @@
+import {sellerWallet} from "../seller-wallet.js";
+import {normalizeIban,validIban} from "../bank-account.js";
 import { dispatchStatus } from "../dispatch-status.js";
 import { promoDateBound, releasePromo } from "../promos.js";
 import { sellerPrice } from "../product-rules.js";
@@ -330,7 +332,24 @@ router.get("/account", async (req, res) => {
     deliveryEarnings: Number(earnings?.deliveryEarnings ?? 0),
     deliveryCount: Number(earnings?.deliveryCount ?? 0),
     ledger,
+    wallet: await sellerWallet(req.seller.id),
+    withdrawals: await db.all("SELECT * FROM seller_withdrawals WHERE seller_id=? ORDER BY id DESC LIMIT 100",[req.seller.id]),
   });
+});
+router.post("/withdrawals", async (req,res)=>{
+  const amount=Number(req.body.amount),iban=normalizeIban(req.body.iban);
+  if(!Number.isSafeInteger(amount)||amount<50000||!validIban(iban))return fail(res,400,"invalid_withdrawal","حداقل برداشت ۵۰ هزار تومان و شبای معتبر الزامی است.");
+  const ok=await db.transaction(async tx=>{
+    const owner=await tx.get("SELECT active FROM seller_accounts WHERE id=? FOR UPDATE",[req.seller.id]);
+    const store=await tx.get("SELECT is_active FROM stores WHERE seller_id=?",[req.seller.id]);
+    if(!owner?.active||!store?.is_active)return false;
+    const wallet=await sellerWallet(req.seller.id,tx);
+    if(amount>wallet.available)return false;
+    await tx.run("INSERT INTO seller_withdrawals (seller_id,amount,iban,status,created_at) VALUES (?,?,?,'pending',?)",[req.seller.id,amount,iban,new Date().toISOString()]);
+    return true;
+  });
+  if(!ok)return fail(res,409,"withdrawal_unavailable","موجودی کافی نیست یا فروشگاه تأیید نشده است.");
+  res.status(201).json({ok:true});
 });
 router.patch("/account", async (req, res) => {
   const sets = [];

@@ -54,7 +54,7 @@ export default function StoreMap({
     if (!marker.current)
       marker.current = L.circleMarker(p, {
         radius: 10,
-        color: "#16865b",
+        color: "#0076c8",
         fillOpacity: 0.8,
       }).addTo(map.current);
     else marker.current.setLatLng(p);

@@ -141,7 +141,7 @@ function ensureStyles(): void {
       padding: 0 5px;
       border-radius: 5px;
       background: #fff;
-      color: var(--color-muted, #77857c);
+      color: var(--color-muted, #75726e);
       font: 600 11px/1.35 "Vazirmatn", "Vazirmatn Variable", Tahoma, sans-serif;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -155,7 +155,7 @@ function ensureStyles(): void {
     .naz-floating-field:has(select) > .naz-floating-label,
     .naz-floating-field:has(input[type="file"]) > .naz-floating-label {
       top: var(--naz-field-top, 7px);
-      color: var(--color-brand, #16865b);
+      color: var(--color-brand, #0076c8);
       font-size: 9px;
     }
     .naz-floating-field input::placeholder,
@@ -166,7 +166,7 @@ function ensureStyles(): void {
     }
     .naz-floating-field:focus-within input::placeholder,
     .naz-floating-field:focus-within textarea::placeholder {
-      color: var(--color-muted, #94a198) !important;
+      color: var(--color-muted, #75726e) !important;
       opacity: 1;
     }
     .naz-form-error {

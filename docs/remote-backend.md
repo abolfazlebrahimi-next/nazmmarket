@@ -46,3 +46,28 @@ VITE_API_URL=/api
 ## استثنا: لیست انتظار PHP
 
 بخش Waitlist مدیریت سرویس جداگانه‌ای با مسیرهای `/v1/admin/...` و قرارداد ورود/refresh متفاوت دارد؛ این مسیرها در بک‌اند Node فعلی وجود ندارند. آن بخش عمداً با `VITE_WAITLIST_API_BASE_URL` مستقل باقی مانده است. برای انتقال آن نیز باید ابتدا سرویس PHP/مسیرهای سازگار روی مقصد جدید موجود باشند؛ تغییر URL به‌تنهایی کافی نیست.
+
+## Temporary local testing
+
+Development (`vite` / `npm run dev`) now defaults to relative `/api` for all
+four panels. Each Vite server forwards it to `http://127.0.0.1:4000` (the
+customer server uses the equivalent `localhost:4000`). Browser requests stay
+same-origin, including on Arena previews. A nonempty `VITE_API_URL` explicitly
+overrides this behavior: remove an old remote override, or set `VITE_API_URL=/api`.
+Production builds without an override retain the deployed HTTPS API default.
+
+Start an isolated local MySQL instance and configure an isolated test database
+before starting `backend` with `npm run dev`. The API runs migrations on startup;
+never point this test setup at the production database. Start the four panels
+with `npm run dev` in their respective directories (ports 5173–5176).
+
+The PHP waitlist also defaults to `/api` in development so testing cannot silently
+write to its live service. Its `/v1/admin/...` routes are NOT implemented by the
+Node API: testing that section requires a local PHP service and an explicit
+`VITE_WAITLIST_API_BASE_URL` pointing to it, with a browser-accessible origin or
+an appropriate local proxy. Do not interpret its 404 as a Node API failure.
+
+Sandbox check: the local API startup currently fails with `ECONNREFUSED
+127.0.0.1:3306`; there is no local MySQL server available. Frontend routing and
+TypeScript tests pass, but end-to-end local testing is blocked until MySQL is
+provided. No production database, SMS, or banking mutation was made.

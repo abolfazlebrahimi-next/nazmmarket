@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, ChevronLeft, LoaderCircle, LocateFixed, MapPin, MoreVertical, Plus, Trash2, X } from "lucide-react";
 import MapPicker from "../components/MapPicker";
-import { BackButton, ScreenHeader, pd, toEn } from "../components/ui";
+import { ScreenHeader, pd, toEn } from "../components/ui";
 import type { AppCtx } from "../ctx";
 import {
   OTHER_CITY,
@@ -69,6 +69,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
 
   return (
     <div className="flex flex-1 flex-col">
+      <ScreenHeader title="انتخاب آدرس" onBack={confirm} />
       <div className="relative shrink-0">
         <MapPicker
           marker={c.pickedPin}
@@ -81,7 +82,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
           }}
           height="h-[34dvh] lg:h-80"
         />
-        <BackButton onBack={()=>c.closeSub()} className="absolute bottom-4 right-4 z-30 bg-white shadow-lg"/>
+
 
       </div>
 

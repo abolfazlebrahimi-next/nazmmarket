@@ -107,6 +107,7 @@ export interface AppCtx {
   discountAmount: number;
   deliveryFee: number;
   payable: number;
+  customerVat: number;
   applyCode(c: string): void;
   placeOrder(extra?: {
     slot?: string;

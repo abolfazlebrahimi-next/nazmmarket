@@ -1,5 +1,7 @@
+import { SUPPORT_PHONES } from "../support";
 import { useMemo, useState } from "react";
 import {
+  Phone,
   Bike,
   CheckCircle2,
   Search,
@@ -88,6 +90,12 @@ export function StorePage({ c, storeId }: { c: AppCtx; storeId: number }) {
               {store.area} · شهرستان نظرآباد
             </p>
           </div>
+        </div>
+      </div>
+      <div className="mx-4 my-3 rounded-2xl border border-brand/20 bg-brand/5 p-3">
+        <p className="mb-2 text-xs font-black text-brand-dark">خرید تلفنی با پشتیبانی</p>
+        <div className="flex flex-wrap gap-2">
+          {SUPPORT_PHONES.map(number => <a key={number} href={`tel:${number}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white"><Phone size={16}/><span dir="ltr">{pd(number)}</span></a>)}
         </div>
       </div>
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-line bg-white px-4 py-3">

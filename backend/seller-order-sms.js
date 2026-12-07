@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 // Credentials stay server-side. Never log the endpoint, recipient or message.
 function smsConfig() {
   const configured = process.env.MELIPAYAMAK_ORDER_SMS_URL?.trim();
@@ -41,9 +42,12 @@ export async function notifySellerOrder(db, sellerId, order) {
     });
     return false;
   }
+  const requestId = crypto.randomUUID(), startedAt = Date.now();
+  let stage = "recipient_lookup";
   try {
     const seller = await db.get("SELECT phone FROM seller_accounts WHERE id=?", [sellerId]);
     if (!seller?.phone) throw new Error("missing recipient");
+    stage = "provider_request";
     const response = await fetch(config.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -54,10 +58,16 @@ export async function notifySellerOrder(db, sellerId, order) {
     const payload = await response.json().catch(() => null);
     // The simple API returns recId on acceptance; status alone is not a receipt.
     if (!response.ok || !/^\d+$/.test(String(payload?.recId ?? "")) || Number(payload.recId) <= 0)
-      throw new Error("provider rejected message");
+      {
+        console.warn("[seller-order-sms] provider rejected", {requestId, httpStatus:response.status, elapsedMs:Date.now()-startedAt, deliveryConfirmed:false});
+        return false;
+      }
+    console.info("[seller-order-sms] provider accepted", {requestId, receiptId:String(payload.recId), elapsedMs:Date.now()-startedAt, deliveryConfirmed:false});
     return true;
-  } catch {
-    console.warn("[seller-order-sms] send failed");
+  } catch (error) {
+    const rawCode = error?.cause?.code ?? error?.code;
+    const errorCode = typeof rawCode === "string" && /^[A-Z0-9_]{1,40}$/.test(rawCode) ? rawCode : "unavailable";
+    console.warn("[seller-order-sms] send failed", {requestId, stage, elapsedMs:Date.now()-startedAt, errorCode});
     return false;
   }
 }

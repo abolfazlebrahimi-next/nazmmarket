@@ -1,3 +1,4 @@
+import { SUPPORT_PHONES } from "../support";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -347,7 +348,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
               برای ارتباط مستقیم با پشتیبانی با یکی از شماره‌های زیر تماس
               بگیرید:
             </p>
-            {["09935377426", "09905312639"].map((number) => (
+            {SUPPORT_PHONES.map((number) => (
               <a
                 key={number}
                 href={`tel:${number}`}

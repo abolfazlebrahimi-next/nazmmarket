@@ -54,6 +54,8 @@ export type Promo = {
   usageCount: number;
 };
 export type SellerAccount = {
+  wallet: {available:number;earned:number;reserved:number};
+  withdrawals: {id:number;amount:number;status:string;reference:string;reason:string}[];
   ownerName: string;
   phone: string;
   iban: string;
@@ -64,6 +66,9 @@ export type SellerAccount = {
   ledger: { order_id: string; amount: number; created_at: string }[];
 };
 export type SellerOrder = {
+  sellerCommissionRate?: number;
+  sellerCommission?: number;
+  sellerNetAmount?: number | null;
   id: string;
   storeName: string;
   items: { id: number; name: string; qty: number; price: number }[];
@@ -244,6 +249,7 @@ export const sellerApi = {
       body,
     }),
   /** اطلاعات حساب: شبا/کارت برای مالک قابل مشاهده و تغییر است. */
+  withdraw: (body:{amount:number;iban:string}) => call("/withdrawals", {method:"POST",body:JSON.stringify(body)}),
   getAccount: () => call<SellerAccount>("/account"),
   updateAccount: (body: { iban?: string; card?: string }) =>
     call<{ ok: boolean }>("/account", { method: "PATCH", body }),

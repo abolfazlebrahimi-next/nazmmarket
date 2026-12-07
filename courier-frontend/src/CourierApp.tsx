@@ -1,3 +1,4 @@
+import PanelOtpLogin from "../../shared/PanelOtpLogin";
 import { apiUrl } from "../../shared/apiBase";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -528,7 +529,7 @@ export default function CourierApp() {
       <div className="boot">
         <img
           className="brand-loading-logo"
-          src="/branding/nazarabad-shop-logo.jpg"
+          src="/branding/nazarabad-shop-logo.png"
           alt="نظرآباد شاپ"
         />
         <p>در حال بازیابی حساب…</p>
@@ -541,7 +542,7 @@ export default function CourierApp() {
           <div className="brand">
             <span className="brand-logo-mark">
               <img
-                src="/branding/nazarabad-shop-logo.jpg"
+                src="/branding/nazarabad-shop-logo.png"
                 alt=""
                 aria-hidden="true"
               />
@@ -553,8 +554,8 @@ export default function CourierApp() {
           </div>
           <img
             className="login-illustration"
-            src="/courier-ride.webp"
-            alt="سفیر نظرآباد شاپ با موتور سبز و جعبه ارسال"
+            src="/courier-ride-blue.webp"
+            alt="سفیر نظرآباد شاپ با موتور آبی و جعبه ارسال"
             width="800"
             height="800"
           />
@@ -662,6 +663,11 @@ export default function CourierApp() {
                   : "ساخت حساب"}
             </button>
           </form>
+          {mode === "login" && <PanelOtpLogin role="courier" onToken={async token => {
+            setToken(token);
+            try { const result = await api("/auth/me"); setCourier(result.courier); void captureQuiet(); setError(""); }
+            catch(error) { setToken(null); throw error; }
+          }} />}
           {error && (
             <p role="alert" className="alert error">
               {error}
@@ -801,7 +807,7 @@ export default function CourierApp() {
         <div className="brand">
           <span className="brand-logo-mark">
             <img
-              src="/branding/nazarabad-shop-logo.jpg"
+              src="/branding/nazarabad-shop-logo.png"
               alt=""
               aria-hidden="true"
             />
@@ -965,7 +971,7 @@ export default function CourierApp() {
                   minWidth: 120,
                   height: 38,
                   borderRadius: 10,
-                  border: "1px solid #d8ded9",
+                  border: "1px solid #d8dbde",
                   padding: "0 10px",
                   fontSize: 12,
                 }}
@@ -982,7 +988,7 @@ export default function CourierApp() {
                   minWidth: 120,
                   height: 38,
                   borderRadius: 10,
-                  border: "1px solid #d8ded9",
+                  border: "1px solid #d8dbde",
                   padding: "0 10px",
                   fontSize: 12,
                 }}
@@ -1045,7 +1051,7 @@ export default function CourierApp() {
                   style={{
                     margin: "0 0 12px",
                     fontSize: 11.5,
-                    color: "#5b6560",
+                    color: "#5b6065",
                     lineHeight: 2,
                   }}
                 >

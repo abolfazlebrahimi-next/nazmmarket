@@ -72,7 +72,7 @@ export function ConfirmHost() {
             margin: "0 0 16px",
             fontSize: 12.5,
             lineHeight: 2,
-            color: "#5b6560",
+            color: "#5b6065",
           }}
         >
           {ask.text}
@@ -84,7 +84,7 @@ export function ConfirmHost() {
               padding: "12px 0",
               borderRadius: 12,
               border: 0,
-              background: "#16865b",
+              background: "#0076c8",
               color: "#fff",
               fontWeight: 800,
               cursor: "pointer",

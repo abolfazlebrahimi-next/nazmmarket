@@ -75,15 +75,15 @@ export async function platformSettings(db) {
   try {
     return {
       weather: "normal",
-      commissionPercent: 0,
-      courierCommissionPercent: 0,
       ...JSON.parse(row?.value_json || "{}"),
+      commissionPercent: 5,
+      courierCommissionPercent: 5,
     };
   } catch {
     return {
       weather: "normal",
-      commissionPercent: 0,
-      courierCommissionPercent: 0,
+      commissionPercent: 5,
+      courierCommissionPercent: 5,
     };
   }
 }

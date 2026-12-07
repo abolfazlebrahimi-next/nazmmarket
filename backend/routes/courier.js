@@ -1,3 +1,4 @@
+import { commissionRate } from "../../shared/commission.mjs";
 import courierOperations from "./courier-operations.js";
 import { distanceKm, validPoint } from "../delivery.js";
 import { validateCourierProfile } from "../courier-profile.js";
@@ -44,6 +45,7 @@ const fail = (res, status, code, message) =>
   res.status(status).json({ error: { code, message } });
 const shapeCourier = (row) => ({
   id: Number(row.id),
+  createdAt: row.created_at,
   fullName: row.full_name,
   phone: row.phone,
   vehicle: row.vehicle,
@@ -324,14 +326,14 @@ router.get("/orders", async (req, res) => {
         grossFare: Number(r.courier_fee ?? r.delivery),
         commission: Math.round(
           (Number(r.courier_fee ?? r.delivery) *
-            Number(r.courier_commission_rate || 0)) /
+            (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.createdAt))) /
             100,
         ),
         netEarnings:
           Number(r.courier_fee ?? r.delivery) -
           Math.round(
             (Number(r.courier_fee ?? r.delivery) *
-              Number(r.courier_commission_rate || 0)) /
+              (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.createdAt))) /
               100,
           ),
         courierFee: Number(

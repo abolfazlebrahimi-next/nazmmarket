@@ -279,6 +279,7 @@ export default function AdminApp() {
     [tableLoading, setTableLoading] = useState(true);
   const [review, setReview] = useState<Courier | null>(null),
     [reason, setReason] = useState(""),
+    [reviewError, setReviewError] = useState(""),
     [navOpen, setNavOpen] = useState(false);
   async function load() {
     setBusy(true);
@@ -439,7 +440,7 @@ export default function AdminApp() {
           }}
         >
           <span className="brand-icon brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
           </span>
           <p className="eyebrow">NAZARABAD SHOP / CONTROL CENTER</p>
           <h1>مدیریت یکپارچه نظرآباد شاپ</h1>
@@ -485,7 +486,7 @@ export default function AdminApp() {
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-icon brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
           </span>
           <div>
             <b>نظرآباد شاپ</b>
@@ -909,7 +910,7 @@ export default function AdminApp() {
                         <button
                           className="primary full"
                           onClick={() => {
-                            setReview(c);
+                            setReviewError(""); setReview(c);
                             setReason("");
                           }}
                         >
@@ -1159,6 +1160,7 @@ export default function AdminApp() {
             />
             <small>برای رد یا درخواست اصلاح، ثبت دلیل الزامی است.</small>
           </label>
+          {reviewError && <p className="alert error" role="alert">{reviewError}</p>}
           <div className="review-actions">
             {[
               ["approved", "تأیید مدارک"],
@@ -1168,8 +1170,12 @@ export default function AdminApp() {
               <button
                 className={status === "approved" ? "primary" : "secondary"}
                 key={status}
-                disabled={busy || (status !== "approved" && !reason.trim())}
+                disabled={busy}
                 onClick={async () => {
+                  if (status !== "approved" && !reason.trim()) {
+                    setReviewError("برای رد یا درخواست اصلاح، دلیل را در کادر بالا بنویسید.");
+                    return;
+                  }
                   if (
                     await action(`/couriers/${review.id}/review`, {
                       status,

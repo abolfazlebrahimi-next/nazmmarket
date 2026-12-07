@@ -9,12 +9,12 @@
   --jd-fs: 10px;
   --jd-pad: 0 11px;
   --jd-rad: 9px;
-  --jd-line: #e3e9e4;
+  --jd-line: #e3e6e9;
   --jd-paper: #fff;
   --jd-bg: #fff;
-  --jd-ink: #344139;
-  --jd-muted: #9aa6a0;
-  --jd-accent: #16865b;
+  --jd-ink: #343b41;
+  --jd-muted: #9aa1a6;
+  --jd-accent: #0076c8;
   --jd-accent-soft: #f1f6f2;
   --jd-pop-w: 268px;
   --jd-cell: 29px;
@@ -49,12 +49,12 @@
   transition: 0.16s;
 }
 .naz-jalali-trigger:hover {
-  border-color: #b9cdc0;
+  border-color: #b9c4cd;
 }
 .naz-jalali-trigger:focus-visible {
   outline: 0;
   border-color: var(--jd-accent);
-  box-shadow: 0 0 0 3px rgba(22, 134, 91, 0.13);
+  box-shadow: 0 0 0 3px rgba(0, 118, 200, 0.13);
 }
 .naz-jalali-trigger:not(.has-value) .naz-jalali-value {
   color: var(--jd-muted);
@@ -137,7 +137,7 @@
   line-height: 1;
 }
 .naz-jalali-head > button:hover {
-  background: #e6f1ea;
+  background: #e6ecf1;
   color: var(--jd-accent);
 }
 .naz-jalali-title {
@@ -181,11 +181,11 @@
   font-weight: 650;
 }
 .naz-jalali-days > button:hover:not(:disabled) {
-  background: #eef6f0;
+  background: #eef2f6;
   color: var(--jd-accent);
 }
 .naz-jalali-days > button.is-today {
-  box-shadow: inset 0 0 0 1px #bfe0cd;
+  box-shadow: inset 0 0 0 1px #bfd1e0;
 }
 .naz-jalali-days > button.is-selected,
 .naz-jalali-days > button.is-selected:hover {
@@ -193,7 +193,7 @@
   color: #fff;
 }
 .naz-jalali-days > button:disabled {
-  color: #c7cfc9;
+  color: #c7cbcf;
   background: none;
   cursor: not-allowed;
 }
@@ -216,10 +216,10 @@
   font-weight: 750;
 }
 .naz-jalali-foot > button:hover:not(:disabled) {
-  background: #e3f1e8;
+  background: #e3ebf1;
 }
 .naz-jalali-foot > button:disabled {
-  color: #c7cfc9;
+  color: #c7cbcf;
 }
 .naz-jalali-foot > span {
   color: var(--jd-muted);

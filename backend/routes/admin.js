@@ -253,7 +253,7 @@ router.get("/dashboard", async (_req, res) => {
       ),
     ]);
   const financial = await db.get(
-    "SELECT COALESCE(SUM(platform_commission),0) commission,COALESCE(SUM(first_offer_discount + platform_discount),0) subsidy,COALESCE(SUM(delivery),0) delivery FROM orders WHERE status=5",
+    "SELECT COALESCE(SUM(platform_commission + customer_vat),0) commission,COALESCE(SUM(first_offer_discount + platform_discount),0) subsidy,COALESCE(SUM(delivery),0) delivery FROM orders WHERE status=5",
   );
   const payout = Number(
     (await db.get("SELECT COALESCE(SUM(amount),0) n FROM courier_ledger")).n,

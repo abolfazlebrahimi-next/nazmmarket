@@ -1,3 +1,4 @@
+import {normalizeIban,validIban} from "../bank-account.js";
 import { readDocument, decryptPrivateJSON } from "../private-documents.js";
 import { Router } from "express";
 import { db } from "../db.js";
@@ -245,13 +246,11 @@ router.get("/wallet", async (req, res) =>
 );
 router.post("/withdrawals", async (req, res) => {
   const amount = Number(req.body.amount),
-    iban = String(req.body.iban || "")
-      .replace(/\s/g, "")
-      .toUpperCase();
+    iban = normalizeIban(req.body.iban);
   if (
     !Number.isSafeInteger(amount) ||
     amount < 50000 ||
-    !/^IR\d{24}$/.test(iban)
+    !validIban(iban)
   )
     return fail(
       res,

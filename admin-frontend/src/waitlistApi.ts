@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_WAITLIST_API_BASE_URL || "https://nazarabadshop.ir/api"
+  import.meta.env.VITE_WAITLIST_API_BASE_URL || (import.meta.env.DEV ? "/api" : "https://nazarabadshop.ir/api")
 ).replace(/\/+$/, "");
 
 const ACCESS_TOKEN_KEY = "naz_waitlist_php_access_token";

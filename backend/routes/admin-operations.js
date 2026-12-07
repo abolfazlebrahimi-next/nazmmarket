@@ -12,6 +12,7 @@ router.get("/operations", async (_req, res) =>
     withdrawals: await db.all(
       "SELECT w.*,c.full_name,c.phone FROM courier_withdrawals w JOIN courier_accounts c ON c.id=w.courier_id ORDER BY w.id DESC LIMIT 200",
     ),
+    sellerWithdrawals: await db.all("SELECT w.*,a.owner_name AS full_name,a.phone FROM seller_withdrawals w JOIN seller_accounts a ON a.id=w.seller_id ORDER BY w.id DESC LIMIT 200"),
     tickets: await db.all(
       "SELECT t.*,c.full_name FROM courier_tickets t JOIN courier_accounts c ON c.id=t.courier_id ORDER BY t.id DESC LIMIT 200",
     ),
@@ -27,11 +28,9 @@ router.put("/settings", async (req, res) => {
   if (
     !["normal", "rain", "snow"].includes(weather) ||
     !Number.isFinite(commission) ||
-    commission < 0 ||
-    commission > 30 ||
+    commission !== 5 ||
     !Number.isFinite(courierCommission) ||
-    courierCommission < 0 ||
-    courierCommission > 30
+    courierCommission !== 5
   )
     return fail(res, 400, "وضعیت هوا یا درصد کارمزد معتبر نیست.");
   await db.run(
@@ -69,13 +68,13 @@ router.patch("/withdrawals/:id", async (req, res) => {
       .slice(0, 500);
   if (
     !["paid", "rejected"].includes(state) ||
-    (state === "paid" && !reference) ||
+    (state === "paid" && (!reference || req.body.ownerVerified !== true)) ||
     (state === "rejected" && !reason)
   )
     return fail(
       res,
       400,
-      "برای پرداخت شناسه پرداخت و برای رد، دلیل الزامی است.",
+      "برای پرداخت، تأیید تطبیق مالک شبا و شناسه پرداخت؛ برای رد، دلیل الزامی است.",
     );
   const r = await db.run(
     "UPDATE courier_withdrawals SET status=?,reference=?,reason=? WHERE id=? AND status='pending'",
@@ -94,6 +93,13 @@ router.patch("/withdrawals/:id", async (req, res) => {
     target: "wallet",
   });
   res.json({ ok: true });
+});
+router.patch("/seller-withdrawals/:id",async(req,res)=>{
+  const state=req.body.status,reference=String(req.body.reference||"").trim().slice(0,120),reason=String(req.body.reason||"").trim().slice(0,500);
+  if(!["paid","rejected"].includes(state)||(state==="paid"&&(!reference||req.body.ownerVerified!==true))||(state==="rejected"&&!reason))return fail(res,400,"برای پرداخت، تطبیق مالک شبا و شناسه بانکی؛ برای رد، دلیل الزامی است.");
+  const result=await db.run("UPDATE seller_withdrawals SET status=?,reference=?,reason=? WHERE id=? AND status='pending'",[state,reference,reason,req.params.id]);
+  if(!result.affectedRows)return fail(res,409,"درخواست قبلاً بررسی شده است.");
+  res.json({ok:true});
 });
 router.get("/tickets/:id", async (req, res) =>
   res.json({

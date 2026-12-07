@@ -37,9 +37,9 @@ function coordinateGrid() {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 256;
       const c = canvas.getContext("2d")!;
-      c.fillStyle = "#e5eee8";
+      c.fillStyle = "#e5eaee";
       c.fillRect(0, 0, 256, 256);
-      c.strokeStyle = "#c3d6cb";
+      c.strokeStyle = "#c3cdd6";
       c.lineWidth = 1;
       for (let i = 0; i <= 256; i += 64) {
         c.beginPath();
@@ -55,7 +55,7 @@ function coordinateGrid() {
           180) /
         Math.PI;
       c.font = "11px sans-serif";
-      c.fillStyle = "#729580";
+      c.fillStyle = "#728595";
       c.fillText(`${lat.toFixed(3)}°, ${lng.toFixed(3)}°`, 10, 20);
       return canvas;
     }

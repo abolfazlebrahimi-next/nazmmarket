@@ -31,8 +31,10 @@ let providerRequest = null;
 let providerResponsePayload = { code: "004271", status: "sent" };
 let providerResponseStatus = 200;
 let insertedSessions = [];
+const panelSessions = [];
 
 db.get = async (sql, values = []) => {
+  if (sql.includes("FROM seller_accounts WHERE phone = ?") || sql.includes("FROM courier_accounts WHERE phone = ?")) return {id:91,active:1};
   if (sql.includes("FROM users WHERE phone = ?")) return users.get(values[0]) ?? null;
   if (sql.includes("FROM auth_otps WHERE phone = ?"))
     return otpRow?.phone === values[0] ? otpRow : null;
@@ -60,6 +62,7 @@ db.run = async (sql, values = []) => {
 db.transaction = async (work) => {
   const tx = {
     get: async (sql, values = []) => {
+      if(sql.includes("FROM seller_accounts WHERE phone = ?") || sql.includes("FROM courier_accounts WHERE phone = ?"))return {id:91,active:1};
       if (sql.includes("FROM auth_otps WHERE phone = ?"))
         return otpRow?.phone === values[0] ? otpRow : null;
       if (sql.includes("FROM auth_otp_challenges WHERE token_hash = ?"))
@@ -74,6 +77,7 @@ db.transaction = async (work) => {
       throw new Error(`Unexpected OTP test transaction list: ${sql}`);
     },
     run: async (sql, values = []) => {
+      if(sql.includes("INSERT INTO seller_sessions") || sql.includes("INSERT INTO courier_sessions")){panelSessions.push({sql,values});return {affectedRows:1};}
       if (sql.includes("DELETE FROM auth_otps WHERE phone = ?")) {
         if (otpRow?.phone === values[0]) otpRow = null;
         return { affectedRows: 1 };
@@ -308,6 +312,22 @@ test("provider diagnostics redact phone, OTP-like numbers, and endpoint token", 
   assert.equal(diagnostic.includes("555666"), false);
   assert.equal(diagnostic.includes("test-provider-key-not-real"), false);
   assert.match(diagnostic, /\[redacted\]/);
+});
+
+test("panel OTP is role-isolated, single-use, and cannot create admin sessions",async()=>{
+  const panelPhone="09129998877";
+  otpRow=null;providerResponseStatus=200;providerResponsePayload={code:"004271",status:"sent"};
+  assert.equal((await post("/api/auth/otp/request",{phone:panelPhone,role:"admin"})).status,400);
+  assert.equal((await post("/api/auth/otp/request",{phone:panelPhone,role:"seller"})).status,200);
+  assert.equal(otpRow.purpose,"seller_login");
+  assert.equal((await post("/api/auth/otp/panel/verify",{phone:panelPhone,code:"004271",role:"courier"})).status,401);
+  const customerSessions=insertedSessions.length;
+  const response=await post("/api/auth/otp/panel/verify",{phone:panelPhone,code:"004271",role:"seller"});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).token.length,64);
+  assert.equal(insertedSessions.length,customerSessions);
+  assert.match(panelSessions.at(-1).sql,/seller_sessions/);
+  assert.equal((await post("/api/auth/otp/panel/verify",{phone:panelPhone,code:"004271",role:"seller"})).status,401);
 });
 
 test.after(async () => {

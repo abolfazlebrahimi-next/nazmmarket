@@ -1,3 +1,4 @@
+import { commissionBreakdown } from "../../shared/commission.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
@@ -562,7 +563,8 @@ export default function App() {
     orderDeliveryMode === "pickup" || cartCount === 0
       ? 0
       : (deliveryQuote ?? 50000);
-  const payable = Math.max(0, subtotal - discountAmount + deliveryFee);
+  const customerVat = commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
+  const payable = Math.max(0, subtotal - discountAmount + deliveryFee + customerVat);
 
   /* ---------------- actions ---------------- */
   const qtyOf = (id: number) => cart.items[id] ?? 0;
@@ -870,6 +872,7 @@ export default function App() {
     discountAmount,
     deliveryFee,
     payable,
+    customerVat,
     applyCode,
     placeOrder,
     orderDeliveryMode,

@@ -204,6 +204,7 @@ export function matchWords(
 
 export type CartState = { storeId: number | null; items: Record<number, number> };
 export type User = {
+  createdAt?: string;
   id?: number;
   phone: string;
   firstName: string;
@@ -228,6 +229,8 @@ export type Order = {
   firstOfferDiscount?: number;
   delivery?: number;
   total: number;
+  customerVat?: number;
+  customerCommissionRate?: number;
   addressTitle: string;
   slot: string;
   payment?: "online" | "cash" | "wallet";

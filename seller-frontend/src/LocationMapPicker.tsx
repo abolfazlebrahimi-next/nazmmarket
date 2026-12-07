@@ -12,7 +12,7 @@ const NAZARBAD: LatLng = { lat: 35.96721, lng: 50.65043 };
 
 const pinIcon = L.divIcon({
   className: "",
-  html: `<div><svg width="34" height="46" viewBox="0 0 34 46" style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3))"><path d="M17 1C8.2 1 1 8.2 1 17c0 11.8 16 28 16 28s16-16.2 16-28C33 8.2 25.8 1 17 1z" fill="#16865b" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#fff"/></svg></div>`,
+  html: `<div><svg width="34" height="46" viewBox="0 0 34 46" style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3))"><path d="M17 1C8.2 1 1 8.2 1 17c0 11.8 16 28 16 28s16-16.2 16-28C33 8.2 25.8 1 17 1z" fill="#0076c8" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#fff"/></svg></div>`,
   iconSize: [34, 46],
   iconAnchor: [17, 46],
 });
@@ -190,7 +190,7 @@ export default function LocationMapPicker({
               width: "100%",
               height: 42,
               borderRadius: 14,
-              border: "1px solid #d8ded9",
+              border: "1px solid #d8dbde",
               background: "#fff",
               padding: "0 12px",
               fontSize: 12,
@@ -205,7 +205,7 @@ export default function LocationMapPicker({
                 marginTop: 6,
                 background: "#fff",
                 borderRadius: 14,
-                border: "1px solid #d8ded9",
+                border: "1px solid #d8dbde",
                 boxShadow: "0 10px 24px rgba(0,0,0,0.14)",
                 overflow: "hidden",
               }}
@@ -252,9 +252,9 @@ export default function LocationMapPicker({
             height: 42,
             padding: "0 14px",
             borderRadius: 14,
-            border: "1px solid #d8ded9",
+            border: "1px solid #d8dbde",
             background: "#fff",
-            color: "#16865b",
+            color: "#0076c8",
             fontWeight: 800,
             fontSize: 12,
             cursor: "pointer",

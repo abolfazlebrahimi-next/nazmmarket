@@ -49,6 +49,7 @@ function Receipt({ order }: { order: Order }) {
   ].filter(Boolean);
   return (
     <dl className="mx-auto mt-6 w-full max-w-xs space-y-1.5 rounded-3xl border border-line bg-white p-4 text-[11.5px] font-bold shadow-sm">
+      <div className="flex items-center justify-between"><dt>ارزش افزوده</dt><dd>{fa(Number(order.customerVat || 0))} تومان</dd></div>
       <div className="flex items-center justify-between gap-3">
         <dt className="text-muted">جمع کالاها</dt>
         <dd className="text-ink">{fa(Number(order.subtotal ?? 0))} تومان</dd>
@@ -680,6 +681,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                         },
                       ]
                     : []),
+                  {label: "ارزش افزوده", value: `${fa(c.customerVat)} تومان`, green: false},
                   {
                     label: pickup
                       ? "هزینه ارسال (دریافت حضوری)"

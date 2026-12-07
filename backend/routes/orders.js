@@ -1,3 +1,4 @@
+import { commissionBreakdown } from "../../shared/commission.mjs";
 import { deliveryQuote, platformSettings } from "../delivery.js";
 import { notifySellerOrder } from "../seller-order-sms.js";
 import { readDeliveryCode } from "../trip-security.js";
@@ -291,7 +292,7 @@ router.post("/orders", requireAuth, async (req, res) => {
     const row = await db.transaction(async (tx) => {
       // Serialize simultaneous first orders for this account so the one-time offer cannot be redeemed twice.
       const account = await tx.get(
-        "SELECT id, wallet FROM users WHERE id=? FOR UPDATE",
+        "SELECT id, wallet, created_at FROM users WHERE id=? FOR UPDATE",
         [req.user.id],
       );
       const liveStore = await tx.get(
@@ -372,7 +373,11 @@ router.post("/orders", requireAuth, async (req, res) => {
               weather: settings.weather,
             });
       const delivery = quote.fee;
-      const total = Math.max(0, subtotal - discount + delivery);
+      const customerFee = commissionBreakdown(Math.max(0, subtotal - discount), account?.created_at);
+      const sellerAccount = await tx.get("SELECT created_at FROM seller_accounts WHERE id=?", [storeRow.seller_id]);
+      // Platform-funded promotions do not reduce the seller's entitlement.
+      const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerAccount?.created_at);
+      const total = Math.max(0, subtotal - discount + delivery + customerFee.amount);
       // Wallet payment settles the order up-front: the balance is debited in
       // this same transaction (the account row is already locked above) and the
       // order is marked paid. If the store later cancels, the money is credited
@@ -432,7 +437,7 @@ router.post("/orders", requireAuth, async (req, res) => {
         ],
       );
       await tx.run(
-        "UPDATE orders SET destination_lat=?,destination_lng=?,fare_details=?,courier_fee=?,courier_commission_rate=?,platform_commission=?,first_offer_discount=?,seller_discount=?,platform_discount=? WHERE id=?",
+        "UPDATE orders SET destination_lat=?,destination_lng=?,fare_details=?,courier_fee=?,courier_commission_rate=?,platform_commission=?,first_offer_discount=?,seller_discount=?,platform_discount=?,customer_vat=?,customer_commission_rate=?,seller_commission_rate=?,seller_net_amount=? WHERE id=?",
         [
           deliveryMode === "pickup"
             ? storeRow.lat ?? null
@@ -442,13 +447,15 @@ router.post("/orders", requireAuth, async (req, res) => {
             : addressRow?.lng ?? null,
           JSON.stringify(quote),
           quote.fee,
-          settings.courierCommissionPercent,
-          Math.round(
-            ((subtotal - sellerDiscount) * settings.commissionPercent) / 100,
-          ),
+          0, // The actual courier rate is fixed when that courier claims the trip.
+          sellerFee.amount,
           firstOrderDiscount,
           sellerDiscount,
           platformDiscount,
+          customerFee.amount,
+          customerFee.rate,
+          sellerFee.rate,
+          sellerFee.net,
           id,
         ],
       );

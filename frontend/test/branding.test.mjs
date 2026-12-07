@@ -17,7 +17,7 @@ test('customer branding uses blue actions, orange promotions and the new logo', 
 
 test('floating phone labels inherit the customer brand instead of hard-coded green', async () => {
  const shared = await read('../../shared/formValidation.ts');
- assert.match(shared, /color: var\(--color-brand, #16865b\)/);
+ assert.match(shared, /color: var\(--color-brand, #0076c8\)/);
 });
 
 test('checkout removes scheduled windows and blocks final submission outside coverage', async () => {

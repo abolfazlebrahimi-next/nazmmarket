@@ -1,3 +1,4 @@
+import PanelOtpLogin from "../../shared/PanelOtpLogin";
 import PersianDateField from "./PersianDateField";
 import { formatJalaliDay, toPersianDigits } from "../../shared/persianDate";
 import BackendReadiness, { useBackendReadiness } from "./BackendReadiness";
@@ -715,7 +716,7 @@ export default function SellerApp() {
     return (
       <div className="auth-loading" dir="rtl">
         <span className="brand-mark brand-logo-frame">
-          <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+          <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
         </span>
         <p>در حال بررسی نشست فروشنده…</p>
       </div>
@@ -727,6 +728,15 @@ export default function SellerApp() {
           mode={authMode}
           setMode={setAuthMode}
           onLogin={submitLogin}
+          onOtpLogin={async (token) => {
+            sellerToken.set(token);
+            try {
+              const result = await sellerApi.me();
+              setSeller(result.seller);
+              setProfile(profileFromStore(result.seller));
+              setPage("overview");
+            } catch (error) { sellerToken.set(null); throw error; }
+          }}
           onRegister={submitRegister}
           busy={busy}
         />
@@ -748,7 +758,7 @@ export default function SellerApp() {
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-lockup">
           <span className="brand-mark brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
           </span>
           <span>
             <strong>نظرآباد شاپ</strong>
@@ -1205,12 +1215,14 @@ export default function SellerApp() {
 }
 
 function AuthScreen({
+  onOtpLogin,
   mode,
   setMode,
   onLogin,
   onRegister,
   busy,
 }: {
+  onOtpLogin: (token: string) => Promise<void>;
   mode: "login" | "register";
   setMode: (m: "login" | "register") => void;
   onLogin: (
@@ -1246,7 +1258,7 @@ function AuthScreen({
     <div className="auth-screen" dir="rtl">
       <div className="auth-brand">
         <span className="brand-mark brand-logo-frame">
-          <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+          <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
         </span>
         <div>
           <strong>نظرآباد شاپ</strong>
@@ -1303,6 +1315,7 @@ function AuthScreen({
               ثبت فروشگاه
             </button>
           </div>
+          {mode === "login" && <PanelOtpLogin role="seller" onToken={onOtpLogin} />}
           {mode === "login" ? (
             <form onSubmit={(e) => onLogin(e, login)} className="auth-form">
               <div>
@@ -1949,6 +1962,7 @@ function OrdersPage({
                 <div className="order-foot">
                   <div>
                     <small>مبلغ نهایی سفارش</small>
+                    {order.sellerNetAmount != null && <p>درصد: {money(order.sellerCommissionRate || 0)}٪ · کسر {money(order.sellerCommission || 0)} تومان · خالص کالا {money(order.sellerNetAmount)} تومان</p>}
                     <strong>
                       {money(order.total)} <small>تومان</small>
                     </strong>
@@ -2863,6 +2877,14 @@ function AccountPage() {
             {money(acc?.deliveryEarnings ?? 0)} تومان
           </span>
         </div>
+        <h3>موجودی قابل برداشت: {money(acc?.wallet?.available ?? 0)} تومان</h3>
+        <p>فقط فروش‌های تکمیل‌شده با پرداخت تأییدشده منظور می‌شوند. شبا باید به نام خودتان باشد؛ تطبیق مالکیت پیش از پرداخت توسط مدیریت انجام می‌شود.</p>
+        <form className="modal-form" onSubmit={async e=>{e.preventDefault();const form=new FormData(e.currentTarget);setBusy(true);setMsg("");try{await sellerApi.withdraw({amount:Number(form.get("amount")),iban});setAcc(await sellerApi.getAccount());setMsg("درخواست برداشت در انتظار بررسی مدیریت ثبت شد.");}catch(error){setMsg(error instanceof Error?error.message:"ثبت درخواست انجام نشد.");}finally{setBusy(false);}}}>
+          <Field label="مبلغ برداشت (تومان)"><TextInput name="amount" type="number" min="50000" max={acc?.wallet?.available??0} required /></Field>
+          <p>شبای درخواست: {iban || "ابتدا شبای خود را وارد کنید"}</p>
+          <button className="btn primary" disabled={busy||!acc||acc.wallet.available<50000}>درخواست برداشت</button>
+        </form>
+        {acc?.withdrawals?.map(w=><p key={w.id}>برداشت {money(w.amount)} تومان · {w.status==="pending"?"در انتظار تسویه":w.status==="paid"?"تسویه‌شده":"ردشده"} · {w.reference||w.reason}</p>)}
         {(acc?.ledger?.length ?? 0) > 0 && (
           <div className="ledger-list">
             {acc?.ledger.map((row) => (
