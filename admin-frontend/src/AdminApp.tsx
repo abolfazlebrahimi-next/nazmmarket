@@ -1,7 +1,7 @@
+import OrderControl from "./OrderControl";
 import AuthShell from "../../shared/authShell";
 import { apiUrl, apiMedia } from "../../shared/apiBase";
 import Operations from "./Operations";
-import { askConfirm } from "./confirm";
 import Promotions from "./Promotions";
 import Customers from "./Customers";
 import Waitlist from "./Waitlist";
@@ -251,6 +251,7 @@ async function api(path: string, init: RequestInit = {}) {
   return apiMedia(data);
 }
 export default function AdminApp() {
+  const [controlId,setControlId]=useState<string|null>(null);
   const [logged, setLogged] = useState(!!adminToken());
   const [loginChallenge, setLoginChallenge] = useState<{challenge:string;phoneHint:string}|null>(null);
   const [page, setPage] = useState("dashboard"),
@@ -942,6 +943,7 @@ export default function AdminApp() {
                     "وضعیت",
                     "پیگیری",
                     "بازیابی تحویل",
+                    "کنترل مدیریتی",
                   ]}
                   rows={tableRows.map((o: Row) => [
                     o.id,
@@ -963,27 +965,8 @@ export default function AdminApp() {
                     >
                       تاریخچه
                     </button>,
-                    o.status === 4 ? (
-                      <button
-                        disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await askConfirm(
-                              "کد تحویل قبلی باطل شود؟ کد جدید فقط در حساب مشتری نمایش داده می‌شود.",
-                              "بله، بازنشانی شود",
-                            )
-                          )
-                            await action(
-                              `/orders/${o.id}/reset-delivery-code`,
-                              {},
-                            );
-                        }}
-                      >
-                        بازنشانی کد تحویل
-                      </button>
-                    ) : (
-                      "—"
-                    ),
+                    o.status === 4 ? <button onClick={()=>setControlId(o.id)}>بازیابی تحویل با دلیل</button> : "—",
+                    <button onClick={()=>setControlId(o.id)}>مدیریت کامل سفارش</button>,
                   ])}
                 />
                 <p className="definition">
@@ -1194,6 +1177,7 @@ export default function AdminApp() {
           </div>
         </Modal>
       )}
+      {controlId && <OrderControl id={controlId} api={api} onClose={()=>setControlId(null)} onChanged={()=>void load()} />}
       {events && (
         <Modal title="تاریخچه تغییرات سفارش" onClose={() => setEvents(null)}>
           <ol className="timeline">
@@ -1208,6 +1192,7 @@ export default function AdminApp() {
                         seller: "فروشنده",
                         courier: "سفیر",
                         migration: "انتقال اطلاعات",
+                        admin: "مدیر",
                       } as Row
                     )[e.actor_role]
                   }{" "}

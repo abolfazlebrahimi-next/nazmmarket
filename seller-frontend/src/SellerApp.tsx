@@ -1,3 +1,4 @@
+import MobileNav from "../../shared/MobileNav";
 import RoleLogin from "../../shared/RoleLogin";
 import PersianDateField from "./PersianDateField";
 import { formatJalaliDay, toPersianDigits } from "../../shared/persianDate";
@@ -732,6 +733,14 @@ export default function SellerApp() {
   };
   return (
     <div className="app-shell" dir="rtl">
+      <MobileNav label="ناوبری فروشنده" onSelect={id=>id==="more"?setMobileNav(true):goTo(id as Page)} items={[
+        {id:"overview",label:"خانه",icon:<LayoutDashboard/>,active:page==="overview"},
+        {id:"orders",label:"سفارش‌ها",icon:<ShoppingBag/>,active:page==="orders",badge:stats.pendingOrders},
+        {id:"products",label:"کالاها",icon:<Boxes/>,active:page==="products"},
+        {id:"account",label:"تسویه",icon:<UserRound/>,active:page==="account"},
+        {id:"more",label:"بیشتر",icon:<Menu/>,active:["discounts","store"].includes(page)||mobileNav},
+      ]}/>
+
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-lockup">
           <span className="brand-mark brand-logo-frame">

@@ -1,3 +1,4 @@
+import MobileNav from "../../shared/MobileNav";
 import RoleLogin from "../../shared/RoleLogin";
 import AuthShell from "../../shared/authShell";
 import { apiUrl } from "../../shared/apiBase";
@@ -758,6 +759,14 @@ export default function CourierApp() {
   ) : null;
   return (
     <div className="courier-shell">
+      <MobileNav label="ناوبری همراه سفیر" onSelect={go} items={[
+       {id:"work",label:"خانه",icon:<House/>,active:page==="work"},
+       {id:"orders",label:"سفرها",icon:<Package/>,active:["orders","active","history"].includes(page)},
+       {id:"wallet",label:"کیف پول",icon:<Wallet/>,active:page==="wallet"},
+       {id:"tickets",label:"پشتیبانی",icon:<LifeBuoy/>,active:page==="tickets"},
+       {id:"settings",label:"حساب من",icon:<Settings/>,active:["settings","verify","password"].includes(page)},
+      ]}/>
+
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-logo-mark">

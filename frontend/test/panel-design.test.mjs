@@ -39,3 +39,21 @@ test('minimal role entry removes explanatory copy and keeps the two reference ac
  assert.match(login,/ورود با رمز عبور/);
  assert.match(login,/result\.needsRegistration/);
 });
+test('both operational panels use the shared five-item mobile bottom navigation',async()=>{
+ const component=await read('../../shared/MobileNav.tsx');
+ assert.match(component,/aria-current/);
+ for(const role of ['seller','courier']){
+  const src=await read(`../../${role}-frontend/src/${role==='seller'?'Seller':'Courier'}App.tsx`);
+  assert.match(src,/<MobileNav/);
+ }
+ const css=await read('../../shared/mobileNav.css');
+ assert.match(css,/position:\s*fixed/);
+ assert.match(css,/safe-area-inset-bottom/);
+ assert.match(css,/repeat\(5/);
+});
+test('administrator order controls require a reason and actual-delivery attestation',async()=>{
+ const ui=await read('../../admin-frontend/src/OrderControl.tsx');
+ assert.match(ui,/expectedStatus/);assert.match(ui,/confirmDelivered/);assert.match(ui,/minLength=\{5\}/);
+ const admin=await read('../../admin-frontend/src/AdminApp.tsx');
+ assert.match(admin,/<OrderControl/);
+});

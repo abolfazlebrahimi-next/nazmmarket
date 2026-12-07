@@ -87,3 +87,9 @@ test("customer routes keep their own guard", async () => {
   assert.equal((await call("/api/orders", "customer-token")).status, 200);
   assert.equal((await call("/api/promos", "customer-token")).status, 200);
 });
+test("order recovery cannot be invoked without an MFA-verified administrator session",async()=>{
+ for(const token of [null,"customer-token"]){
+  const response=await fetch(base+"/api/admin/orders/O1/control",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({action:"complete",expectedStatus:4,reason:"unauthorized attempt",confirmDelivered:true})});
+  assert.equal(response.status,401);
+ }
+});

@@ -1,9 +1,9 @@
+import {controlOrder} from "../admin-order-control.js";
 import {adminPhone,requestAdminChallenge,consumeAdminChallenge,validAdminPassword} from "../admin-mfa.js";
 import adminOperations from "./admin-operations.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { createDeliveryCode } from "../trip-security.js";
 import { notifyCourier } from "../courier-notifications.js";
 import { readDocument, decryptPrivateJSON } from "../private-documents.js";
 import multer from "multer";
@@ -571,18 +571,18 @@ router.patch("/stores/:id", async (req, res) => {
   ]);
   res.json({ ok: true });
 });
-router.post("/orders/:id/reset-delivery-code", async (req, res) => {
-  const code = createDeliveryCode();
-  const changed = await db.run(
-    "UPDATE order_deliveries d JOIN orders o ON o.id=d.order_id SET d.delivery_otp=?,d.otp_attempts=0,d.otp_expires_at=? WHERE o.id=? AND o.status=4 AND d.completed_at IS NULL",
-    [
-      code.encrypted,
-      new Date(Date.now() + 86400000).toISOString(),
-      req.params.id,
-    ],
-  );
-  if (!changed.affectedRows) return fail(res, 409, "سفر در مرحلهٔ تحویل نیست.");
-  res.json({ ok: true });
+router.get("/orders/:id/control",async(req,res)=>{
+ const order=await db.get("SELECT * FROM orders WHERE id=?",[req.params.id]);
+ if(!order)return fail(res,404,"سفارش پیدا نشد.");
+ res.json({order:mapOrder(order),delivery:await db.get("SELECT courier_id,trip_status FROM order_deliveries WHERE order_id=?",[order.id]),couriers:await db.all("SELECT c.id,c.full_name FROM courier_accounts c WHERE c.active=1 AND c.verification_status='approved' AND NOT EXISTS (SELECT 1 FROM order_deliveries d WHERE d.courier_id=c.id AND d.completed_at IS NULL AND d.trip_status NOT IN ('cancelled','failed')) ORDER BY c.full_name LIMIT 300"),audit:await db.all("SELECT action,reason,from_status,to_status,created_at FROM admin_order_actions WHERE order_id=? ORDER BY id DESC LIMIT 100",[order.id])});
+});
+router.post("/orders/:id/control",async(req,res)=>{
+ try{res.json(await db.transaction(tx=>controlOrder(tx,String(req.params.id),req.body||{},bearerToken(req))));}
+ catch(e){if(e.status)return fail(res,e.status,e.message);if(e.code==='ER_DUP_ENTRY'||e.code==='ER_LOCK_DEADLOCK'||e.code==='ER_LOCK_WAIT_TIMEOUT')return fail(res,409,"اطلاعات سفارش هم‌زمان تغییر کرده؛ جزئیات را تازه کنید.");throw e;}
+});
+router.post("/orders/:id/reset-delivery-code", async (req,res)=>{
+ try{res.json(await db.transaction(tx=>controlOrder(tx,String(req.params.id),{...req.body,action:"reset_code",expectedStatus:4},bearerToken(req))));}
+ catch(e){if(e.status)return fail(res,e.status,e.message);throw e;}
 });
 router.get("/orders/:id/events", async (req, res) =>
   res.json({

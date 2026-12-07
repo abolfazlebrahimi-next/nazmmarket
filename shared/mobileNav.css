@@ -1,0 +1,127 @@
+.naz-mobile-nav {
+  display: none;
+}
+@media (max-width: 767px) {
+  .naz-mobile-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: start;
+    gap: 4px;
+    direction: rtl;
+    isolation: isolate;
+    background: #fffffff5;
+    backdrop-filter: blur(18px);
+    border-top: 1px solid #e0e9f2;
+    box-shadow: 0 -8px 32px #16324b0a;
+    padding: 10px max(8px, env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    font-family: "Vazirmatn Variable", Vazirmatn, sans-serif;
+  }
+  .naz-mobile-nav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 54px;
+    background: transparent;
+    color: #6b7c8f;
+    border: 0;
+    border-radius: 14px;
+    box-shadow: none;
+    padding: 5px 2px;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1.7;
+    cursor: pointer;
+  }
+  .naz-mobile-nav button.is-active {
+    background: #eaf5ff;
+    color: #0076c8;
+    font-weight: 800;
+  }
+  .naz-mobile-nav button:hover {
+    background: #f0f7fd;
+    color: #0076c8;
+  }
+  .naz-mobile-nav button:focus-visible {
+    outline: 3px solid #7ac4ff;
+    outline-offset: -3px;
+  }
+  .naz-mobile-nav-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 25px;
+  }
+  .naz-mobile-nav-icon svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.8;
+  }
+  .naz-mobile-nav-icon small {
+    position: absolute;
+    top: -6px;
+    right: -9px;
+    min-width: 17px;
+    height: 17px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    padding: 0 4px;
+    background: #ff9200;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    border: 2px solid white;
+    line-height: 1;
+  }
+  .courier-shell .workspace {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .courier-shell .sidebar nav {
+    display: none;
+  }
+  .courier-shell .sidebar {
+    padding-bottom: 12px;
+  }
+  .app-shell .main-content,
+  .app-shell main {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .app-shell .sidebar .side-nav {
+    padding-bottom: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .naz-mobile-nav * {
+    transition: none;
+  }
+}
+@media (max-width: 767px) {
+  .courier-shell .sidebar nav:not(.naz-mobile-nav) {
+    display: none;
+  }
+  .courier-shell .workspace.workspace {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 767px) {
+  .app-shell .sidebar.sidebar-open {
+    z-index: 1100;
+  }
+  .app-shell .scrim {
+    z-index: 1000;
+  }
+  .app-shell .modal-backdrop {
+    z-index: 1300;
+  }
+}
