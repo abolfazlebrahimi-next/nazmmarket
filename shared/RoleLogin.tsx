@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { apiUrl } from "./apiBase";
 import AuthShell from "./authShell";
 export const asciiDigits = (v: string) =>
@@ -15,6 +15,7 @@ export default function RoleLogin({
   onToken: (token: string) => Promise<void>;
   onRegister: (phone: string, signupToken: string) => void;
 }) {
+  const phoneInput = useRef<HTMLInputElement>(null);
   const [phone, setPhone] = useState(""),
     [password, setPassword] = useState(""),
     [code, setCode] = useState(""),
@@ -59,13 +60,13 @@ export default function RoleLogin({
     }
   };
   return (
-    <AuthShell roleLabel={role === "seller" ? "مرکز فروشندگان" : "همراه سفیر"}>
-      <h1>{method === "code" ? "کد تأیید را وارد کنید" : "ورود | ثبت‌نام"}</h1>
-      <p className="auth-caption">
-        {method === "code"
-          ? `کد ارسال‌شده به ${phone} را وارد کنید.`
-          : "سلام! برای ادامه شماره موبایل خود را وارد کنید."}
-      </p>
+    <AuthShell
+      minimal
+      roleLabel={role === "seller" ? "مرکز فروشندگان" : "همراه سفیر"}
+    >
+      {method === "code" && (
+        <p className="auth-caption">کد ارسال‌شده به {phone} را وارد کنید.</p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -89,9 +90,22 @@ export default function RoleLogin({
         }}
       >
         {method !== "code" ? (
-          <label>
-            شماره موبایل
+          <label className="auth-phone-field">
+            <span className="auth-field-label">شماره موبایل</span>
+            <svg
+              className="auth-phone-icon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 19a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.6 1.9Z" />
+            </svg>
             <input
+              ref={phoneInput}
               type="tel"
               dir="ltr"
               inputMode="numeric"
@@ -184,36 +198,35 @@ export default function RoleLogin({
             </button>
           </>
         ) : (
-          <button
-            className="auth-link"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setMethod(method === "password" ? "phone" : "password");
-              setError("");
-            }}
-          >
-            {method === "password" ? "ورود با کد تأیید" : "ورود با رمز عبور"}
-          </button>
+          <div className="auth-secondary-actions">
+            <button
+              className="auth-link"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMethod(method === "password" ? "phone" : "password");
+                setError("");
+              }}
+            >
+              {method === "password" ? "ورود با کد تأیید" : "ورود با رمز عبور"}
+            </button>
+            <button
+              className="auth-link"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMethod("phone");
+                setPassword("");
+                setError("");
+                if (/^09\d{9}$/.test(phone)) void run(send);
+                else phoneInput.current?.focus();
+              }}
+            >
+              فراموشی رمز عبور
+            </button>
+          </div>
         )}
-        <button
-          type="button"
-          className="auth-link"
-          disabled={busy}
-          onClick={() => {
-            setMethod("phone");
-            setError("");
-          }}
-        >
-          ثبت‌نام با تأیید شماره موبایل
-        </button>
       </form>
-      <p className="auth-caption">
-        اگر حسابی نداشته باشید، پس از تأیید کد فرم ثبت‌نام باز می‌شود.
-      </p>
-      <p className="auth-fineprint">
-        با ورود، قوانین و حریم خصوصی نظرآباد شاپ را می‌پذیرید.
-      </p>
     </AuthShell>
   );
 }

@@ -29,3 +29,13 @@ test('admin login shows challenge stage and authenticated settings expose phone 
  const security=await read('../../admin-frontend/src/AdminSecurity.tsx');
  assert.match(security,/\/security\/phone\/request/);assert.match(security,/\/security\/phone\/confirm/);
 });
+test('minimal role entry removes explanatory copy and keeps the two reference actions',async()=>{
+ const login=await read('../../shared/RoleLogin.tsx');
+ assert.match(login,/\bminimal\b/);
+ assert.doesNotMatch(login,/سلام! برای ادامه|اگر حسابی نداشته باشید|حریم خصوصی|ورود \| ثبت‌نام|ثبت‌نام با تأیید شماره/);
+ assert.match(login,/auth-field-label/);
+ assert.match(login,/auth-secondary-actions/);
+ assert.match(login,/فراموشی رمز عبور/);
+ assert.match(login,/ورود با رمز عبور/);
+ assert.match(login,/result\.needsRegistration/);
+});
