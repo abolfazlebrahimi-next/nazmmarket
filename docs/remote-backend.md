@@ -61,11 +61,13 @@ before starting `backend` with `npm run dev`. The API runs migrations on startup
 never point this test setup at the production database. Start the four panels
 with `npm run dev` in their respective directories (ports 5173–5176).
 
-The PHP waitlist also defaults to `/api` in development so testing cannot silently
-write to its live service. Its `/v1/admin/...` routes are NOT implemented by the
-Node API: testing that section requires a local PHP service and an explicit
-`VITE_WAITLIST_API_BASE_URL` pointing to it, with a browser-accessible origin or
-an appropriate local proxy. Do not interpret its 404 as a Node API failure.
+The PHP waitlist is an explicit exception: in both development and production it
+uses `VITE_WAITLIST_API_BASE_URL`, defaulting to `https://nazarabadshop.ir/api`.
+Its `/v1/admin/...` routes are NOT implemented by the local Node API. Do not set
+that variable to the Node `/api`; doing so returns 404. This section connects to
+the live PHP service (including any edits/deletes you explicitly perform there).
+Use a dedicated local PHP URL override only when a local PHP service exists.
+After changing a Vite variable, restart development or rebuild the deployed panel.
 
 Sandbox check: the local API startup currently fails with `ECONNREFUSED
 127.0.0.1:3306`; there is no local MySQL server available. Frontend routing and

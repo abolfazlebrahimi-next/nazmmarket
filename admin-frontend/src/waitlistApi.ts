@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_WAITLIST_API_BASE_URL || (import.meta.env.DEV ? "/api" : "https://nazarabadshop.ir/api")
+  import.meta.env.VITE_WAITLIST_API_BASE_URL?.trim() || "https://nazarabadshop.ir/api"
 ).replace(/\/+$/, "");
 
 const ACCESS_TOKEN_KEY = "naz_waitlist_php_access_token";
@@ -105,6 +105,8 @@ function apiUrl(path: string) {
 }
 
 async function readJson(response: Response): Promise<unknown> {
+  if (response.status === 404)
+    throw new Error("مسیر لیست انتظار پیدا نشد. این بخش از API جداگانهٔ PHP استفاده می‌کند؛ VITE_WAITLIST_API_BASE_URL را روی https://nazarabadshop.ir/api تنظیم و پنل را دوباره اجرا یا build کنید.");
   try {
     return await response.json();
   } catch {
