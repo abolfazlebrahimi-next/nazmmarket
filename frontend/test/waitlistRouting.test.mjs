@@ -14,10 +14,11 @@ test('PHP waitlist never falls through to local Node in development or productio
  try{
   for(const DEV of [true,false]){
    const api=await client({DEV,VITE_API_URL:'/api'});await api.login('test-only','test-only');
-   assert.equal(seen.at(-1),'https://nazarabadshop.ir/api/v1/admin/auth/login');
+   assert.equal(seen.at(-1),DEV?'/waitlist-api/v1/admin/auth/login':'https://nazarabadshop.ir/api/v1/admin/auth/login');
   }
   const api=await client({DEV:true,VITE_WAITLIST_API_BASE_URL:' https://php.test/api/// '});
-  await api.login('test-only','test-only');assert.equal(seen.at(-1),'https://php.test/api/v1/admin/auth/login');
+  await api.login('test-only','test-only');assert.equal(seen.at(-1),'/waitlist-api/v1/admin/auth/login');
+  const config=await readFile(new URL('../../admin-frontend/vite.config.ts',import.meta.url),'utf8');assert.match(config,/\"\/waitlist-api\"/);assert.match(config,/secure:\s*true/);
   globalThis.fetch=async()=>new Response('not found',{status:404});
   await assert.rejects(()=>api.login('test-only','test-only'),/VITE_WAITLIST_API_BASE_URL/);
  }finally{globalThis.fetch=savedFetch;if(savedWindow===undefined)delete globalThis.window;else globalThis.window=savedWindow;}

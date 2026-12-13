@@ -14,3 +14,9 @@ test('admin SMS has a dedicated menu and distinguishes queueing from delivery',a
  const ui=await readFile(new URL('../../admin-frontend/src/SmsCenter.tsx',import.meta.url),'utf8');
  assert.doesNotMatch(ui,/crypto\.randomUUID\(/);assert.match(ui,/sendEnabled/);assert.match(ui,/result.replayed/);assert.match(ui,/role="status"/);
 });
+
+test('SMS composer explains recipients, message, consent and tracking as separate steps',async()=>{
+ const ui=await readFile(new URL('../../admin-frontend/src/SmsCenter.tsx',import.meta.url),'utf8');
+ for(const phrase of ['گیرنده را مشخص کنید','متن پیام را بنویسید','بازبینی و تأیید ارسال','نتیجه و پیگیری ارسال‌ها','ابتدا یک پیام تکی'])assert.ok(ui.includes(phrase));
+ assert.match(ui,/recipientError/);assert.match(ui,/setConfirm\(false\)/);assert.match(ui,/پیش‌نمایش/);
+});

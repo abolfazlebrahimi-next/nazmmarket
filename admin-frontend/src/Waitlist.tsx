@@ -429,7 +429,7 @@ export default function Waitlist() {
             <span className="waitlist-auth-icon"><ClipboardList size={23} /></span>
             <p className="eyebrow">PHP HOST / WAITLIST API</p>
             <h2>ورود مستقل به لیست انتظار</h2>
-            <p className="waitlist-auth-copy">این نشست جدا از ورود پنل Node.js است و فقط برای API لیست انتظار هاست استفاده می‌شود.</p>
+            <p className="waitlist-auth-copy">برای مشاهدهٔ ثبت‌نام‌های سایت، با حساب مدیر سرویس لیست انتظار وارد شوید. این حساب می‌تواند با حساب مدیریت فروشگاه متفاوت باشد.</p>
             <label className="naz-floating-field">
               <span className="naz-floating-label">نام کاربری مدیر هاست</span>
               <input

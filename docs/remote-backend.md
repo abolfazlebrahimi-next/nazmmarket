@@ -73,3 +73,12 @@ Sandbox check: the local API startup currently fails with `ECONNREFUSED
 127.0.0.1:3306`; there is no local MySQL server available. Frontend routing and
 TypeScript tests pass, but end-to-end local testing is blocked until MySQL is
 provided. No production database, SMS, or banking mutation was made.
+
+### Waitlist development proxy update
+
+The PHP upstream stays separate. In development the browser now uses
+`/waitlist-api`, proxied by Vite to `VITE_WAITLIST_API_BASE_URL` (default PHP host),
+not the Node `/api`. Production builds still use the PHP base directly and need
+PHP CORS or an explicitly configured production reverse proxy. Restart the admin
+dev server after pulling this change. Local edits/deletes still affect the
+configured PHP service; this proxy does not create a local copy of waitlist data.

@@ -6,16 +6,26 @@ backend files are changed for this integration.
 
 ## API origin and CORS
 
-The page uses `VITE_WAITLIST_API_BASE_URL`, defaulting to
-`https://nazarabadshop.ir/api`. It does not use the Node.js Vite `/api` proxy.
-The optional `.env.example` value is a public API origin only; never put admin
-credentials, JWT secrets, access tokens, or refresh tokens in a Vite variable.
+The PHP upstream is selected with `VITE_WAITLIST_API_BASE_URL`, defaulting to
+`https://nazarabadshop.ir/api`. It never uses the Node.js `/api` routes.
 
-Because the browser calls the PHP host directly, the PHP host must allow the
-admin origin in `CORS_ALLOWED_ORIGINS`:
+During `npm run dev`, the browser calls same-origin `/waitlist-api/...`.
+A dedicated Vite proxy forwards that to the PHP upstream, preserving its `/api`
+base and bearer headers. It does not forward local cookies, Origin or Referer,
+and does not set PHP cookies on the local admin origin. TLS verification stays
+on, redirects are not automatically followed, and upstream failures return a
+clear 502. Restart Vite after changing the upstream env value. This avoids
+browser cross-origin restrictions in development; it cannot repair a down PHP
+host, invalid HTTPS certificate, wrong endpoint or wrong PHP credentials.
 
-- Development: `http://localhost:5176`
-- Production: only the actual deployed admin-panel origin
+Production builds call the configured PHP service directly (unless you explicitly
+configure a production reverse proxy and a matching relative base). The PHP
+host must allow the actual deployed admin origin in `CORS_ALLOWED_ORIGINS`.
+The Vite development proxy is NOT shipped in production builds.
+
+The env value is only a public service URL: never put admin credentials or
+access/refresh tokens in Vite variables. PHP credentials remain separate from
+the local Node administrator account.
 
 Do not use a wildcard. The PHP middleware must also allow the required
 `Authorization` and `Content-Type` headers and the `GET`, `POST`, `PATCH`,
