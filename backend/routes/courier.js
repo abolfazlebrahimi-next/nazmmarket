@@ -111,7 +111,7 @@ router.post("/auth/register", async (req, res) => {
     );
   try {
     const result = await db.transaction(async tx=>{
-      if(!await consumePanelSignup(tx,req.body?.signupToken,phone,"courier"))throw Object.assign(new Error("تأیید شماره منقضی شده است؛ دوباره کد بگیرید."),{status:401});
+      if(!await consumePanelSignup(tx,req.body?.signupToken,phone,"courier"))throw Object.assign(new Error("مهلت تکمیل ثبت‌نام گذشته است؛ دوباره با رمز عبور یا کد وارد شوید."),{status:401});
       const inserted = await tx.run(
       "INSERT INTO courier_accounts (phone, password_hash, full_name, vehicle, active, created_at) VALUES (?, ?, ?, 'motorcycle', 0, ?)",
       [phone, hashPassword(password), fullName, new Date().toISOString()],

@@ -1,3 +1,5 @@
+> Current update: admin login MFA has been removed at the owner’s request. Admin phone-change verification remains a separate protected action. The historical OTP/MFA details below do not override `password-entry.md`.
+
 # Panel authentication and courier layout
 
 ## Login and registration
@@ -5,8 +7,7 @@
 Seller and courier entry now share `shared/RoleLogin.tsx` and `shared/authShell.*`:
 customer-style two-column blue identity panel / compact white form on desktop,
 one form on mobile, bundled Vazirmatn, phone-first flow, one visible login method
-at a time, OTP by default and password alternative. The existing customer auth
-logic is unchanged.
+at a time. Password is now the default for login AND registration in all customer/role panels; OTP remains optional. See `password-entry.md` for the current flow.
 
 A verified phone belonging to an existing role receives that role's session.
 A new number receives only a 10-minute, role-bound registration proof and then

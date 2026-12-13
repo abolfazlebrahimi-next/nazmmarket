@@ -58,7 +58,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
   const titleByStep: Record<AuthStep, string> = {
     phone: "",
-    passwordLogin: "ورود با رمز عبور",
+    passwordLogin: "ورود / ساخت حساب با رمز عبور",
     otp: "",
     register: "تکمیل ساخت حساب",
     forgotPhone: "بازیابی رمز عبور",
@@ -227,7 +227,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     setBusy(true);
     setError("");
     try {
-      const response = await api.auth.login(normalizedPhone, password);
+      const response = await api.auth.passwordEntry(normalizedPhone, password);
       finishAuth(response);
     } catch (cause) {
       setError(errorMessage(cause, "شماره موبایل یا رمز عبور اشتباه است."));
@@ -340,7 +340,8 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     if (busy) return;
     switch (step) {
       case "phone":
-        void requestCode("login", phoneInput);
+        if(!/^09\d{9}$/.test(onlyDigits(phoneInput))){setError("شماره موبایل معتبر وارد کنید.");break;}
+        startPasswordLogin();
         break;
       case "passwordLogin":
         void loginWithPassword();
@@ -367,8 +368,8 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     step === "phone" || step === "passwordLogin" || step === "forgotPhone";
   const isOtpStep = step === "otp" || step === "forgotOtp";
   const submitLabel: Record<AuthStep, string> = {
-    phone: "دریافت کد",
-    passwordLogin: "ورود به حساب",
+    phone: "ادامه",
+    passwordLogin: "ورود / ساخت حساب",
     otp: "تأیید کد و ادامه",
     register: "ساخت حساب و ورود",
     forgotPhone: "دریافت کد بازیابی",
@@ -463,7 +464,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
             {step === "passwordLogin" && (
               <PasswordField
-                label="رمز عبور"
+                label="رمز عبور (برای حساب جدید حداقل ۱۰ نویسه)"
                 name="password"
                 value={password}
                 onChange={(value) => {
@@ -702,9 +703,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                 <button
                   type="button"
                   onClick={() => {
-                    setPassword("");
-                    setError("");
-                    setStep("phone");
+                    void requestCode("login",phoneInput);
                   }}
                   disabled={busy}
                   className="text-brand transition hover:underline disabled:cursor-not-allowed disabled:text-muted"

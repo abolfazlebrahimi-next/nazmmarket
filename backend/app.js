@@ -5,6 +5,7 @@
  */
 import "dotenv/config";
 import "express-async-errors";
+import passwordEntry from "./routes/password-entry.js";
 import paymentRoutes, {bezanWebhook} from "./routes/payments.js";
 import express from "express";
 import { logApiError } from "./error-diagnostics.js";
@@ -77,6 +78,7 @@ app.use("/api/me", meRoutes);
 /* Before the "/api" catch-all routers: mounted after them, every
    /api/promos request is answered by whichever guard runs first. */
 app.use("/api/promos", promoRoutes);
+app.use("/api", passwordEntry);
 app.use("/api", paymentRoutes);
 app.use("/api", orderRoutes);
 

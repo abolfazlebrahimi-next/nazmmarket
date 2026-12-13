@@ -106,10 +106,9 @@ test("an expired session is dropped and asks for a new login", async () => {
   );
 });
 
-test("legacy password-only sessions must complete MFA", async () => {
+test("password-only sessions remain valid after removal of login MFA", async () => {
   const res = await run({ get: () => ({ token: "t" }) }, "t");
-  assert.equal(res.status,401);
-  assert.match(res.body.error.message,/دومرحله/);
+  assert.equal(res.status,200);
 });
 
 test.after(async () => {

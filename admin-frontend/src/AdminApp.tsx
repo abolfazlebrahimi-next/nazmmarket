@@ -253,7 +253,7 @@ async function api(path: string, init: RequestInit = {}) {
 export default function AdminApp() {
   const [controlId,setControlId]=useState<string|null>(null);
   const [logged, setLogged] = useState(!!adminToken());
-  const [loginChallenge, setLoginChallenge] = useState<{challenge:string;phoneHint:string}|null>(null);
+
   const [page, setPage] = useState("dashboard"),
     [data, setData] = useState<Row>({
       stats: {},
@@ -427,13 +427,11 @@ export default function AdminApp() {
             const b = new FormData(e.currentTarget);
             setBusy(true);
             try {
-              const r = await api(loginChallenge ? "/login/verify" : "/login", {
+              const r = await api("/login", {
                 method: "POST",
-                body: JSON.stringify(loginChallenge ? {challenge:loginChallenge.challenge,code:b.get("code")} : Object.fromEntries(b)),
+                body: JSON.stringify(Object.fromEntries(b)),
               });
-              if (!loginChallenge) { setLoginChallenge(r); setError(""); return; }
               setAdminToken(r.token);
-              setLoginChallenge(null);
               expiring = false;
               setLogged(true);
               setError("");
@@ -444,9 +442,7 @@ export default function AdminApp() {
             }
           }}
         >
-          <h1>{loginChallenge ? "تأیید دومرحله‌ای" : "ورود مدیر"}</h1>
-          <p className="auth-caption">{loginChallenge ? `کد ارسال‌شده به ${loginChallenge.phoneHint} را وارد کنید.` : "نام کاربری و رمز عبور خود را وارد کنید."}</p>
-          {loginChallenge ? <label>کد تأیید<input name="code" inputMode="numeric" dir="ltr" autoComplete="one-time-code" pattern="[0-9۰-۹٠-٩]{4,12}" minLength={4} maxLength={12} required autoFocus /></label> : <>
+          <h1>ورود مدیر</h1>
           <label className="naz-floating-field">
             <span className="naz-floating-label">نام کاربری</span>
             <input
@@ -466,16 +462,14 @@ export default function AdminApp() {
               placeholder=" "
             />
           </label>
-          </>}
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
           <button className="auth-submit" disabled={busy}>
-            {busy ? "در حال بررسی…" : loginChallenge ? "تأیید کد و ورود" : "ادامه و دریافت کد"}
+            {busy ? "در حال بررسی…" : "ورود مدیر"}
           </button>
-          {loginChallenge && <button className="auth-link" type="button" disabled={busy} onClick={()=>{setLoginChallenge(null);setError("");}}>بازگشت به ورود / درخواست کد جدید پس از یک دقیقه</button>}
         </form>
       </AuthShell>
     );

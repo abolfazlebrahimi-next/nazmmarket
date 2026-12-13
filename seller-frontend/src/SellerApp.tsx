@@ -1237,7 +1237,7 @@ function AuthScreen({
     if (shopLogo) body.append("logo", shopLogo);
     onRegister(e, body);
   };
-  if (mode === "login") return <RoleLogin role="seller" onToken={onOtpLogin} onRegister={(phone,token)=>{setSignupToken(token);setRegister(r=>({...r,phone}));setMode("register");}} />;
+  if (mode === "login") return <RoleLogin role="seller" onToken={onOtpLogin} onRegister={(phone,token,password)=>{setSignupToken(token);setRegister(r=>({...r,phone,password:password||r.password}));setMode("register");}} />;
   return (
     <div className="auth-screen" dir="rtl">
       <div className="auth-brand">

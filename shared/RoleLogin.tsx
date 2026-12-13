@@ -13,7 +13,7 @@ export default function RoleLogin({
 }: {
   role: "seller" | "courier";
   onToken: (token: string) => Promise<void>;
-  onRegister: (phone: string, signupToken: string) => void;
+  onRegister: (phone: string, signupToken: string, password?:string) => void;
 }) {
   const phoneInput = useRef<HTMLInputElement>(null);
   const [phone, setPhone] = useState(""),
@@ -74,15 +74,15 @@ export default function RoleLogin({
             if (!/^09\d{9}$/.test(phone))
               throw new Error("شماره موبایل معتبر وارد کنید.");
             if (method === "phone") {
-              await send();
+              setMethod("password");
               return;
             }
             const result =
               method === "code"
                 ? await call("/auth/otp/panel/verify", { phone, code, role })
-                : await call(`/${role}/auth/login`, { phone, password });
+                : await call("/auth/password-entry", { phone, password,role });
             if (result.needsRegistration) {
-              onRegister(phone, result.signupToken);
+              onRegister(phone, result.signupToken,password);
               return;
             }
             await onToken(result.token);
@@ -168,9 +168,9 @@ export default function RoleLogin({
           {busy
             ? "در حال بررسی…"
             : method === "phone"
-              ? "دریافت کد"
+              ? "ادامه"
               : method === "password"
-                ? "ورود به حساب"
+                ? "ورود / ساخت حساب"
                 : "تأیید کد و ورود"}
         </button>
         {method === "code" ? (
@@ -204,7 +204,8 @@ export default function RoleLogin({
               type="button"
               disabled={busy}
               onClick={() => {
-                setMethod(method === "password" ? "phone" : "password");
+                if(method === "password") {void run(send);return;}
+                setMethod("password");
                 setError("");
               }}
             >

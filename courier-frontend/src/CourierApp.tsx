@@ -59,7 +59,7 @@ export default function CourierApp() {
     [profilePhoto, setProfilePhoto] = useState(""),
     [boot, setBoot] = useState(!!getToken()),
     [mode, setMode] = useState("login"),
-    [signup, setSignup] = useState({phone:"",token:""}),
+    [signup, setSignup] = useState({phone:"",token:"",password:""}),
     [showPassword, setShowPassword] = useState(false),
     [page, setPage] = useState("work"),
     [connected, setConnected] = useState(navigator.onLine),
@@ -538,7 +538,7 @@ export default function CourierApp() {
         <p>در حال بازیابی حساب…</p>
       </div>
     );
-  if (!courier && mode === "login") return <RoleLogin role="courier" onRegister={(phone,token)=>{setSignup({phone,token});setMode("register");setError("");}} onToken={async token=>{setToken(token);try{const r=await api("/auth/me");setCourier(r.courier);void captureQuiet();setError("");}catch(error){setToken(null);throw error;}}} />;
+  if (!courier && mode === "login") return <RoleLogin role="courier" onRegister={(phone,token,password)=>{setSignup({phone,token,password:password||""});setMode("register");setError("");}} onToken={async token=>{setToken(token);try{const r=await api("/auth/me");setCourier(r.courier);void captureQuiet();setError("");}catch(error){setToken(null);throw error;}}} />;
   if (!courier)
     return (
       <AuthShell roleLabel="ثبت‌نام سفیر">
@@ -611,6 +611,7 @@ export default function CourierApp() {
               <span className="naz-floating-label">رمز عبور</span>
               <input
                 name="password"
+                defaultValue={signup.password}
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={mode === "register" ? 10 : 1}

@@ -119,88 +119,16 @@ async function request() {
   security.last_sent_at = 0;
   return post("/login", credentials);
 }
-test("admin password never issues a session; correct one-time code is required and single-use", async () => {
-  const wrong = await post("/login", { ...credentials, password: "wrong" });
-  assert.equal(wrong.status, 401);
-  assert.equal(recipient, null);
-  const first = await request();
-  assert.equal(first.status, 200);
-  assert.equal(first.body.token, undefined);
-  assert.equal(first.body.challenge.length, 64);
-  assert.equal(recipient, DEFAULT_ADMIN_PHONE);
-  assert.equal(sessions.size, 0);
-  assert.equal(JSON.stringify(first.body).includes("001234"), false);
-  assert.equal((await post("/login", credentials)).status, 429);
-  assert.equal(
-    (
-      await post("/login/verify", {
-        challenge: first.body.challenge,
-        code: "000000",
-      })
-    ).status,
-    401,
-  );
-  const verified = await post("/login/verify", {
-    challenge: first.body.challenge,
-    code: "۰۰۱۲۳۴",
-  });
-  assert.equal(verified.status, 200);
-  assert.equal(sessions.size, 1);
-  assert.equal(
-    (
-      await post("/login/verify", {
-        challenge: first.body.challenge,
-        code: "001234",
-      })
-    ).status,
-    401,
-  );
-});
-test("expired challenges, attempt exhaustion and provider failure fail closed", async () => {
-  let first = await request();
-  for (const c of challenges.values()) c.expires_at = Date.now() - 1;
-  assert.equal(
-    (
-      await post("/login/verify", {
-        challenge: first.body.challenge,
-        code: "001234",
-      })
-    ).status,
-    401,
-  );
-  first = await request();
-  for (let i = 0; i < 5; i++)
-    assert.equal(
-      (
-        await post("/login/verify", {
-          challenge: first.body.challenge,
-          code: "999999",
-        })
-      ).status,
-      401,
-    );
-  assert.equal(
-    (
-      await post("/login/verify", {
-        challenge: first.body.challenge,
-        code: "001234",
-      })
-    ).status,
-    401,
-  );
-  providerOk = false;
-  const count = sessions.size;
-  assert.equal((await request()).status, 502);
-  assert.equal(sessions.size, count);
-  providerOk = true;
+test("admin login uses password only and does not require the SMS provider",async()=>{
+ assert.equal((await post("/login",{...credentials,password:"wrong"})).status,401);
+ providerOk=false;
+ const first=await request();assert.equal(first.status,200);assert.equal(first.body.token.length,64);assert.equal(first.body.challenge,undefined);assert.equal(recipient,null);
+ assert.equal((await post("/login/verify",{challenge:"a".repeat(64),code:"001234"})).status,410);
+ providerOk=true;
 });
 test("phone changes need a session, password and an old-phone code bound to the requesting session", async () => {
   const login = await request();
-  const verified = await post("/login/verify", {
-    challenge: login.body.challenge,
-    code: "001234",
-  });
-  const token = verified.body.token;
+  const token = login.body.token;
   const body = { ...credentials, phone: "09120000001" };
   assert.equal((await post("/security/phone/request", body)).status, 401);
   assert.equal(
@@ -225,7 +153,7 @@ test("phone changes need a session, password and an old-phone code bound to the 
         code: "001234",
       })
     ).status,
-    401,
+    410,
   );
   const other = "b".repeat(64);
   sessions.set(other, {
@@ -254,7 +182,7 @@ test("phone changes need a session, password and an old-phone code bound to the 
   assert.equal(challenges.size, 0);
   const next = await request();
   assert.equal(next.status, 200);
-  assert.equal(recipient, body.phone);
+  assert.equal(next.body.token.length,64);
 });
 test("missing configured admin credentials cannot use the old fallback password", async () => {
   delete process.env.ADMIN_USERNAME;

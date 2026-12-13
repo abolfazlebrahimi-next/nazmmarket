@@ -153,6 +153,7 @@ export const api = {
       body,
     }),
   auth: {
+    passwordEntry:(phone:string,password:string)=>request<AuthResponse>("/auth/password-entry",{method:"POST",body:{phone,password},auth:false}),
     login: (phone: string, password: string) =>
       request<AuthResponse>("/auth/login", {
         method: "POST",

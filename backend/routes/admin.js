@@ -18,7 +18,7 @@ const unauthorized = (res, message) =>
 
 /* The session is renewed while the admin keeps working, so an expired token is
    never what breaks a dashboard mid-task; after eight idle hours it still dies.
-   Legacy password-only sessions must complete the new second factor. */
+   Login is password-only; phone-change verification is a separate operation. */
 export const requireAdmin = async (req, res, next) => {
   const token = bearerToken(req) || "";
   if (!token) return unauthorized(res, "ورود مدیر الزامی است.");
@@ -27,7 +27,7 @@ export const requireAdmin = async (req, res, next) => {
     [token],
   );
   if (!row) return unauthorized(res, "ورود مدیر الزامی است.");
-  if (Number(row.mfa_verified) !== 1) return unauthorized(res, "برای ادامه، ورود دومرحله‌ای را تکمیل کنید.");
+
   const expiresAt = Date.parse(row.expires_at ?? "");
   if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
     try {
@@ -53,19 +53,11 @@ const fail = (res, status, message) =>
   res.status(status).json({ error: { message } });
 router.post("/login", loginThrottle, async (req,res)=>{
  if(!validAdminPassword(String(req.body?.username||""),String(req.body?.password||"")))return fail(res,401,"اطلاعات ورود مدیر معتبر نیست یا حساب مدیر پیکربندی نشده است.");
- try{res.json(await requestAdminChallenge(db));}catch(e){return fail(res,e.status||503,e.status?e.message:"ارسال کد تأیید انجام نشد.");}
-});
-router.post("/login/verify",loginThrottle,async(req,res)=>{
- const token=await db.transaction(async tx=>{
-  await tx.get("SELECT phone FROM admin_security WHERE id=1 FOR UPDATE");
-  const challenge=await consumeAdminChallenge(tx,req.body?.challenge,normalizePhone(req.body?.code||""));
-  if(!challenge)return null;
-  const token=crypto.randomBytes(32).toString("hex");
-  await tx.run("INSERT INTO admin_sessions (token,expires_at,mfa_verified) VALUES (?,?,1)",[token,new Date(Date.now()+ADMIN_SESSION_TTL_MS).toISOString()]);return token;
- });
- if(!token)return fail(res,401,"کد تأیید نادرست یا منقضی شده است.");
+ const token=crypto.randomBytes(32).toString("hex");
+ await db.run("INSERT INTO admin_sessions (token,expires_at,mfa_verified) VALUES (?,?,1)",[token,new Date(Date.now()+ADMIN_SESSION_TTL_MS).toISOString()]);
  res.json({token});
 });
+router.post("/login/verify",(_req,res)=>fail(res,410,"ورود پیامکی مدیر حذف شده است؛ با نام کاربری و رمز وارد شوید."));
 router.use(requireAdmin);
 router.get("/security",async(_req,res)=>res.json({phone:await adminPhone(db)}));
 router.post("/security/phone/request",loginThrottle,async(req,res)=>{

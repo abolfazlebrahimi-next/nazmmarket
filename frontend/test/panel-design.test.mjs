@@ -23,9 +23,9 @@ test('courier route layout is scoped, responsive and imported after legacy CSS',
  assert.match(css,/\.courier-shell \.sidebar nav\s*\{\s*position:\s*static/);
  assert.match(css,/prefers-reduced-motion/);
 });
-test('admin login shows challenge stage and authenticated settings expose phone change',async()=>{
+test('admin login is password-only and settings retain separate phone-change verification',async()=>{
  const ui=await read('../../admin-frontend/src/AdminApp.tsx');
- assert.match(ui,/loginChallenge/);assert.match(ui,/\/login\/verify/);
+ assert.doesNotMatch(ui,/loginChallenge/);assert.match(ui,/api\("\/login"/);
  const security=await read('../../admin-frontend/src/AdminSecurity.tsx');
  assert.match(security,/\/security\/phone\/request/);assert.match(security,/\/security\/phone\/confirm/);
 });
