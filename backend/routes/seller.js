@@ -975,7 +975,7 @@ router.get("/orders", async (req, res) => {
     `SELECT o.*, s.lat AS store_lat,s.lng AS store_lng, (SELECT d.courier_id FROM order_deliveries d WHERE d.order_id=o.id) AS assigned_courier_id,
      COALESCE(o.dispatch_started_at,(SELECT MIN(e.created_at) FROM order_events e WHERE e.order_id COLLATE utf8mb4_unicode_ci=o.id COLLATE utf8mb4_unicode_ci AND e.status=3),o.created_at) AS search_started_at,
      u.phone AS customer_phone, CONCAT_WS(' ', u.first_name, u.last_name) AS customer_name
-     FROM orders o JOIN stores s ON s.id=o.store_id JOIN users u ON u.id=o.user_id WHERE o.store_id=? ORDER BY o.created_at DESC`,
+     FROM orders o JOIN stores s ON s.id=o.store_id JOIN users u ON u.id=o.user_id WHERE o.store_id=? AND o.status>=0 ORDER BY o.created_at DESC`,
     [store.id],
   );
   const couriers = await db.all(

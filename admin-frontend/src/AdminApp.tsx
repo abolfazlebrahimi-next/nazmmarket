@@ -950,7 +950,7 @@ export default function AdminApp() {
                     o.storeName,
                     money(o.total) + " تومان",
                     <span className={`badge stage-${o.status}`}>
-                      {statuses[o.status]}
+                      {(o.status===-1?"در انتظار پرداخت":statuses[o.status])}
                     </span>,
                     <button
                       onClick={async () => {

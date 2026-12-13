@@ -1,3 +1,4 @@
+import PaymentPending from "../components/PaymentPending";
 import { api } from "../api/client";
 import { useState } from "react";
 import {
@@ -24,7 +25,7 @@ const progressFor = (status: number) =>
   status >= 5 ? 2 : status >= 3 ? 1 : status >= 1 ? 0 : -1;
 /** The short name on the pill, in the same three words as the steps. */
 const statusLabel = (o: Order) =>
-  o.status === 5
+  o.status === -1 ? "در انتظار پرداخت" : o.status === 5
     ? o.deliveryMode === "pickup"
       ? "دریافت شد"
       : "تقدیم به شما شده"
@@ -88,6 +89,7 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
         </span>
       </div>
 
+      {o.status===-1 && <PaymentPending c={c} order={o}/>}
       {o.status === 0 && o.rejectedBy === "seller" && (
         <div className="mt-3 rounded-2xl border border-red-100 bg-red-50/70 p-3.5">
           <p className="flex items-center gap-2 text-[11.5px] font-black text-red-700">
@@ -313,7 +315,7 @@ export default function OrdersView({
   const orders = c.orders.filter((o) =>
     historyOnly
       ? o.status === 0 || o.status === 5
-      : o.status >= 1 && o.status <= 4,
+      : o.status === -1 || o.status >= 1 && o.status <= 4,
   );
   return (
     <div className="fade-rise mx-auto w-full max-w-5xl px-4 pb-6 pt-5 md:pb-6">

@@ -22,6 +22,7 @@ export async function controlOrder(tx, id, input, session) {
   const o = await tx.get("SELECT * FROM orders WHERE id=? FOR UPDATE", [id]);
   if (!o) throw Object.assign(new Error("سفارش پیدا نشد."), { status: 404 });
   const from = Number(o.status);
+  if(from===-1&&input.action!=="cancel")conflict("سفارش منتظر پرداخت مشتری است؛ قبل از تأیید سرویس، آماده‌سازی مجاز نیست.");
   if (!Number.isInteger(input.expectedStatus) || input.expectedStatus !== from)
     conflict("وضعیت سفارش تغییر کرده؛ جزئیات را دوباره دریافت کنید.");
   if ([0, 5].includes(from))
@@ -234,7 +235,7 @@ export async function controlOrder(tx, id, input, session) {
         "برای لغو حین ارسال، تعیین تکلیف و بازگشت واقعی بسته را تأیید کنید.",
       );
     const items = typeof o.items === "string" ? JSON.parse(o.items) : o.items;
-    if (input.restock === true) {
+    if (input.restock === true || from === -1) {
       for (const item of items)
         await tx.run("UPDATE products SET stock=stock+? WHERE id=?", [
           Number(item.qty),
@@ -242,6 +243,7 @@ export async function controlOrder(tx, id, input, session) {
         ]);
     }
     await releasePromo(tx, id);
+    if(from===-1)await tx.run("DELETE FROM first_offer_redemptions WHERE order_id=?",[id]);
     if (o.payment_status === "paid") {
       await walletMovement(tx, {
         userId: Number(o.user_id),

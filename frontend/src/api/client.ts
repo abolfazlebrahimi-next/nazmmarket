@@ -236,6 +236,11 @@ export const api = {
       }),
   },
 
+  payments: {
+    config:()=>request<{onlineEnabled:boolean}>("/payments/config"),
+    start:(id:string)=>request<{checkoutUrl:string}>(`/orders/${encodeURIComponent(id)}/payment`,{method:"POST"}),
+    verify:(id:string)=>request<{order:Order;paymentStatus:string}>(`/orders/${encodeURIComponent(id)}/payment/verify`,{method:"POST"}),
+  },
   orders: {
     place: (payload: {
       storeId: number;

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import PaymentPending from "../components/PaymentPending";
+import { api } from "../api/client";
+import { useEffect, useState } from "react";
 import {
   Banknote,
   Bike,
@@ -392,6 +394,8 @@ export function CheckoutView({ c }: { c: AppCtx }) {
     needsStore ? "store" : "address",
   );
   const [payment, setPayment] = useState<"online" | "cash" | "wallet">("cash");
+  const [onlineEnabled,setOnlineEnabled]=useState(false);
+  useEffect(()=>{let live=true;void api.payments.config().then(r=>{if(live)setOnlineEnabled(r.onlineEnabled)}).catch(()=>{});return()=>{live=false}},[]);
   const [codeInput, setCodeInput] = useState("");
   const [placing, setPlacing] = useState(false);
   const pickup = c.orderDeliveryMode === "pickup";
@@ -726,12 +730,13 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               <div className="mt-3 space-y-2">
                 {(
                   [
+                    {key:"online",label:"پرداخت با بزن‌به‌کارت",desc:onlineEnabled?"بعد از تأیید سفارش وارد صفحهٔ پرداخت می‌شوید؛ ارسال سفارش پس از تأیید پرداخت آغاز می‌شود.":"پرداخت آنلاین هنوز فعال نشده است.",icon:Banknote,disabled:!onlineEnabled},
                     {
                       key: "cash",
                       label: pickup ? "پرداخت در فروشگاه" : "پرداخت در محل",
                       desc: pickup
                         ? "پرداخت هنگام دریافت سفارش از فروشگاه."
-                        : "پرداخت به فروشنده هنگام تحویل؛ درگاه آنلاین هنوز فعال نیست.",
+                        : "پرداخت به فروشنده هنگام تحویل سفارش.",
                       icon: Banknote,
                       disabled: false,
                     },
@@ -882,6 +887,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
 
 /* ---------------- Done ---------------- */
 export function DoneView({ c, order }: { c: AppCtx; order: Order }) {
+  if(order.status===-1)return <div className="mx-auto max-w-lg p-6"><h1 className="mb-4 text-xl font-black">سفارش در انتظار پرداخت</h1><PaymentPending c={c} order={order}/><button className="mt-4 text-brand" onClick={()=>{c.go("orders");c.closeSub();}}>سفارش‌های من</button></div>;
   return (
     <div className="fade-rise flex min-h-[360px] flex-col items-center justify-center px-6 py-16 text-center lg:min-h-0">
       <div className="relative h-24 w-24">

@@ -38,7 +38,7 @@ test("order placement and fare quote reject outside saved pins before any transa
 test("an inside saved pin passes the zone guard, an unowned address cannot use body coordinates", async () => {
   address = {id:5,user_id:7,city:"نظرآباد",address:"نشانی",detail:"—",lat:35.967,lng:50.604};
   const accepted = await post("/orders",{storeId:1,items:{10:1},addressId:5,payment:"online"});
-  assert.equal(accepted.status,400);
+  assert.equal(accepted.status,503);
   assert.equal((await accepted.json()).error.code,"payment_gateway_unavailable");
   address = null;
   const forged = await post("/orders",{storeId:1,items:{10:1},addressId:999,addressText:"نظرآباد",lat:35.967,lng:50.604});

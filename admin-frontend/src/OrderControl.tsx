@@ -47,7 +47,7 @@ export default function OrderControl({
   const status = Number(data?.order.status),
     mode = data?.order.deliveryMode;
   const options =
-    status === 1
+    status === -1 ? ["cancel"] : status === 1
       ? ["prepare", "cancel"]
       : status === 2
         ? ["ready", "cancel"]

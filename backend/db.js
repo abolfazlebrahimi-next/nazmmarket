@@ -93,6 +93,7 @@ async function ensureIndex(table, indexName, columns, unique = false) {
 
 export async function migrate() {
   const schema = [
+    `CREATE TABLE IF NOT EXISTS online_payments (order_id VARCHAR(40) PRIMARY KEY,provider_id VARCHAR(100) NULL UNIQUE,amount_rial BIGINT NOT NULL,return_url VARCHAR(600) NOT NULL,checkout_url VARCHAR(600) NULL,provider_status VARCHAR(40) NOT NULL DEFAULT 'creating',settled_at VARCHAR(32) NULL,created_at VARCHAR(32) NOT NULL,updated_at VARCHAR(32) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS admin_order_actions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id VARCHAR(40) NOT NULL,action VARCHAR(40) NOT NULL,reason VARCHAR(500) NOT NULL,from_status INT NOT NULL,to_status INT NOT NULL,session_hash CHAR(64) NOT NULL,details TEXT NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(order_id,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS admin_security (id INT PRIMARY KEY,phone VARCHAR(20) NOT NULL,last_sent_at BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS admin_mfa_challenges (token_hash CHAR(64) PRIMARY KEY,code_hash CHAR(64) NOT NULL,phone VARCHAR(20) NOT NULL,purpose VARCHAR(24) NOT NULL,session_hash VARCHAR(64) NOT NULL DEFAULT '',new_phone VARCHAR(20) NOT NULL DEFAULT '',expires_at BIGINT NOT NULL,attempts INT NOT NULL DEFAULT 0,KEY(expires_at)) ENGINE=InnoDB`,

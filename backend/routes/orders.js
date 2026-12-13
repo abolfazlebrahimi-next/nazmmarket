@@ -1,3 +1,4 @@
+import {paymentConfig} from "../bezanbecard.js";
 import { commissionBreakdown } from "../../shared/commission.mjs";
 import { deliveryQuote, platformSettings } from "../delivery.js";
 import { notifySellerOrder } from "../seller-order-sms.js";
@@ -276,16 +277,10 @@ router.post("/orders", requireAuth, async (req, res) => {
           message: "این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ آدرس را تغییر دهید.",
         },
       });
-    // A real payment gateway is not connected yet; do not mark a simulated online payment as paid.
-    if (body.payment === "online")
-      return res.status(400).json({
-        error: {
-          code: "payment_gateway_unavailable",
-          message:
-            "درگاه پرداخت هنوز فعال نیست؛ پرداخت در محل یا از کیف پول را انتخاب کنید.",
-        },
-      });
-    const payment = body.payment === "wallet" ? "wallet" : "cash",
+    if(body.payment === "online"){
+      try{paymentConfig();}catch{return res.status(503).json({error:{code:"payment_gateway_unavailable",message:"پرداخت بزن‌به‌کارت هنوز در تنظیمات سرور فعال نشده است."}});}
+    }
+    const payment = ["wallet","online"].includes(body.payment) ? body.payment : "cash",
       id = `NM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const createdAt = new Date().toISOString(),
       slot = deliveryMode === "pickup" ? "دریافت حضوری" : "ارسال فوری";
@@ -378,6 +373,7 @@ router.post("/orders", requireAuth, async (req, res) => {
       // Platform-funded promotions do not reduce the seller's entitlement.
       const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerAccount?.created_at);
       const total = Math.max(0, subtotal - discount + delivery + customerFee.amount);
+      if(payment==="online"&&(!Number.isSafeInteger(total*10)||total*10<10000||total*10>2000000000))throw error(400,"invalid_payment_amount","مبلغ سفارش خارج از بازهٔ پرداخت آنلاین است؛ روش دیگری انتخاب کنید.");
       // Wallet payment settles the order up-front: the balance is debited in
       // this same transaction (the account row is already locked above) and the
       // order is marked paid. If the store later cancels, the money is credited
@@ -409,7 +405,7 @@ router.post("/orders", requireAuth, async (req, res) => {
         `INSERT INTO orders (id, user_id, store_id, store_name, items, subtotal, discount, delivery, total,
           address_title, address_text, address_city, slot, payment, payment_status, promo_code, status, time, created_at,
           reassign_started_at, reassign_count, reassign_history, delivery_mode)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 0, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         [
           id,
           req.user.id,
@@ -427,6 +423,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           payment,
           payment === "wallet" ? "paid" : "unpaid",
           promoCode,
+          payment === "online" ? -1 : 1,
           orderTime(),
           createdAt,
           createdAt,
@@ -459,7 +456,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           id,
         ],
       );
-      await recordOrderEvent(tx, id, 1, "customer", req.user.id);
+      await recordOrderEvent(tx, id, payment === "online" ? -1 : 1, "customer", req.user.id);
       if (promo)
         await consumePromo(tx, {
           promo,
@@ -480,7 +477,7 @@ router.post("/orders", requireAuth, async (req, res) => {
       );
       return tx.get("SELECT * FROM orders WHERE id=?", [id]);
     });
-    await notifySellerOrder(db, storeRow.seller_id, row);
+    if(payment!=="online")await notifySellerOrder(db, storeRow.seller_id, row);
     res.status(201).json({ order: mapOrder(row) });
   } catch (err) {
     if (err?.code === "ER_DUP_ENTRY" && promoCode)
@@ -548,7 +545,7 @@ router.patch("/orders/:id/reassign", requireAuth, async (req, res) => {
   }
 });
 router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
-  const row = await db.get("SELECT * FROM orders WHERE id=? AND user_id=?", [
+  let row = await db.get("SELECT * FROM orders WHERE id=? AND user_id=?", [
     req.params.id,
     req.user.id,
   ]);
@@ -556,7 +553,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
     return res
       .status(404)
       .json({ error: { code: "not_found", message: "سفارش پیدا نشد." } });
-  if (Number(row.status) !== 1)
+  if (![1,-1].includes(Number(row.status)))
     return res.status(409).json({
       error: {
         code: "not_cancelable",
@@ -564,8 +561,10 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
       },
     });
   await db.transaction(async (tx) => {
+    row=await tx.get("SELECT * FROM orders WHERE id=? AND user_id=? FOR UPDATE",[req.params.id,req.user.id]);
+    if(!row||![1,-1].includes(Number(row.status)))throw error(409,"not_cancelable","وضعیت سفارش تغییر کرده است.");
     const changed = await tx.run(
-      "UPDATE orders SET status=0 WHERE id=? AND user_id=? AND status=1",
+      "UPDATE orders SET status=0 WHERE id=? AND user_id=? AND status IN (-1,1)",
       [row.id, req.user.id],
     );
     if (!changed.affectedRows)
@@ -577,6 +576,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
     await recordOrderEvent(tx, row.id, 0, "customer", req.user.id);
     // A cancelled order returns its single-use discount code to the account.
     await releasePromo(tx, row.id);
+    if(Number(row.status)===-1)await tx.run("DELETE FROM first_offer_redemptions WHERE order_id=?",[row.id]);
     const items = Array.isArray(row.items)
       ? row.items
       : JSON.parse(row.items || "[]");

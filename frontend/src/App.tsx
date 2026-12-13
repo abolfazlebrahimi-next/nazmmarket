@@ -684,6 +684,23 @@ export default function App() {
     }
   };
 
+  useEffect(()=>{
+    if(!token)return;
+    const url=new URL(window.location.href),orderId=url.searchParams.get("payment_order");
+    if(!orderId||!/^NM-[A-Z0-9-]+$/.test(orderId))return;
+    let live=true;
+    void api.payments.verify(orderId).then(async result=>{
+      if(!live)return;
+    url.searchParams.delete("payment_order");url.searchParams.delete("payment");url.searchParams.delete("signature");url.searchParams.delete("status");window.history.replaceState({},"",url.pathname+url.search+url.hash);
+      setOrders(current=>[result.order,...current.filter(o=>o.id!==result.order.id)]);
+      setView("orders");setSub(null);
+      showToast(result.order.paymentStatus==="paid"?"پرداخت تأیید شد و سفارش برای فروشگاه ارسال شد.":result.order.paymentStatus==="refunded"?"سفارش لغو شده بود؛ مبلغ سفارش به کیف پول برگشت.":"پرداخت هنوز تأیید نهایی نشده؛ وضعیت را در سفارش‌های من بررسی کنید.");
+    }).catch(()=>{if(live){setView("orders");setSub(null);showToast("تأیید پرداخت انجام نشد؛ وضعیت را از سفارش‌های من بررسی کنید.");}});
+    // Keep the order id while logged out; remove only once verification has begun.
+
+    return()=>{live=false};
+  },[token]);
+
   const placeOrder = async (extra?: {
     slot?: string;
     payment?: "online" | "cash" | "wallet";
@@ -731,6 +748,10 @@ export default function App() {
       setAppliedCode(null);
       setAppliedPromo(null);
       setSub({ name: "done", order });
+      if(order.payment === "online" && order.status === -1){
+        try{const result=await api.payments.start(order.id);const target=new URL(result.checkoutUrl);if(target.origin!=="https://bezanbecard.com"||!target.pathname.startsWith("/pay/"))throw new Error("نشانی پرداخت معتبر نیست.");window.location.assign(target.href);}
+        catch{showToast("ورود به صفحهٔ پرداخت انجام نشد؛ از سفارش‌های من، ادامهٔ پرداخت را بزنید.");}
+      }
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : "ثبت سفارش ناموفق بود");
     }
