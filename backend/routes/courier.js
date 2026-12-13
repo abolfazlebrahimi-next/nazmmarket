@@ -47,6 +47,7 @@ const fail = (res, status, code, message) =>
 const shapeCourier = (row) => ({
   id: Number(row.id),
   createdAt: row.created_at,
+  firstActivityAt: row.first_activity_at,
   fullName: row.full_name,
   phone: row.phone,
   vehicle: row.vehicle,
@@ -336,14 +337,14 @@ router.get("/orders", async (req, res) => {
         grossFare: Number(r.courier_fee ?? r.delivery),
         commission: Math.round(
           (Number(r.courier_fee ?? r.delivery) *
-            (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.createdAt))) /
+            (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.firstActivityAt))) /
             100,
         ),
         netEarnings:
           Number(r.courier_fee ?? r.delivery) -
           Math.round(
             (Number(r.courier_fee ?? r.delivery) *
-              (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.createdAt))) /
+              (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.firstActivityAt))) /
               100,
           ),
         courierFee: Number(

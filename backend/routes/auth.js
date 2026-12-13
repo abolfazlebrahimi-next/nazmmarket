@@ -240,10 +240,14 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
     const rawStatus = providerPayload && typeof providerPayload === "object"
       ? providerPayload.status
       : undefined;
+    const receipt=String(providerPayload?.recId ?? providerPayload?.messageId ?? "");
+    const providerId=/^[a-zA-Z0-9_-]{1,80}$/.test(receipt)?receipt:null;
+    try{await db.run("INSERT INTO otp_dispatches (request_id,purpose,http_status,provider_id,status,created_at) VALUES (?,?,?,?,?,?)",[requestId,purpose,providerResponse.status,providerId,"accepted",new Date().toISOString()]);}catch{console.warn("[auth:otp] dispatch audit unavailable",{requestId});}
     console.info("[auth:otp] provider accepted OTP", {
       requestId, elapsedMs: Date.now() - startedAt, deliveryConfirmed: false,
       httpStatus: providerResponse.status,
       purpose,
+      providerId,
       codeType: rawCode === undefined ? "missing" : rawCode === null ? "null" : typeof rawCode,
       codeLength: code.length,
       statusPreview: safeProviderStatus(rawStatus, endpoint, phone, code),

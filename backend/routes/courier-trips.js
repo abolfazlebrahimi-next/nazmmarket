@@ -1,3 +1,4 @@
+import {activityStart} from "../activity-fees.js";
 import { commissionRate } from "../../shared/commission.mjs";
 import { notifyCourier } from "../courier-notifications.js";
 import { Router } from "express";
@@ -63,7 +64,7 @@ router.post("/orders/:id/claim", async (req, res) => {
       await tx.run("UPDATE courier_accounts SET online=1 WHERE id=?", [
         req.courier.id,
       ]);
-      await tx.run("UPDATE orders SET courier_commission_rate=? WHERE id=?", [commissionRate(c.created_at), o.id]);
+      await tx.run("UPDATE orders SET courier_commission_rate=? WHERE id=?", [commissionRate(await activityStart(tx,"courier",c.id)), o.id]);
       await tx.run(
         "INSERT INTO order_deliveries (order_id,courier_id,claimed_at,trip_status) VALUES (?,?,?,'accepted')",
         [o.id, req.courier.id, new Date().toISOString()],

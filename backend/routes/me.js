@@ -52,8 +52,9 @@ router.get("/state", async (req, res) => {
     orders,
     wallet: req.user.wallet,
     pro: req.user.pro,
-    // هم‌خوان با قاعدهٔ ثبت سفارش: حتی یک سفارش یا مصرف «خرید اول» → تمام.
-    firstOrderEligible: orders.length === 0 && !redeemed,
+    // سفارش غیرلغوشده، مزیت خرید اول را مصرف/رزرو می‌کند.
+    firstOrderEligible: !orders.some(o=>o.status!==0) && !redeemed,
+    firstPurchaseEligible: !orders.some(o=>o.status!==0),
   });
 });
 router.put("/cart", async (req, res) => {

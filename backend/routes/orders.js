@@ -1,3 +1,5 @@
+import {checkoutBenefits} from "../checkout-benefits.js";
+import {activityStart} from "../activity-fees.js";
 import {paymentConfig} from "../bezanbecard.js";
 import { commissionBreakdown } from "../../shared/commission.mjs";
 import { deliveryQuote, platformSettings } from "../delivery.js";
@@ -106,14 +108,14 @@ router.post("/delivery/quote", requireAuth, async (req, res) => {
         Number(p.weight_kg) * Math.max(0, Math.min(99, Number(qty) || 0));
   }
   const settings = await platformSettings(db);
-  res.json({
-    quote: deliveryQuote({
+  const previous=await db.get("SELECT id FROM orders WHERE user_id=? AND status<>0 LIMIT 1",[req.user.id]);
+  const quote=deliveryQuote({
       from: store,
       to: address,
       weightKg,
       weather: settings.weather,
-    }),
-  });
+    });
+  res.json({quote:{...quote,fee:previous?quote.fee:0,firstPurchaseFree:!previous}});
 });
 router.post("/orders", requireAuth, async (req, res) => {
   try {
@@ -277,10 +279,11 @@ router.post("/orders", requireAuth, async (req, res) => {
           message: "این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ آدرس را تغییر دهید.",
         },
       });
-    if(body.payment === "online"){
+    if(body.payment && !["online","wallet"].includes(body.payment))return res.status(400).json({error:{code:"invalid_payment_method",message:"فقط پرداخت آنلاین یا کیف پول مجاز است."}});
+    if((body.payment ?? "online") === "online"){
       try{paymentConfig();}catch{return res.status(503).json({error:{code:"payment_gateway_unavailable",message:"پرداخت بزن‌به‌کارت هنوز در تنظیمات سرور فعال نشده است."}});}
     }
-    const payment = ["wallet","online"].includes(body.payment) ? body.payment : "cash",
+    const payment = body.payment === "wallet" ? "wallet" : "online",
       id = `NM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const createdAt = new Date().toISOString(),
       slot = deliveryMode === "pickup" ? "دریافت حضوری" : "ارسال فوری";
@@ -321,7 +324,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           );
       }
       const priorOrder = await tx.get(
-        "SELECT id FROM orders WHERE user_id=? LIMIT 1",
+        "SELECT id FROM orders WHERE user_id=? AND status<>0 LIMIT 1",
         [req.user.id],
       );
       const redeemed = await tx.get(
@@ -367,11 +370,10 @@ router.post("/orders", requireAuth, async (req, res) => {
               ),
               weather: settings.weather,
             });
-      const delivery = quote.fee;
-      const customerFee = commissionBreakdown(Math.max(0, subtotal - discount), account?.created_at);
-      const sellerAccount = await tx.get("SELECT created_at FROM seller_accounts WHERE id=?", [storeRow.seller_id]);
+      const {delivery,customerFee}=checkoutBenefits({goods:Math.max(0,subtotal-discount),quotedDelivery:quote.fee,hasPriorOrder:Boolean(priorOrder),registeredAt:account?.created_at});
+      const sellerStart = payment === "wallet" ? await activityStart(tx,"seller",storeRow.seller_id) : null;
       // Platform-funded promotions do not reduce the seller's entitlement.
-      const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerAccount?.created_at);
+      const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
       const total = Math.max(0, subtotal - discount + delivery + customerFee.amount);
       if(payment==="online"&&(!Number.isSafeInteger(total*10)||total*10<10000||total*10>2000000000))throw error(400,"invalid_payment_amount","مبلغ سفارش خارج از بازهٔ پرداخت آنلاین است؛ روش دیگری انتخاب کنید.");
       // Wallet payment settles the order up-front: the balance is debited in

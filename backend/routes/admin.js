@@ -1,3 +1,4 @@
+import adminSms from "./admin-sms.js";
 import {controlOrder} from "../admin-order-control.js";
 import {adminPhone,requestAdminChallenge,consumeAdminChallenge,validAdminPassword} from "../admin-mfa.js";
 import adminOperations from "./admin-operations.js";
@@ -87,6 +88,7 @@ router.post("/security/phone/confirm",loginThrottle,async(req,res)=>{
  res.json({ok:true,loginRequired:true});
 });
 router.use(adminOperations);
+router.use(adminSms);
 router.post("/logout", async (req, res) => {
   await db.run("DELETE FROM admin_sessions WHERE token=?", [bearerToken(req)]);
   res.json({ ok: true });

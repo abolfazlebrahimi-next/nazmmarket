@@ -102,6 +102,7 @@ export default function App() {
   // کمپین «خرید اول» برای مهمان فعال است (خوش‌بینانه)؛ هنگام ورود، سرور تصمیم
   // نهایی را می‌گیرد و اگر این حساب قبلاً خرید کرده باشد، تخفیف برداشته می‌شود.
   const [firstOrderEligible, setFirstOrderEligible] = useState(true);
+  const [firstPurchaseEligible,setFirstPurchaseEligible]=useState(false);
   const [firstOrderProductId, setFirstOrderProductId] = useState<number | null>(
     null,
   );
@@ -257,6 +258,7 @@ export default function App() {
     setAddresses(nextAddrs);
     setOrders(state.orders ?? []);
     setFirstOrderEligible(Boolean(state.firstOrderEligible));
+    setFirstPurchaseEligible(Boolean(state.firstPurchaseEligible));
     // انتخاب «خرید اول» فقط وقتی برداشته می‌شود که این حساب مجاز نباشد؛
     // برای حساب تازه، انتخاب مهمان حفظ می‌شود.
     if (!state.firstOrderEligible) setFirstOrderProductId(null);
@@ -560,10 +562,10 @@ export default function App() {
     "courier" | "pickup"
   >("courier");
   const deliveryFee =
-    orderDeliveryMode === "pickup" || cartCount === 0
+    orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible
       ? 0
       : (deliveryQuote ?? 50000);
-  const customerVat = commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
+  const customerVat = firstPurchaseEligible ? 0 : commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
   const payable = Math.max(0, subtotal - discountAmount + deliveryFee + customerVat);
 
   /* ---------------- actions ---------------- */
@@ -733,15 +735,16 @@ export default function App() {
               addressText: `${selectedAddress.address}، ${selectedAddress.detail}`,
             }),
         slot: extra?.slot ?? "ارسال فوری",
-        payment: extra?.payment ?? "cash",
+        payment: extra?.payment ?? "online",
         deliveryMode: mode,
         promoCode: appliedCode,
         firstOrderProductId: firstOrderEligible ? firstOrderProductId : null,
       });
       setOrders((o) => [order, ...o]);
-      if ((extra?.payment ?? "cash") === "wallet")
+      if ((extra?.payment ?? "online") === "wallet")
         setWallet((w) => Math.max(0, w - (order.total ?? 0)));
       setFirstOrderEligible(false);
+      setFirstPurchaseEligible(false);
       setFirstOrderProductId(null);
       setCart({ storeId: null, items: {} });
       setOrderDeliveryMode("courier");
@@ -770,6 +773,10 @@ export default function App() {
     try {
       const { orders: latest } = await api.orders.list();
       setOrders(latest);
+      setFirstPurchaseEligible(!latest.some(o=>o.status!==0));
+      const state=await api.state();
+      setWallet(state.wallet);
+      setFirstOrderEligible(state.firstOrderEligible);
     } catch {
       /* keep the last list; the next poll retries */
     }

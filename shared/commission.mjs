@@ -1,5 +1,6 @@
-// Monetary amounts are integer toman. The first 30*24 hours of EACH account
-// are free; fees are snapshotted per order/claim, never recomputed for history.
+// Monetary amounts are integer toman. Pass the role-specific grace start:
+// customer registration, seller first paid sale, courier first accepted trip.
+// Fees are snapshotted per order/claim, never recomputed for history.
 export const GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 export const COMMISSION_PERCENT = 5;
 export function commissionRate(createdAt, now = Date.now()) {

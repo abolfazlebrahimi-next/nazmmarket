@@ -1,3 +1,4 @@
+import {activityStart} from "./activity-fees.js";
 import { addressInServiceArea } from "../shared/serviceArea.mjs";
 import crypto from "node:crypto";
 import { recordOrderEvent } from "./order-workflow.js";
@@ -71,7 +72,7 @@ export async function controlOrder(tx, id, input, session) {
     );
     await tx.run(
       "UPDATE orders SET courier_commission_rate=?,dispatch_paused=0,dispatch_started_at=? WHERE id=?",
-      [commissionRate(c.created_at), now, id],
+      [commissionRate(await activityStart(tx,"courier",c.id)), now, id],
     );
     await tx.run(
       "UPDATE courier_offers SET state='cancelled' WHERE order_id=?",

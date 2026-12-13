@@ -393,7 +393,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
   const [step, setStep] = useState<CheckoutStep>(
     needsStore ? "store" : "address",
   );
-  const [payment, setPayment] = useState<"online" | "cash" | "wallet">("cash");
+  const [payment, setPayment] = useState<"online" | "wallet">("online");
   const [onlineEnabled,setOnlineEnabled]=useState(false);
   useEffect(()=>{let live=true;void api.payments.config().then(r=>{if(live)setOnlineEnabled(r.onlineEnabled)}).catch(()=>{});return()=>{live=false}},[]);
   const [codeInput, setCodeInput] = useState("");
@@ -731,15 +731,6 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 {(
                   [
                     {key:"online",label:"پرداخت با بزن‌به‌کارت",desc:onlineEnabled?"بعد از تأیید سفارش وارد صفحهٔ پرداخت می‌شوید؛ ارسال سفارش پس از تأیید پرداخت آغاز می‌شود.":"پرداخت آنلاین هنوز فعال نشده است.",icon:Banknote,disabled:!onlineEnabled},
-                    {
-                      key: "cash",
-                      label: pickup ? "پرداخت در فروشگاه" : "پرداخت در محل",
-                      desc: pickup
-                        ? "پرداخت هنگام دریافت سفارش از فروشگاه."
-                        : "پرداخت به فروشنده هنگام تحویل سفارش.",
-                      icon: Banknote,
-                      disabled: false,
-                    },
                     {
                       key: "wallet",
                       label: "پرداخت از کیف پول",

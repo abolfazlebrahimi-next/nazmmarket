@@ -1,3 +1,5 @@
+import {activityStart} from "../activity-fees.js";
+import {commissionBreakdown} from "../../shared/commission.mjs";
 import { Router } from "express";
 import { db, mapOrder, walletMovement } from "../db.js";
 import { requireAuth } from "../auth.js";
@@ -45,6 +47,12 @@ export async function reconcilePayment(attempt) {
       return { order: o, activated: false };
     if (Number(o.status) === -1 && o.payment_status === "unpaid") {
       const now = new Date().toISOString();
+      const owner=await tx.get("SELECT seller_id FROM stores WHERE id=?",[o.store_id]);
+      if(owner?.seller_id){
+        const start=await activityStart(tx,"seller",owner.seller_id);
+        const fee=commissionBreakdown(Math.max(0,Number(o.subtotal)-Number(o.seller_discount||0)),start);
+        await tx.run("UPDATE orders SET platform_commission=?,seller_commission_rate=?,seller_net_amount=? WHERE id=?",[fee.amount,fee.rate,fee.net,o.id]);
+      }
       await tx.run(
         "UPDATE orders SET status=1,payment_status='paid',reassign_started_at=? WHERE id=?",
         [now, o.id],

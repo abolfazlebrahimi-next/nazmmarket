@@ -93,6 +93,9 @@ async function ensureIndex(table, indexName, columns, unique = false) {
 
 export async function migrate() {
   const schema = [
+    `CREATE TABLE IF NOT EXISTS admin_sms_batches (id VARCHAR(80) PRIMARY KEY,actor_hash CHAR(64) NOT NULL,payload_hash CHAR(64) NOT NULL,message_text TEXT NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS admin_sms_messages (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,batch_id VARCHAR(80) NOT NULL,recipient VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL,provider_id VARCHAR(80) NULL,created_at VARCHAR(32) NOT NULL,started_at VARCHAR(32) NULL,UNIQUE KEY(batch_id,recipient)) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS otp_dispatches (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,request_id CHAR(36) NOT NULL,purpose VARCHAR(32) NOT NULL,http_status INT NOT NULL,provider_id VARCHAR(80) NULL,status VARCHAR(20) NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS online_payments (order_id VARCHAR(40) PRIMARY KEY,provider_id VARCHAR(100) NULL UNIQUE,amount_rial BIGINT NOT NULL,return_url VARCHAR(600) NOT NULL,checkout_url VARCHAR(600) NULL,provider_status VARCHAR(40) NOT NULL DEFAULT 'creating',settled_at VARCHAR(32) NULL,created_at VARCHAR(32) NOT NULL,updated_at VARCHAR(32) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS admin_order_actions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id VARCHAR(40) NOT NULL,action VARCHAR(40) NOT NULL,reason VARCHAR(500) NOT NULL,from_status INT NOT NULL,to_status INT NOT NULL,session_hash CHAR(64) NOT NULL,details TEXT NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(order_id,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS admin_security (id INT PRIMARY KEY,phone VARCHAR(20) NOT NULL,last_sent_at BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB`,
@@ -516,6 +519,11 @@ export async function migrate() {
     "payment_status",
     "VARCHAR(20) NOT NULL DEFAULT 'unpaid'",
   );
+  await ensureColumn("seller_accounts","first_activity_at","VARCHAR(32) NULL");
+  await ensureColumn("courier_accounts","first_activity_at","VARCHAR(32) NULL");
+  // Backfill from actual historical activity, never account registration.
+  await db.run(`UPDATE seller_accounts a JOIN (SELECT s.seller_id,MIN(o.created_at) AS started FROM orders o JOIN stores s ON s.id=o.store_id WHERE o.payment_status IN ('paid','refunded') OR o.status=5 GROUP BY s.seller_id) h ON h.seller_id=a.id SET a.first_activity_at=h.started WHERE a.first_activity_at IS NULL`);
+  await db.run(`UPDATE courier_accounts a JOIN (SELECT courier_id,MIN(claimed_at) AS started FROM order_deliveries GROUP BY courier_id) h ON h.courier_id=a.id SET a.first_activity_at=h.started WHERE a.first_activity_at IS NULL`);
   // Discount codes: total capacity + consumption counter for store codes too.
   await ensureColumn(
     "seller_promos",

@@ -126,6 +126,7 @@ export type ServerState = {
   wallet: number;
   pro: boolean;
   firstOrderEligible: boolean;
+  firstPurchaseEligible: boolean;
 };
 
 export type WalletTx = {

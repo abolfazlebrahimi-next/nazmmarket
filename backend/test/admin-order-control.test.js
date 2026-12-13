@@ -31,6 +31,7 @@ function fixture(overrides = {}) {
           active: 1,
           verification_status: "approved",
           created_at: "2020-01-01T00:00:00Z",
+          first_activity_at: "2020-02-01T00:00:00Z",
         };
       if (sql.includes("FROM order_deliveries WHERE courier_id")) return null;
       if (sql.includes("FROM stores")) return { seller_id: 12 };

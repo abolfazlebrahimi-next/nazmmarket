@@ -1,3 +1,4 @@
+import {activityStart} from "./activity-fees.js";
 import { commissionBreakdown } from "../shared/commission.mjs";
 import { db, mapOrder } from "./db.js";
 import { recordOrderEvent } from "./order-workflow.js";
@@ -139,8 +140,8 @@ export async function reassignUnconfirmedOrder(orderRow, actor = "system") {
     );
     // A new seller has its own grace period; the customer's frozen bill stays intact.
     if (current.seller_net_amount != null) {
-      const owner = await tx.get("SELECT a.created_at FROM seller_accounts a JOIN stores s ON s.seller_id=a.id WHERE s.id=?", [target.id]);
-      const fee = commissionBreakdown(Math.max(0, Number(current.subtotal) - Number(current.seller_discount || 0)), owner?.created_at);
+      const owner = await tx.get("SELECT a.id,a.first_activity_at FROM seller_accounts a JOIN stores s ON s.seller_id=a.id WHERE s.id=?", [target.id]);
+      const fee = commissionBreakdown(Math.max(0, Number(current.subtotal) - Number(current.seller_discount || 0)), owner?.id ? await activityStart(tx,"seller",owner.id) : null);
       await tx.run("UPDATE orders SET platform_commission=?,seller_commission_rate=?,seller_net_amount=? WHERE id=?", [fee.amount,fee.rate,fee.net,current.id]);
     }
     await recordOrderEvent(tx, current.id, 1, "platform", null);

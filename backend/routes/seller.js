@@ -1126,7 +1126,7 @@ router.post("/orders/:id/reject", async (req, res) => {
     // The order's money belongs to the customer: it is credited to the wallet
     // and remains there until the customer spends it on another order. The
     // ledger row is unique per (order, kind), so a retry can never credit twice.
-    await walletMovement(tx, {
+    if(row.payment_status === "paid")await walletMovement(tx, {
       userId: Number(row.user_id),
       orderId: row.id,
       kind: "cancel_refund",

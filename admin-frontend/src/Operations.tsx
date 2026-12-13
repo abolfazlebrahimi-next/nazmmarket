@@ -1,3 +1,4 @@
+import SmsCenter from "./SmsCenter";
 import AdminSecurity from "./AdminSecurity";
 import { useEffect, useState, type FormEvent } from "react";
 type Row = Record<string, any>;
@@ -52,6 +53,7 @@ export default function Operations({
   return (
     <div className="report-grid">
       <AdminSecurity api={api} />
+      <SmsCenter api={api} />
       {error && (
         <p className="alert error" role="alert">
           {error}
@@ -72,7 +74,7 @@ export default function Operations({
               <option value="snow">برفی · تا ۱۰۰ هزار تومان</option>
             </select>
           </label>
-          <p>درصد فروشنده و سفیر و ارزش افزوده خریدار: ۵٪؛ هر حساب از تاریخ ثبت‌نام خود دقیقاً ۳۰ روز معاف است.</p>
+          <p>درصد هر نقش ۵٪ است؛ فروشنده از اولین فروش پرداخت‌شده و سفیر از اولین پذیرش سفر ۳۰ روز معاف‌اند. خرید اول مشتری بدون هزینه پیک و ارزش افزوده است؛ معافیت ۳۰روزه ثبت‌نام مشتری نیز حفظ می‌شود.</p>
           <input type="hidden" name="commissionPercent" value="5" />
           <input type="hidden" name="courierCommissionPercent" value="5" />
           <button disabled={busy} className="primary">
