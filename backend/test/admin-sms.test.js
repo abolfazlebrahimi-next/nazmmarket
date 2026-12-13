@@ -68,7 +68,7 @@ const body = {
   confirm: true,
   requestId: "test-request-000001",
 };
-test("SMS requires MFA admin, explicit consent, and valid recipients", async () => {
+test("SMS requires an authenticated admin, explicit consent, and valid recipients", async () => {
   assert.equal((await send(body, "invalid")).status, 401);
   assert.equal((await send({ ...body, confirm: false })).status, 400);
   assert.equal((await send({ ...body, recipients: "not-phone" })).status, 400);
@@ -101,6 +101,13 @@ test("credit is queried server-side and rial is converted to toman",async()=>{
  assert.equal(r.status,200);const data=await r.json();assert.equal(data.amountRial,37414);assert.equal(data.amountToman,3741.4);
  process.env.MELIPAYAMAK_CREDIT_URL="https://other.example/api/receive/credit/fixture";
  const bad=await realFetch(`http://127.0.0.1:${server.address().port}/api/admin/sms/credit`,{headers:{Authorization:"Bearer admin-token"}});assert.equal(bad.status,503);
+});
+test("configuration is safe to display and missing sender disables sending",async()=>{
+ const get=()=>realFetch(`http://127.0.0.1:${server.address().port}/api/admin/sms`,{headers:{Authorization:"Bearer admin-token"}});
+ let response=await get();let data=await response.json();assert.equal(data.configuration.sendEnabled,true);assert.equal(JSON.stringify(data).includes("/api/send/simple/fixture"),false);
+ const from=process.env.MELIPAYAMAK_ORDER_SMS_FROM;delete process.env.MELIPAYAMAK_ORDER_SMS_FROM;
+ response=await get();data=await response.json();assert.equal(data.configuration.sendEnabled,false);assert.match(data.configuration.message,/SMS_FROM/);
+ process.env.MELIPAYAMAK_ORDER_SMS_FROM=from;
 });
 test.after(async () => {
   globalThis.fetch = realFetch;

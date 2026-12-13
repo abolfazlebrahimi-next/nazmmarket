@@ -1,3 +1,4 @@
+import SmsCenter from "./SmsCenter";
 import OrderControl from "./OrderControl";
 import AuthShell from "../../shared/authShell";
 import { apiUrl, apiMedia } from "../../shared/apiBase";
@@ -19,6 +20,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  MessageSquare,
   X,
   Pencil,
   Menu,
@@ -77,6 +79,7 @@ const pageHints: Record<string, string> = {
   stores: "تأیید و کنترل فروشگاه‌ها",
   couriers: "بررسی مدارک و فعال‌سازی سفیرها",
   operations: "کارمزد، برداشت‌ها و پشتیبانی",
+  sms: "ارسال تکی و انبوه و پیگیری پیامک‌ها",
 };
 type StatGroup = { title: string; note: string; keys: string[]; hero?: string[] };
 const statGroups: StatGroup[] = [
@@ -410,6 +413,7 @@ export default function AdminApp() {
       items: [
         ["couriers", "احراز هویت سفیر", Bike],
         ["operations", "مالی و پشتیبانی", ShieldCheck],
+        ["sms", "مرکز پیامک", MessageSquare],
       ],
     },
   ];
@@ -711,6 +715,8 @@ export default function AdminApp() {
           </>
         ) : page === "waitlist" ? (
           <Waitlist />
+        ) : page === "sms" ? (
+          <SmsCenter api={api} />
         ) : page === "operations" ? (
           <Operations api={api} />
         ) : (

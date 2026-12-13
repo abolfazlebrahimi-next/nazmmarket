@@ -1,3 +1,4 @@
+import { makeRequestId } from "../../shared/requestId.mjs";
 import { useEffect, useRef, useState } from "react";
 type Api = (p: string, i?: RequestInit) => Promise<any>;
 const labels: Record<string, string> = {
@@ -14,8 +15,9 @@ export default function SmsCenter({ api }: { api: Api }) {
     [confirm, setConfirm] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [success, setSuccess] = useState(""),
     [credit, setCredit] = useState<number | null>(null);
-  const key = useRef(crypto.randomUUID()),
+  const key = useRef(""),
     last = useRef("");
   async function load() {
     try {
@@ -33,13 +35,14 @@ export default function SmsCenter({ api }: { api: Api }) {
     if (!confirm || busy) return;
     setBusy(true);
     setError("");
+    setSuccess("");
     try {
       const payload = JSON.stringify({ recipients, text });
       if (last.current !== payload) {
-        key.current = crypto.randomUUID();
+        key.current = makeRequestId();
         last.current = payload;
       }
-      await api("/sms/send", {
+      const result = await api("/sms/send", {
         method: "POST",
         body: JSON.stringify({
           recipients,
@@ -48,6 +51,11 @@ export default function SmsCenter({ api }: { api: Api }) {
           requestId: key.current,
         }),
       });
+      setSuccess(
+        result.replayed
+          ? "این درخواست قبلاً ثبت شده است؛ دوباره ارسال نشد. وضعیت را در جدول بررسی کنید."
+          : "درخواست در صف ثبت شد؛ هنوز به معنی ارسال یا تحویل نیست. وضعیت در جدول به‌روزرسانی می‌شود.",
+      );
       setConfirm(false);
       await load();
     } catch (e) {
@@ -64,9 +72,16 @@ export default function SmsCenter({ api }: { api: Api }) {
         برای گیرندگان دارای رضایت ارسال کنید. پذیرش سرویس به معنی تحویل به گوشی
         نیست.
       </p>
+      {data.configuration && <p role="status">{data.configuration.message}</p>}
+      {data.configuration?.creditEnabled === false && (
+        <p>
+          برای استعلام اعتبار، MELIPAYAMAK_CREDIT_URL را در env خصوصی بک‌اند
+          تنظیم و سرور را ری‌استارت کنید.
+        </p>
+      )}
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || data.configuration?.creditEnabled !== true}
         onClick={async () => {
           try {
             const r = await api("/sms/credit");
@@ -109,12 +124,19 @@ export default function SmsCenter({ api }: { api: Api }) {
         هزینه و گیرندگان را تأیید می‌کنم.
       </label>
       <button
-        disabled={!confirm || busy || !text.trim() || !recipients.trim()}
+        disabled={
+          !confirm ||
+          busy ||
+          data.configuration?.sendEnabled !== true ||
+          !text.trim() ||
+          !recipients.trim()
+        }
         onClick={() => void send()}
       >
         ثبت در صف ارسال
       </button>
       <button onClick={() => void load()}>به‌روزرسانی وضعیت</button>
+      {success && <p role="status">{success}</p>}
       {error && <p role="alert">{error}</p>}
       <h3>ارسال‌های مدیر</h3>
       <div className="table-wrap">

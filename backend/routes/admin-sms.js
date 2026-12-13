@@ -21,21 +21,64 @@ function endpoint(name, path) {
     !path.test(u.pathname)
   )
     throw Object.assign(
-      new Error("آدرس امن سرویس پیامک در تنظیمات سرور مشخص نشده است."),
+      new Error(
+        `متغیر ${name} در env خصوصی بک‌اند خالی یا نامعتبر است؛ پس از تنظیم، سرور را ری‌استارت کنید.`,
+      ),
       { status: 503 },
     );
   return u.href;
 }
-router.get("/sms", async (_req, res) =>
+function sendConfig() {
+  const url = endpoint(
+    process.env.MELIPAYAMAK_ADMIN_SMS_URL
+      ? "MELIPAYAMAK_ADMIN_SMS_URL"
+      : "MELIPAYAMAK_ORDER_SMS_URL",
+    /^\/api\/send\/simple\/[^/]+$/,
+  );
+  const from = String(
+    process.env.MELIPAYAMAK_ADMIN_SMS_FROM ||
+      process.env.MELIPAYAMAK_ORDER_SMS_FROM ||
+      "",
+  ).trim();
+  if (!from)
+    throw Object.assign(
+      new Error(
+        "خط ارسال پیامک مدیریت مشخص نشده است؛ MELIPAYAMAK_ADMIN_SMS_FROM یا MELIPAYAMAK_ORDER_SMS_FROM را در env خصوصی بک‌اند تنظیم کنید.",
+      ),
+      { status: 503 },
+    );
+  return { url, from };
+}
+router.get("/sms", async (_req, res) => {
+  let configuration;
+  try {
+    sendConfig();
+    configuration = {
+      sendEnabled: true,
+      message:
+        "تنظیمات محلی ارسال کامل است؛ فعال‌بودن خط و تحویل باید از سرویس بررسی شود.",
+    };
+  } catch (e) {
+    configuration = {
+      sendEnabled: false,
+      message: e.status ? e.message : "تنظیمات پیامک کامل نیست.",
+    };
+  }
+  let creditEnabled = false;
+  try {
+    endpoint("MELIPAYAMAK_CREDIT_URL", /^\/api\/receive\/credit\/[^/]+$/);
+    creditEnabled = true;
+  } catch {}
   res.json({
+    configuration: { ...configuration, creditEnabled },
     messages: await db.all(
       "SELECT id,batch_id,recipient,status,provider_id,created_at FROM admin_sms_messages ORDER BY id DESC LIMIT 200",
     ),
     otp: await db.all(
       "SELECT request_id,purpose,http_status,provider_id,status,created_at FROM otp_dispatches ORDER BY id DESC LIMIT 100",
     ),
-  }),
-);
+  });
+});
 router.get("/sms/credit", async (_req, res) => {
   const url = endpoint(
     "MELIPAYAMAK_CREDIT_URL",
@@ -82,12 +125,7 @@ router.post("/sms/send", async (req, res) => {
       400,
       "متن حداکثر ۷۰۰ نویسه، ۱ تا ۱۰۰ شماره معتبر، شناسه درخواست و تأیید هزینه الزامی است.",
     );
-  const url = endpoint(
-      "MELIPAYAMAK_ORDER_SMS_URL",
-      /^\/api\/send\/simple\/[^/]+$/,
-    ),
-    from = process.env.MELIPAYAMAK_ORDER_SMS_FROM;
-  if (!from) return bad(res, 503, "خط ارسال پیامک مشخص نشده است.");
+  sendConfig();
   const actor = crypto
     .createHash("sha256")
     .update(bearerToken(req) || "")
@@ -137,12 +175,7 @@ export async function drainSmsQueue() {
   if (running) return;
   running = true;
   try {
-    const url = endpoint(
-        "MELIPAYAMAK_ORDER_SMS_URL",
-        /^\/api\/send\/simple\/[^/]+$/,
-      ),
-      from = process.env.MELIPAYAMAK_ORDER_SMS_FROM;
-    if (!from) return;
+    const { url, from } = sendConfig();
     for (let n = 0; n < 20; n++) {
       const job = await db.transaction(async (tx) => {
         const row = await tx.get(
