@@ -1,84 +1,51 @@
-# اتصال فرانت‌ها به بک‌اند سرور
+# اتصال همهٔ پنل‌ها به API اصلی
 
-آدرس پیش‌فرض مشترک سایت مشتری، مدیریت، فروشنده و سفیر:
+## آدرس‌ها
+
+| پنل | دامنه |
+|---|---|
+| ادمین | https://admin.nazarabadshop.ir/ |
+| پیک | https://cor.nazarabadshop.ir/ |
+| خریدار / اپ | https://my.nazarabadshop.ir/ |
+| فروشندگان | https://sel.nazarabadshop.ir/ |
+
+آدرس مشترک API هر چهار پنل، در توسعه و production:
 
 ```text
-https://37.152.188.177/api
+https://37.152.188.177/api/
 ```
 
-تنظیم عمومی در `shared/backendUrl.mjs` است. تمام درخواست‌های Node API، از جمله ورود، سفارش، سلامت سرور، عکس پروفایل خصوصی و دریافت مدارک مدیر، این مقصد را استفاده می‌کنند. عکس‌های عمومی `/api/uploads/...` در پاسخ‌ها نیز به آدرس همین بک‌اند تبدیل می‌شوند؛ لوگو و فونت محلی و سرویس‌های نقشه مستقل باقی می‌مانند.
+`shared/apiBase.ts` و `shared/backendUrl.mjs` مقصد مشترک ورود، ثبت‌نام، سفارش، کیف پول، مدیریت، پیامک، سلامت و رسانهٔ API هستند. اسلش اضافی حذف می‌شود. تصاویر عمومی `/api/uploads/...` هم از همین سرور می‌آیند؛ لوگو/فونت محلی و سرویس نقشه یا صفحه پرداخت خارجی، API کسب‌وکار نیستند و تغییر مقصد نمی‌کنند.
 
-## اجرا و انتشار
+فایل‌های عمومی `.env.production` و `.env.development` هر چهار پنل این مقصد را مشخص می‌کنند. اگر `VITE_API_URL` را در متغیرهای محیط سیستم، CI یا فایل‌های `.env.production.local` / `.env.development.local` بازنویسی کرده‌اید، آن‌ها را نیز اصلاح/حذف کنید؛ مقادیر اولویت‌دار می‌توانند مقصد را عوض کنند. هیچ رمز، توکن یا کلید سرویس نباید در VITE یا این فایل‌های عمومی قرار بگیرد.
 
-نسخهٔ جدید را دریافت و فرانت موردنظر را دوباره راه‌اندازی کنید. برای خروجی production، در هر یک از پوشه‌های `frontend`، `admin-frontend`، `seller-frontend` و `courier-frontend` اجرا کنید:
+## انتشار — ترتیب مهم است
 
-```sh
-npm ci
-npm run build
-```
+1. از دیتابیس نسخه پشتیبان بگیرید. **ابتدا نسخه جدید بک‌اند را روی سرور API منتشر و ری‌استارت کنید.** مسیر جدید `/api/v1/admin/...` برای واسط PHP و CORS دامنه‌ها به این نسخه نیاز دارد.
+2. در محیط خصوصی بک‌اند `NODE_ENV=production` و `PAYMENT_RETURN_ORIGIN=https://my.nazarabadshop.ir` را تنظیم کنید. کلیدهای API پرداخت و webhook فقط روی بک‌اند بمانند. callback پرداخت به پنل خریدار برمی‌گردد، نه پنل ادمین یا API. وب‌هوک سرویس پرداخت: `https://37.152.188.177/api/payments/bezanbecard/webhook`؛ در داشبورد سرویس ثبت شود.
+3. در هر پوشهٔ فرانت اجرا کنید:
+   ```sh
+   npm ci
+   npm run build
+   ```
+   محتوای `dist` همان پنل را روی دامنهٔ جدول منتشر کنید. سورس/پوشهٔ پنل‌ها را با هم جابه‌جا نکنید. اگر در توسعه اجرا می‌کنید، dev server را بعد از تغییر env ری‌استارت کنید.
+4. همهٔ چهار مبدأ رسمی در `backend/cors.js` مجازند؛ preflight با Authorization و Content-Type و روش‌های GET/POST/PUT/PATCH/DELETE/OPTIONS پاسخ دارد. برای دامنه‌های دیگر فقط از `CORS_ALLOWED_ORIGINS` خصوصی و صریح استفاده کنید. درخواست native بدون Origin مجاز است؛ Originهای مرورگر ناشناس رد می‌شوند. localhost فقط در محیط غیرproduction مجاز است. برای تست محلی در برابر production، مبدأ دقیق localhost را موقتاً در allowlist اضافه و بعد حذف کنید.
+5. در مرورگر، Network را بررسی کنید: ورود/سفارش/پیامک/لیست انتظار باید به IP API برسند. خطای 401 یعنی نیاز به ورود، 403 با origin_not_allowed یعنی مبدأ مجاز نیست، 404 واسط PHP یعنی بک‌اند جدید منتشر نشده، و 502 واسط یعنی سرویس PHP بالادست در دسترس نیست.
 
-محتوای پوشهٔ `dist` هر فرانت را در میزبان همان سایت منتشر کنید. تغییر سورس بدون بیلد مجدد، فایل‌های منتشرشدهٔ قبلی را تغییر نمی‌دهد.
+## TLS و وب‌سرور
 
-## تغییر مقصد در آینده
+اتصال مستقیم مرورگر به IP HTTPS به گواهی معتبر برای **همان IP** نیاز دارد. گواهی نامعتبر، زنجیره ناقص یا عدم تطابق نام با CORS یا کد فرانت حل نمی‌شود؛ SSL را غیرفعال نکنید. اگر صدور گواهی معتبر برای IP ممکن نیست، برای API دامنه و گواهی معتبر اختصاص دهید و مقصد مشترک را عوض کنید. DNS و HTTPS چهار پنل هم باید روی میزبان واقعی تنظیم شوند؛ این مخزن دسترسی تنظیم DNS/وب‌سرور شما ندارد.
 
-در فایل `.env.local` هر فرانت (نه فایل محیط بک‌اند) می‌توان پیش‌فرض را بازنویسی کرد:
+وب‌سرور جلوی Node باید `/api/*` و درخواست OPTIONS را به بک‌اند برساند، Authorization را حذف نکند، و هدر CORS متناقض/تکراری اضافه نکند. بدنهٔ خام وب‌هوک پرداخت نباید بازنویسی شود. محدودیت آپلود و timeout وب‌سرور را با پنل‌ها سازگار کنید.
 
-```dotenv
-VITE_API_URL=https://37.152.188.177/api/
-```
+## لیست انتظار: مرورگر فقط API اصلی را می‌بیند
 
-اسلش انتهایی حذف می‌شود تا مسیرها مانند `/api//orders` نشوند. برای استفادهٔ مجدد از proxy توسعه یا هم‌مبدأ:
+مرورگر اکنون از `https://37.152.188.177/api/v1/admin/...` استفاده می‌کند. بک‌اند مسیرهای مشخص احراز هویت، waitlist، stats و export را به سرویس موجود `https://nazarabadshop.ir/api/v1/admin/...` می‌رساند. این انتقال دیتابیس نیست؛ داده‌ها همچنان در PHP می‌مانند و ویرایش/حذف واقعی‌اند.
 
-```dotenv
-VITE_API_URL=/api
-```
+مقصد بالادست ثابت است؛ کاربر نمی‌تواند URL دلخواه وارد کند. Cookie و Origin و کلید Node به PHP ارسال نمی‌شوند. نشست PHP و حساب مدیر PHP همچنان مستقل از حساب Node هستند؛ فقط توکن PHP همان درخواست فرستاده می‌شود. بدون توکن، مسیرهای محافظت‌شده 401 می‌دهند. timeout بیست ثانیه، سقف پاسخ ده مگابایت و allowlist مسیر/روش برقرار است. واسط به دسترسی شبکه و گواهی معتبر سرویس PHP از سرور اصلی نیاز دارد؛ پاسخ موفق زنده از این محیط تأیید نشده است.
 
-متغیرهای `VITE_` عمومی و بخشی از بیلد مرورگر هستند؛ رمز دیتابیس، کلید SMS یا توکن را در آن‌ها قرار ندهید. بعد از هر تغییر، dev server را ری‌استارت یا production را دوباره بیلد کنید. تنظیم قدیمی `VITE_API_URL` در محیط شما از پیش‌فرض جدید اولویت بالاتری دارد.
+پراکسی قدیمی توسعهٔ `/waitlist-api` و `VITE_WAITLIST_API_BASE_URL` دیگر برای مرورگر استفاده نمی‌شوند. تنظیمات قدیمی را حذف کنید. برای CSV بزرگ‌تر از ده مگابایت از خروجی‌گیری مستقیم کنترل‌شدهٔ سرویس یا صفحه‌بندی استفاده کنید؛ سقف بی‌حساب باز نشده است.
 
-## الزامات سرور
+## وضعیت تست
 
-- `GET https://37.152.188.177/api/health` باید JSON سلامت برگرداند.
-- گواهی HTTPS باید از دید مرورگر معتبر و شامل همین IP باشد. صرف باز بودن ۴۴۳ کافی نیست؛ بررسی TLS را غیرفعال نکنید. استفاده از دامنه با گواهی معتبر نیز ممکن است.
-- برای اتصال cross-origin، پاسخ preflight `OPTIONS` و درخواست اصلی باید CORS مبدأ فرانت، متد درخواست و هدرهای `Content-Type` و `Authorization` را مجاز کنند. تنظیم reverse proxy نیز نباید آن‌ها را حذف/مسدود کند.
-- درخواست‌های `/api/...` روی Nginx باید با مسیر درست به بک‌اند برسند؛ `/api` را اشتباهی دوبار اضافه یا حذف نکنید.
-- موفقیت health از محیط ابزار، به‌تنهایی CORS یا TLS تمام مرورگرهای کاربران را تضمین نمی‌کند.
-
-## استثنا: لیست انتظار PHP
-
-بخش Waitlist مدیریت سرویس جداگانه‌ای با مسیرهای `/v1/admin/...` و قرارداد ورود/refresh متفاوت دارد؛ این مسیرها در بک‌اند Node فعلی وجود ندارند. آن بخش عمداً با `VITE_WAITLIST_API_BASE_URL` مستقل باقی مانده است. برای انتقال آن نیز باید ابتدا سرویس PHP/مسیرهای سازگار روی مقصد جدید موجود باشند؛ تغییر URL به‌تنهایی کافی نیست.
-
-## Temporary local testing
-
-Development (`vite` / `npm run dev`) now defaults to relative `/api` for all
-four panels. Each Vite server forwards it to `http://127.0.0.1:4000` (the
-customer server uses the equivalent `localhost:4000`). Browser requests stay
-same-origin, including on Arena previews. A nonempty `VITE_API_URL` explicitly
-overrides this behavior: remove an old remote override, or set `VITE_API_URL=/api`.
-Production builds without an override retain the deployed HTTPS API default.
-
-Start an isolated local MySQL instance and configure an isolated test database
-before starting `backend` with `npm run dev`. The API runs migrations on startup;
-never point this test setup at the production database. Start the four panels
-with `npm run dev` in their respective directories (ports 5173–5176).
-
-The PHP waitlist is an explicit exception: in both development and production it
-uses `VITE_WAITLIST_API_BASE_URL`, defaulting to `https://nazarabadshop.ir/api`.
-Its `/v1/admin/...` routes are NOT implemented by the local Node API. Do not set
-that variable to the Node `/api`; doing so returns 404. This section connects to
-the live PHP service (including any edits/deletes you explicitly perform there).
-Use a dedicated local PHP URL override only when a local PHP service exists.
-After changing a Vite variable, restart development or rebuild the deployed panel.
-
-Sandbox check: the local API startup currently fails with `ECONNREFUSED
-127.0.0.1:3306`; there is no local MySQL server available. Frontend routing and
-TypeScript tests pass, but end-to-end local testing is blocked until MySQL is
-provided. No production database, SMS, or banking mutation was made.
-
-### Waitlist development proxy update
-
-The PHP upstream stays separate. In development the browser now uses
-`/waitlist-api`, proxied by Vite to `VITE_WAITLIST_API_BASE_URL` (default PHP host),
-not the Node `/api`. Production builds still use the PHP base directly and need
-PHP CORS or an explicitly configured production reverse proxy. Restart the admin
-dev server after pulling this change. Local edits/deletes still affect the
-configured PHP service; this proxy does not create a local copy of waitlist data.
+تست‌های خودکار درخواست و preflight هر چهار دامنه، رد مبدأ نامعتبر، مسیر API مشترک، حفظ نشست مستقل PHP، عبور درخواست‌ها و عدم ارسال Cookie به سرویس PHP را با سرویس شبیه‌سازی‌شده می‌سنجند. موفقیت این تست‌ها تأیید DNS، TLS، انتشار روی سرور یا تراکنش واقعی پرداخت/پیامک نیست؛ smoke-test پس از انتشار الزامی است.

@@ -27,13 +27,11 @@ test('all four apps share the backend setting, including protected media and hea
  const config=await readFile(new URL('../../shared/apiBase.ts',import.meta.url),'utf8');
  assert.match(config,/VITE_API_URL/);
 });
-test('development defaults to same-origin API; explicit builds retain their override',async()=>{
+test('development and production default to the main remote API for all panels',async()=>{
  const config=await readFile(new URL('../../shared/apiBase.ts',import.meta.url),'utf8');
- assert.match(config,/env\?\.DEV\s*\?\s*"\/api"/);
+ assert.doesNotMatch(config,/env\?\.DEV\s*\?\s*"\/api"/);
  for(const app of ['frontend','seller-frontend','courier-frontend','admin-frontend']){
-  const vite=await readFile(new URL(`../../${app}/vite.config.ts`,import.meta.url),'utf8');
-  assert.match(vite,/proxy/);
-  assert.match(vite,/4000/);
+  const env=await readFile(new URL(`../../${app}/.env.example`,import.meta.url),'utf8');
+  assert.match(env,/VITE_API_URL=https:\/\/37\.152\.188\.177\/api\//);
  }
- assert.equal(joinApiUrl('/api','/auth/me'),'/api/auth/me');
 });

@@ -14,7 +14,7 @@ export function paymentConfig() {
     );
   let origin;
   try {
-    origin = new URL(process.env.PAYMENT_RETURN_ORIGIN || "");
+    origin = new URL(process.env.PAYMENT_RETURN_ORIGIN || "https://my.nazarabadshop.ir");
   } catch {}
   if (
     !/^sk_(live|test)_[A-Za-z0-9_-]+$/.test(key) ||

@@ -1,15 +1,8 @@
-const configuredBase = (
-  import.meta.env.VITE_WAITLIST_API_BASE_URL?.trim() ||
-  "https://nazarabadshop.ir/api"
-).replace(/\/+$/, "");
-// Dev browser talks same-origin to a dedicated PHP proxy, never Node /api.
-const API_BASE_URL =
-  import.meta.env.DEV && /^https?:\/\//.test(configuredBase)
-    ? "/waitlist-api"
-    : configuredBase;
-const networkMessage = import.meta.env.DEV
-  ? "ارتباط با پراکسی لیست انتظار برقرار نشد؛ پنل ادمین را ری‌استارت و آدرس هاست PHP در VITE_WAITLIST_API_BASE_URL را بررسی کنید."
-  : "ارتباط با API هاست برقرار نشد؛ شبکه، گواهی HTTPS و مجوز CORS دامنهٔ پنل را روی هاست PHP بررسی کنید.";
+import { API_BASE } from "../../shared/apiBase";
+// All browser requests use the main API. Its allowlisted relay reaches PHP.
+const API_BASE_URL = API_BASE;
+const networkMessage =
+  "ارتباط با API اصلی برقرار نشد؛ اتصال شبکه، گواهی HTTPS آدرس API و مجوز CORS دامنهٔ پنل را بررسی کنید.";
 
 const ACCESS_TOKEN_KEY = "naz_waitlist_php_access_token";
 const REFRESH_TOKEN_KEY = "naz_waitlist_php_refresh_token";
@@ -124,7 +117,7 @@ async function readJson(response: Response): Promise<unknown> {
     );
   if (response.status === 404)
     throw new Error(
-      "مسیر لیست انتظار پیدا نشد. این بخش از API جداگانهٔ PHP استفاده می‌کند؛ VITE_WAITLIST_API_BASE_URL را روی https://nazarabadshop.ir/api تنظیم و پنل را دوباره اجرا یا build کنید.",
+      "مسیر لیست انتظار پیدا نشد. نسخهٔ جدید بک‌اند باید مسیر /api/v1/admin را داشته باشد؛ بک‌اند و پنل ادمین را با هم منتشر کنید.",
     );
   try {
     return await response.json();

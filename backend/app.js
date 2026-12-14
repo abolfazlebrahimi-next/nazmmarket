@@ -5,6 +5,8 @@
  */
 import "dotenv/config";
 import "express-async-errors";
+import {panelCors} from "./cors.js";
+import waitlistRelay from "./routes/waitlist-relay.js";
 import passwordEntry from "./routes/password-entry.js";
 import paymentRoutes, {bezanWebhook} from "./routes/payments.js";
 import express from "express";
@@ -33,22 +35,9 @@ app.use("/api/admin", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+app.use(panelCors);
 app.post("/api/payments/bezanbecard/webhook",express.raw({type:"application/json",limit:"256kb"}),bezanWebhook);
 app.use(express.json({ limit: "256kb" }));
-
-/* permissive CORS: the browser talks to the API through the Vite proxy, but a
-   separate mobile/native client may hit the API directly. */
-app.use((req, res, next) => {
-  res.header("Access-Control-Allow-Origin", req.headers.origin ?? "*");
-  res.header("Vary", "Origin");
-  res.header(
-    "Access-Control-Allow-Methods",
-    "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-  );
-  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  if (req.method === "OPTIONS") return res.sendStatus(204);
-  next();
-});
 
 app.get("/api/health", async (_req, res) => {
   await db.get("SELECT 1 AS ok");
@@ -78,6 +67,7 @@ app.use("/api/me", meRoutes);
 /* Before the "/api" catch-all routers: mounted after them, every
    /api/promos request is answered by whichever guard runs first. */
 app.use("/api/promos", promoRoutes);
+app.use("/api/v1/admin", waitlistRelay);
 app.use("/api", passwordEntry);
 app.use("/api", paymentRoutes);
 app.use("/api", orderRoutes);
