@@ -1235,7 +1235,7 @@ export default function App() {
                         <p className="truncate text-[13px] font-black text-ink">
                           {[user?.firstName, user?.lastName]
                             .filter(Boolean)
-                            .join(" ") || "کاربر ناز"}
+                            .join(" ").trim() || "بدون نام"}
                         </p>
                         <p
                           className="mt-0.5 text-[10.5px] font-medium text-muted"

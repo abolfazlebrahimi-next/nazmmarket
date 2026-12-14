@@ -37,8 +37,8 @@ import { formatJalaliDay } from "../../../shared/persianDate";
 export function AccountView({ c }: { c: AppCtx }) {
   const fullName = [c.user?.firstName, c.user?.lastName]
     .filter(Boolean)
-    .join(" ");
-  const name = fullName || (c.isGuest ? "کاربر مهمان" : "کاربر ناز");
+    .join(" ").trim();
+  const name = fullName || (c.isGuest ? "کاربر مهمان" : "بدون نام");
   const phone = c.user?.phone ? pd(c.user.phone) : "بدون شماره";
 
   const rows: {
