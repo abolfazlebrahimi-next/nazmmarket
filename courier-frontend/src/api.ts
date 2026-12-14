@@ -25,7 +25,7 @@ export function getToken(): string | null {
     }
     return null;
   } catch {
-    return sessionStorage.getItem(TOKEN);
+    try { return sessionStorage.getItem(TOKEN); } catch { return null; }
   }
 }
 export function setToken(token: string | null) {
@@ -36,8 +36,10 @@ export function setToken(token: string | null) {
       sessionStorage.removeItem(TOKEN);
     }
   } catch {
-    if (token) sessionStorage.setItem(TOKEN, token);
-    else sessionStorage.removeItem(TOKEN);
+    try {
+      if (token) sessionStorage.setItem(TOKEN, token);
+      else sessionStorage.removeItem(TOKEN);
+    } catch { /* Private/restricted browsers can block both stores. */ }
   }
 }
 export async function api<T = any>(
