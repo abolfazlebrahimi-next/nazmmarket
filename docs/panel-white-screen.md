@@ -55,3 +55,25 @@ location / { try_files $uri $uri/ /index.html; }
 ## محدودیت تأیید
 
 بیلد و بررسی فایل‌ها و تست بسته‌بودن storage در این محیط انجام شده‌اند؛ مرورگر و فایل‌های منتشرشدهٔ سرور شما از این محیط بررسی نشده‌اند. اصلاح fallback خطا به معنی تشخیص قطعی علت سفیدبودن سرور نیست. برای تشخیص نهایی، اولین خطای Console یا یک درخواست JS ناموفق با URL/status/content-type لازم است.
+
+## خطای مشخص useRef روی null (رفع‌شده در تنظیمات بیلد)
+
+خطای یکسان `Cannot read properties of null (reading 'useRef')` در پنل‌های نقش
+به بارگذاری دو نمونهٔ مستقل React در production ردیابی شد: برنامه از
+`<panel>/node_modules/react` و کامپوننت `shared/RoleLogin.tsx` از
+`<repo>/node_modules/react` استفاده می‌کرد. برابر بودن شمارهٔ نسخه کافی نیست؛
+Hook و react-dom باید همان نمونهٔ runtime را استفاده کنند. این خطا مربوط به
+API/CORS نبود و با دستکاری توکن، بک‌اند یا suppress کردن خطا حل نمی‌شود.
+
+اکنون هر چهار تنظیم Vite دارای `resolve.dedupe: ['react','react-dom']` هستند؛
+زیرمسیرهای JSX runtime و react-dom/client نیز به وابستگی‌های همان پنل برمی‌گردند.
+تست `frontend/test/reactSingleton.test.mjs` بیلد واقعی production هر چهار پنل
+را با `write:false` اجرا و مسیر resolve همهٔ این وابستگی‌ها را بررسی می‌کند؛
+تست صرفاً متن تنظیمات یا نسخهٔ package.json را مقایسه نمی‌کند.
+
+آخرین سورس را بگیرید، در پوشهٔ هر پنل `npm ci` و `npm run build` اجرا و تمام
+محتویات dist جدید را منتشر کنید. بیلدهای قبلی index-BAQjeOxj.js و
+index-CdZBpznI.js اصلاح‌شده نیستند. HTML و assets جدید باید با هم منتشر شوند؛
+پس از آن کش HTML/CDN را تازه کنید و Ctrl+Shift+R بزنید. فایل hashدار قدیمی را
+ویرایش دستی نکنید. نیازی به ارتقای تصادفی React، حذف فایل lock یا غیرفعال‌کردن
+StrictMode نیست. تأیید نهایی روی مرورگر/میزبان واقعی پس از انتشار لازم است.

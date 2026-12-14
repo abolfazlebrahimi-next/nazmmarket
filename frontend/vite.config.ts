@@ -14,6 +14,7 @@ const API_TARGET = process.env.API_PROXY_TARGET ?? "http://localhost:4000";
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(__dirname, "src"),
     },
