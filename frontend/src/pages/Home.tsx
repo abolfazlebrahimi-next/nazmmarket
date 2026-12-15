@@ -71,7 +71,7 @@ export function HomePage({ c }: { c: AppCtx }) {
     c.selectFirstOffer(product, storeId);
     c.openSub({ name: "store", id: storeId });
   };
-  // Outside the approved coverage polygon: hide the catalog and offer an address change.
+  // Customer UI coverage: 10 km from the map center of Nazarabad.
   if (c.selectedAddress && !inDeliveryZone(c.selectedAddress))
     return (
       <div className="market-home">

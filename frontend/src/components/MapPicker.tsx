@@ -3,9 +3,9 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LoaderCircle, LocateFixed, MapPin, Search, X } from "lucide-react";
 import type { LatLng } from "../ctx";
-import { SERVICE_POLYGON, addressInServiceArea } from "../../../shared/serviceArea.mjs";
+import { COVERAGE_CENTER, COVERAGE_RADIUS_METERS, addressInServiceArea } from "../utils/customerCoverage.mjs";
 
-const NAZARBAD: LatLng = { lat: 35.967, lng: 50.604 };
+const NAZARBAD: LatLng = COVERAGE_CENTER;
 
 const pinIcon = L.divIcon({
   className: "nz-pin",
@@ -51,7 +51,8 @@ export default function MapPicker({
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       { attribution: "&copy; OpenStreetMap", maxZoom: 19 },
     ).addTo(map);
-    const coverage = L.polygon(SERVICE_POLYGON, {
+    const coverage = L.circle([COVERAGE_CENTER.lat, COVERAGE_CENTER.lng], {
+      radius: COVERAGE_RADIUS_METERS,
       color: "#0076c8", weight: 2, fillColor: "#0076c8", fillOpacity: 0.06,
       interactive: false,
     }).addTo(map);
@@ -174,7 +175,7 @@ export default function MapPicker({
 
       {!tileError && (
         <div role="status" className={`pointer-events-none absolute bottom-5 right-14 z-[1000] rounded-xl bg-white/95 px-3 py-2 text-[10px] font-bold shadow-md ${marker && !addressInServiceArea(marker) ? "text-red-600" : "text-brand"}`}>
-          {marker ? addressInServiceArea(marker) ? "داخل محدودهٔ پوشش" : "خارج از محدودهٔ پوشش" : "محدودهٔ ارسال با خط آبی مشخص شده است"}
+          {marker ? addressInServiceArea(marker) ? "داخل محدودهٔ پوشش" : "خارج از محدودهٔ پوشش" : "محدودهٔ ارسال تا شعاع ۱۰ کیلومتری مرکز نظرآباد است"}
         </div>
       )}
 

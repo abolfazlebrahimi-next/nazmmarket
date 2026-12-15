@@ -1,4 +1,4 @@
-import { addressInServiceArea } from "../../shared/serviceArea.mjs";
+import { addressInServiceArea } from "./utils/customerCoverage.mjs";
 import type { LucideIcon } from "lucide-react";
 import {
   Apple,
