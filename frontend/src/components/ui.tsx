@@ -1,3 +1,4 @@
+import brandLogo from "../assets/nazarabad-shop-logo.png?inline";
 import { BadgeCheck, Clock3, Flame, Heart, Minus, Plus, Star, TicketPercent, Trash2, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -32,7 +33,7 @@ export function Wordmark({ twoLine = false, size = "text-[20px]", className = ""
       aria-label="نظرآباد شاپ"
     >
       <img
-        src="/branding/nazarabad-shop-logo.png"
+        src={brandLogo}
         alt=""
         aria-hidden="true"
         className="h-11 w-14 shrink-0 object-contain"

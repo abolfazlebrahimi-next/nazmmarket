@@ -1,3 +1,4 @@
+import brandLogo from "../assets/nazarabad-shop-logo.png?inline";
 import {
   useEffect,
   useRef,
@@ -384,7 +385,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
           <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
           <div className="absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-white/10" />
           <div className="relative">
-            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" className="h-24 w-28 object-contain" />
+            <img src={brandLogo} alt="" aria-hidden="true" className="h-24 w-28 object-contain" />
             <h2 className="mt-6 text-[26px] font-black leading-9">
               نظرآباد شاپ
               <span className="mt-2 block text-[15px] font-bold leading-7 text-white/85">
@@ -413,7 +414,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
         >
           <div className="flex min-h-14 items-center">
             <span className="inline-flex items-center gap-3 text-[20px] font-black tracking-tight text-brand">
-              <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" className="h-14 w-16 object-contain" />
+              <img src={brandLogo} alt="" aria-hidden="true" className="h-14 w-16 object-contain" />
               نظرآباد شاپ
             </span>
           </div>
