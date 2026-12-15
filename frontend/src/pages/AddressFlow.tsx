@@ -10,6 +10,14 @@ import {
   type Address,
 } from "../data";
 
+/** Leave the address flow after a successful selection, preserving checkout. */
+function finishAddressSelection(c: AppCtx) {
+  c.setPickedPin(null);
+  c.setPickedLabel("");
+  if (c.subReturn === "checkout") c.openSub({ name: "checkout" });
+  else c.go("home");
+}
+
 async function reverseGeocode(lat: number, lng: number): Promise<string> {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fa&lat=${lat}&lon=${lng}`);
@@ -48,14 +56,15 @@ export function AddressSelect({ c }: { c: AppCtx }) {
       c.setSelectedAddressId(address.id);
       setLocating(false);
       c.toast("موقعیت فعلی به آدرس‌ها اضافه شد");
+      if (inDeliveryZone(address)) finishAddressSelection(c);
+      else c.toast("این موقعیت خارج از شعاع ۱۰ کیلومتری نظرآباد است");
     }, () => {
       setLocating(false);
       c.toast("دریافت موقعیت ناموفق بود؛ دسترسی مکان را بررسی کنید");
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
   };
   const confirm = () => {
-    c.closeSub();
-    if (c.subReturn === "checkout") c.openSub({ name: "checkout" });
+    finishAddressSelection(c);
   };
 
   const removeAddress = async (id: number) => {
@@ -199,11 +208,13 @@ export function AddressForm({ c }: { c: AppCtx }) {
     c.setSelectedAddressId(a.id);
     c.setPickedPin(null);
     c.setPickedLabel("");
-    c.openSub({ name: "address" });
-    // آدرس ثبت می‌شود؛ اما منطقهٔ خارج از محدوده همان لحظه اعلام می‌شود.
-    if (!inDeliveryZone(a))
+    if (!inDeliveryZone(a)) {
       c.toast("این منطقه خارج از محدوده است؛ ارسال به آن انجام نمی‌شود");
-    else c.toast("آدرس جدید ذخیره شد");
+      c.openSub({ name: "address" });
+    } else {
+      c.toast("آدرس جدید ذخیره شد");
+      finishAddressSelection(c);
+    }
   };
 
   return (
