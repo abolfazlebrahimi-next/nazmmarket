@@ -1,4 +1,4 @@
-import { amazingDeals, categoryShelf, energizingDrinks } from "../campaigns";
+import { amazingDeals, energizingDrinks } from "../campaigns";
 import { load, save } from "../components/ui";
 import ProductRail from "../components/ProductRail";
 import { previousPurchases } from "../personalization";
@@ -474,21 +474,6 @@ export function EasyPage({ c }: { c: AppCtx }) {
   const purchased = previousPurchases(c.orders, products, 8);
   return (
     <div className="market-home easy-buy-page">
-      <section className="easy-buy-categories">
-        <h2>دسترسی سریع به دسته‌ها</h2>
-        <div>
-          {categoryShelf(products, categories).map((cat) => (
-            <button
-              type="button"
-              key={cat.id}
-              onClick={() => c.openSub({ name: "category", id: cat.id })}
-            >
-              <cat.icon size={25} />
-              <span>{cat.name}</span>
-            </button>
-          ))}
-        </div>
-      </section>
       {purchased.length ? (
         <ProductRail title="از خریدهای قبلی شما">
           {purchased.map((p) => (
@@ -496,10 +481,13 @@ export function EasyPage({ c }: { c: AppCtx }) {
           ))}
         </ProductRail>
       ) : (
-        <div className="market-empty">
-          پس از اولین خرید تکمیل‌شده، کالاهای موجودِ خریدهای قبلی شما اینجا
-          نمایش داده می‌شوند.
-        </div>
+        <Empty
+          icon={ShoppingBasket}
+          title="اینجا هنوز خالیه!"
+          desc="برای شروع، کالاهای دلخواهتان را از نظرآباد شاپ بخرید."
+          actionLabel="شروع خرید"
+          onAction={() => c.go("home")}
+        />
       )}
     </div>
   );

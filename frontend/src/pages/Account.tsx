@@ -587,7 +587,7 @@ export function AccountDetailPage({
                       {o.storeName}
                     </p>
                     <p className="mt-1 text-[10px] font-medium text-muted">
-                      سفارش ناز-{pd(o.id.replace("NM-", ""))} · {o.time}
+                      سفارش {pd(o.id.replace("NM-", ""))} · {o.time}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-[#f4f3f0] px-2 py-1 text-[9px] font-bold text-muted">
@@ -764,7 +764,7 @@ function ProfileSheet({ c, close }: { c: AppCtx; close: () => void }) {
               setFirst(e.target.value);
               setError("");
             }}
-            placeholder="مثلاً سارا"
+            placeholder="نام شما"
             aria-label="نام"
             className="w-full rounded-2xl border border-line px-4 py-3 text-[13px] font-bold outline-none transition focus:border-brand"
           />
@@ -777,7 +777,7 @@ function ProfileSheet({ c, close }: { c: AppCtx; close: () => void }) {
               setLast(e.target.value);
               setError("");
             }}
-            placeholder="مثلاً محمدی"
+            placeholder="نام خانوادگی شما"
             aria-label="نام خانوادگی"
             className="w-full rounded-2xl border border-line px-4 py-3 text-[13px] font-bold outline-none transition focus:border-brand"
           />

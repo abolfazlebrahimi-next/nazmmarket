@@ -829,7 +829,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                     <input
                       value={codeInput}
                       onChange={(e) => setCodeInput(e.target.value)}
-                      placeholder="مثلاً NAZ20"
+                      placeholder="کد تخفیف را وارد کنید"
                       dir="ltr"
                       aria-label="کد تخفیف"
                       className="min-w-0 w-full rounded-2xl border border-line px-3.5 py-3 text-left text-[12px] font-bold uppercase outline-none focus:border-brand"
@@ -937,8 +937,7 @@ export function CartDrawer({ c }: { c: AppCtx }) {
         className="fade-in absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
       />
       <div className="drawer-in absolute inset-y-0 left-0 flex w-full max-w-[420px] flex-col border-r border-line bg-white shadow-2xl md:rounded-r-[28px]">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h3 className="text-[15px] font-black text-ink">سبد خرید</h3>
+        <div className="flex items-center justify-end border-b border-line px-5 py-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-brand px-2 text-[11px] font-black text-white">
               {pd(c.cartCount)}

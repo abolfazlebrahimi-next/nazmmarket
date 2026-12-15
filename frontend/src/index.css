@@ -64,7 +64,7 @@ body {
   background: #cce9ff;
 }
 
-:focus-visible {
+:focus-visible:not(input):not(textarea):not(select) {
   outline: 2px solid #0076c8;
   outline-offset: 2px;
   border-radius: 8px;
@@ -2057,4 +2057,28 @@ textarea::placeholder {
   background: url("/branding/nazarabad-shop-speed.png") center / contain no-repeat;
   opacity: .16;
   pointer-events: none;
+}
+
+/* A single focus border for fields; keyboard focus remains visible in blue.
+   Search uses the existing single focus indicator on its containing surface. */
+input:focus,
+textarea:focus,
+select:focus,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  /* Override browser outlines and utility rings: keep just the field border. */
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: #0076c8;
+}
+input::placeholder,
+textarea::placeholder {
+  font-family: "Vazirmatn Variable", sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: right;
+  direction: rtl;
+  opacity: 1;
 }

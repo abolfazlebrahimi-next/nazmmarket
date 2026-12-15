@@ -455,7 +455,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                       setPhoneInput(onlyDigits(event.target.value));
                       setError("");
                     }}
-                    placeholder="09xxxxxxxxx"
+                    placeholder="شماره موبایل شما"
                     className="h-12 w-full rounded-2xl border border-line bg-white pr-11 pl-4 text-left text-[14px] font-bold tracking-wide outline-none transition placeholder:tracking-normal placeholder:text-[#c3beb9] focus:border-brand disabled:bg-[#fafaf8]"
                   />
                 </span>
@@ -535,7 +535,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                             otpInputs.current[index + 1]?.focus();
                           }
                         }}
-                        className="h-14 w-full min-w-0 rounded-xl border border-line bg-white text-center text-[22px] font-black text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:bg-[#fafaf8]"
+                        className="h-14 w-full min-w-0 rounded-xl border border-line bg-white text-center text-[22px] font-black text-ink outline-none transition focus:border-brand disabled:bg-[#fafaf8]"
                       />
                     ))}
                   </div>
@@ -585,7 +585,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                         setDisplayName(event.target.value);
                         setError("");
                       }}
-                      placeholder="مثلاً سارا محمدی"
+                      placeholder="نام و نام خانوادگی شما"
                       className="h-12 w-full rounded-2xl border border-line bg-white pr-11 pl-4 text-[13px] font-bold outline-none transition placeholder:text-[#c3beb9] focus:border-brand disabled:bg-[#fafaf8]"
                     />
                   </span>
@@ -771,7 +771,7 @@ function PasswordField({
           disabled={disabled}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="حداقل ۶ نویسه"
+          placeholder="رمز عبور شما"
           className="h-12 w-full rounded-2xl border border-line bg-white pr-11 pl-12 text-left text-[13.5px] font-bold outline-none transition placeholder:text-right placeholder:text-[#c3beb9] focus:border-brand disabled:bg-[#fafaf8]"
           dir="ltr"
         />

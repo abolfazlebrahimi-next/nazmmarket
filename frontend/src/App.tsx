@@ -1056,9 +1056,6 @@ export default function App() {
   else if (view === "cart")
     content = (
       <div className="fade-rise mx-auto w-full max-w-3xl pb-6">
-        <div className="px-4 pt-5 pb-2">
-          <h2 className="text-[16px] font-black text-ink">سبد خرید</h2>
-        </div>
         <CartBody c={c} />
       </div>
     );
@@ -1235,7 +1232,7 @@ export default function App() {
                         <p className="truncate text-[13px] font-black text-ink">
                           {[user?.firstName, user?.lastName]
                             .filter(Boolean)
-                            .join(" ").trim() || "بدون نام"}
+                            .join(" ").trim() || (token ? "بدون نام" : "کاربر مهمان")}
                         </p>
                         <p
                           className="mt-0.5 text-[10.5px] font-medium text-muted"

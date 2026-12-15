@@ -238,7 +238,7 @@ export function AddressForm({ c }: { c: AppCtx }) {
             value={addr}
             onChange={(e) => setAddr(e.target.value)}
             rows={3}
-            placeholder="مثلاً: نظرآباد، خیابان شهید بهشتی، کوچه شهید رجایی"
+            placeholder="خیابان و کوچه را بنویسید"
             className="w-full resize-none rounded-2xl border border-line px-4 py-3 text-[13px] font-semibold outline-none transition focus:border-brand"
           />
         </label>
@@ -299,7 +299,7 @@ export function AddressForm({ c }: { c: AppCtx }) {
             onChange={(e) => setPhone(toEn(e.target.value).replace(/\D/g, "").slice(0, 11))}
             inputMode="tel"
             dir="ltr"
-            placeholder="09xxxxxxxxx"
+            placeholder="شماره موبایل تحویل‌گیرنده"
             className="w-full rounded-2xl border border-line px-4 py-3.5 text-right text-[13px] font-semibold outline-none transition focus:border-brand"
           />
         </label>
