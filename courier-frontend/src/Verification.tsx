@@ -1,3 +1,4 @@
+import { validNationalId } from "../../shared/nationalId.mjs";
 import { useEffect, useState } from "react";
 import { askConfirm } from "./confirm";
 import PersianDateField from "./PersianDateField";
@@ -149,7 +150,7 @@ export default function Verification({
         !!brand.trim() &&
         !!model.trim() &&
         !!color.trim() &&
-        /^\d{10}$/.test(nationalId) &&
+        validNationalId(nationalId) &&
         !!birthDate
       : step === 1
         ? national.length > 0 && license.length > 0 && portrait.length > 0
@@ -161,7 +162,7 @@ export default function Verification({
   function stepValidationMessage() {
     if (step === 0) {
       if (!plate.trim()) return "شماره پلاک موتور را وارد کنید.";
-      if (!/^\d{10}$/.test(nationalId)) return "کد ملی باید ۱۰ رقم باشد.";
+      if (!validNationalId(nationalId)) return "کد ملی معتبر نیست؛ شمارهٔ ۱۰ رقمی روی کارت ملی را بررسی کنید.";
       if (!birthDate) return "تاریخ تولد را انتخاب کنید.";
       if (!brand.trim()) return "برند موتور را وارد کنید.";
       if (!model.trim()) return "مدل موتور را وارد کنید.";
@@ -304,10 +305,12 @@ export default function Verification({
                           .replace(/[۰-۹]/g, (d) =>
                             String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)),
                           )
+                          .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
                           .replace(/\D/g, ""),
                       )
                     }
                   />
+                  {nationalId.length === 10 && !validNationalId(nationalId) && <small role="alert" style={{color:"#b91c1c"}}>کد ملی معتبر نیست؛ لطفاً آن را بررسی کنید.</small>}
                 </label>
                 <div className="jalali-field">
                   <span className="jalali-field-caption">تاریخ تولد (شمسی)</span>

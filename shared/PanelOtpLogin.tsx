@@ -1,3 +1,4 @@
+import { userFacingError } from "./userFacingError.mjs";
 import { useEffect, useState } from "react";
 import { apiUrl } from "./apiBase";
 import "./panelOtp.css";
@@ -9,14 +10,14 @@ export default function PanelOtpLogin({role,onToken}:{role:"seller"|"courier";on
  const call = async (path:string, body:unknown) => {
   const r=await fetch(apiUrl(path),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const data=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(data.error?.message || "درخواست پیامکی انجام نشد.");
+  if(!r.ok) throw new Error(userFacingError(data.error?.message, r.status));
   return data;
  };
  const send=async()=>{
   if(phone.length!==11||!phone.startsWith("09"))return setError("شماره موبایل ۱۱ رقمی معتبر وارد کنید.");
   setBusy(true);setError("");
   try {await call("/auth/otp/request",{phone,role});setSent(true);setCode("");setRemaining(60);}
-  catch(e){setError(e instanceof Error?e.message:"ارتباط با سرور برقرار نشد.");}finally{setBusy(false);}
+  catch(e){setError(userFacingError(e instanceof Error?e.message:null));}finally{setBusy(false);}
  };
  return <section className="panel-otp" dir="rtl">
   <button type="button" className="panel-otp-toggle" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{open?"بستن ورود پیامکی":"ورود با کد پیامکی"}</button>

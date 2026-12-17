@@ -1,3 +1,4 @@
+import { userFacingError } from "./userFacingError.mjs";
 import { useState, useEffect, useRef } from "react";
 import { apiUrl } from "./apiBase";
 import AuthShell from "./authShell";
@@ -38,7 +39,7 @@ export default function RoleLogin({
     const data = await r.json().catch(() => ({}));
     if (!r.ok)
       throw new Error(
-        data.error?.message || "درخواست انجام نشد؛ دوباره تلاش کنید.",
+        userFacingError(data.error?.message, r.status),
       );
     return data;
   };
@@ -54,7 +55,7 @@ export default function RoleLogin({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "ارتباط با سرور برقرار نشد.");
+      setError(userFacingError(e instanceof Error ? e.message : null));
     } finally {
       setBusy(false);
     }

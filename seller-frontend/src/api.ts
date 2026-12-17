@@ -1,3 +1,4 @@
+import { userFacingError } from "../../shared/userFacingError.mjs";
 import { apiUrl, apiMedia } from "../../shared/apiBase";
 export type SellerStore = {
   id: number;
@@ -137,7 +138,7 @@ export class SellerApiError extends Error {
     public status = 0,
     public code = "error",
   ) {
-    super(message);
+    super(userFacingError(message, status));
   }
 }
 async function call<T>(

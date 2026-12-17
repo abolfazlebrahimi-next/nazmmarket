@@ -1,3 +1,7 @@
+import { userFacingError } from "../../shared/userFacingError.mjs";
+class WaitlistError extends Error {
+  constructor(message: string) { super(userFacingError(message)); }
+}
 import { API_BASE } from "../../shared/apiBase";
 // All browser requests use the main API. Its allowlisted relay reaches PHP.
 const API_BASE_URL = API_BASE;
@@ -74,13 +78,13 @@ function getTokens(): TokenPair | null {
 
 function storeTokens(tokens: TokenPair) {
   if (!tokens.access_token || !tokens.refresh_token)
-    throw new Error("پاسخ ورود هاست شامل هر دو توکن دسترسی و تمدید نیست.");
+    throw new WaitlistError("پاسخ ورود هاست شامل هر دو توکن دسترسی و تمدید نیست.");
   try {
     window.sessionStorage.setItem(ACCESS_TOKEN_KEY, tokens.access_token);
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
   } catch {
     clearSession();
-    throw new Error("مرورگر اجازهٔ ذخیرهٔ امن نشست موقت را نمی‌دهد.");
+    throw new WaitlistError("مرورگر اجازهٔ ذخیرهٔ امن نشست موقت را نمی‌دهد.");
   }
   expirationDispatched = false;
 }
@@ -112,17 +116,17 @@ function apiUrl(path: string) {
 
 async function readJson(response: Response): Promise<unknown> {
   if ([502, 503, 504].includes(response.status))
-    throw new Error(
+    throw new WaitlistError(
       "هاست PHP لیست انتظار در دسترس نیست یا پاسخ نمی‌دهد. آدرس سرویس و شبکهٔ سرور را بررسی کنید؛ تغییر رمز عبور این خطا را رفع نمی‌کند.",
     );
   if (response.status === 404)
-    throw new Error(
+    throw new WaitlistError(
       "مسیر لیست انتظار پیدا نشد. نسخهٔ جدید بک‌اند باید مسیر /api/v1/admin را داشته باشد؛ بک‌اند و پنل ادمین را با هم منتشر کنید.",
     );
   try {
     return await response.json();
   } catch {
-    throw new Error("پاسخ API هاست JSON معتبر نیست.");
+    throw new WaitlistError("پاسخ API هاست JSON معتبر نیست.");
   }
 }
 
@@ -131,11 +135,11 @@ function envelope<T = unknown>(
   response?: Response,
 ): ApiEnvelope<T> {
   if (!payload || typeof payload !== "object" || Array.isArray(payload))
-    throw new Error("ساختار پاسخ API هاست معتبر نیست.");
+    throw new WaitlistError("ساختار پاسخ API هاست معتبر نیست.");
   const result = payload as ApiEnvelope<T>;
   if (result.success !== true) {
     const message = result.error?.message;
-    throw new Error(
+    throw new WaitlistError(
       typeof message === "string" && message.trim()
         ? message
         : response?.status === 403
@@ -148,13 +152,13 @@ function envelope<T = unknown>(
 
 function tokenPair(data: unknown): TokenPair {
   if (!data || typeof data !== "object" || Array.isArray(data))
-    throw new Error("ساختار توکن‌های پاسخ API هاست معتبر نیست.");
+    throw new WaitlistError("ساختار توکن‌های پاسخ API هاست معتبر نیست.");
   const value = data as Record<string, unknown>;
   if (
     typeof value.access_token !== "string" ||
     typeof value.refresh_token !== "string"
   )
-    throw new Error("پاسخ API هاست شامل access_token و refresh_token نیست.");
+    throw new WaitlistError("پاسخ API هاست شامل access_token و refresh_token نیست.");
   return {
     access_token: value.access_token,
     refresh_token: value.refresh_token,
@@ -200,7 +204,7 @@ async function authenticatedFetch(path: string, init: RequestInit = {}) {
   let tokens = getTokens();
   if (!tokens) {
     announceExpired();
-    throw new Error("نشست مستقل لیست انتظار فعال نیست؛ دوباره وارد شوید.");
+    throw new WaitlistError("نشست مستقل لیست انتظار فعال نیست؛ دوباره وارد شوید.");
   }
 
   const send = (accessToken: string) => {
@@ -216,7 +220,7 @@ async function authenticatedFetch(path: string, init: RequestInit = {}) {
   try {
     response = await send(tokens.access_token);
   } catch {
-    throw new Error(networkMessage);
+    throw new WaitlistError(networkMessage);
   }
 
   if (response.status === 401) {
@@ -225,15 +229,15 @@ async function authenticatedFetch(path: string, init: RequestInit = {}) {
       latestTokens && latestTokens.access_token !== tokens.access_token
         ? latestTokens
         : await refreshSession();
-    if (!tokens) throw new Error("نشست هاست منقضی شد؛ دوباره وارد شوید.");
+    if (!tokens) throw new WaitlistError("نشست هاست منقضی شد؛ دوباره وارد شوید.");
     try {
       response = await send(tokens.access_token);
     } catch {
-      throw new Error(networkMessage);
+      throw new WaitlistError(networkMessage);
     }
     if (response.status === 401) {
       announceExpired();
-      throw new Error("نشست هاست معتبر نیست؛ دوباره وارد شوید.");
+      throw new WaitlistError("نشست هاست معتبر نیست؛ دوباره وارد شوید.");
     }
   }
   return response;
@@ -246,7 +250,7 @@ async function authenticatedJson<T = unknown>(
   const response = await authenticatedFetch(path, init);
   const result = envelope<T>(await readJson(response), response);
   if (!response.ok)
-    throw new Error(result.error?.message || "درخواست API هاست انجام نشد.");
+    throw new WaitlistError(result.error?.message || "درخواست API هاست انجام نشد.");
   return result;
 }
 
@@ -255,7 +259,7 @@ function requireObject(
   message: string,
 ): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error(message);
+    throw new WaitlistError(message);
   return value as Record<string, unknown>;
 }
 
@@ -292,7 +296,7 @@ function requireUser(value: unknown): WaitlistUser {
     typeof record.created_at !== "string" ||
     !(record.updated_at === null || typeof record.updated_at === "string")
   )
-    throw new Error(
+    throw new WaitlistError(
       "یک یا چند فیلد کاربر در پاسخ API با قرارداد مستندشده سازگار نیست.",
     );
   return record as unknown as WaitlistUser;
@@ -352,11 +356,11 @@ export const waitlistApi = {
         body: JSON.stringify({ username, password }),
       });
     } catch {
-      throw new Error(networkMessage);
+      throw new WaitlistError(networkMessage);
     }
     const result = envelope(await readJson(response), response);
     if (!response.ok)
-      throw new Error(result.error?.message || "ورود به API هاست ناموفق بود.");
+      throw new WaitlistError(result.error?.message || "ورود به API هاست ناموفق بود.");
     const tokens = tokenPair(result.data);
     storeTokens(tokens);
     return tokens;
@@ -390,7 +394,7 @@ export const waitlistApi = {
       "فهرست در response.data موجود نیست.",
     );
     if (!Array.isArray(data.items))
-      throw new Error("فهرست در مسیر response.data.items موجود نیست.");
+      throw new WaitlistError("فهرست در مسیر response.data.items موجود نیست.");
     return {
       items: data.items.map(requireUser),
       meta: parseListMeta(result.meta),
@@ -467,7 +471,7 @@ export const waitlistApi = {
     if (!response.ok) {
       const payload = await readJson(response);
       envelope(payload, response);
-      throw new Error("دریافت خروجی CSV ناموفق بود.");
+      throw new WaitlistError("دریافت خروجی CSV ناموفق بود.");
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
@@ -480,7 +484,7 @@ export const waitlistApi = {
           blob: new Blob([result.data], { type: "text/csv;charset=utf-8" }),
           filename: "waitlist.csv",
         };
-      throw new Error("API خروجی را به‌صورت فایل CSV برنگرداند.");
+      throw new WaitlistError("API خروجی را به‌صورت فایل CSV برنگرداند.");
     }
     return { blob: await response.blob(), filename: exportFilename(response) };
   },

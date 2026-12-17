@@ -10,7 +10,7 @@ test('search suggestions use per-user history rather than canned terms',()=>{
  assert.match(s,/موجودی: \{pd\(p.stock \?\? 0\)\}/);
 });
 test('native widget is lifted above navigation and promotion wording is neutral',()=>{
- assert.match(read('../../shared/goftino.ts'),/bottom: calc\(82px/);
+ assert.match(read('../../shared/goftino.ts'),/bottom: calc\(120px/);
  assert.doesNotMatch(read('../src/components/ProductRail.tsx'),/تخفیف واقعی/);
 });
 test('admin mobile navigation and authenticated no-cache profile endpoint exist',()=>{

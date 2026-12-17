@@ -26,7 +26,27 @@ installGoftino();
 const mobileWidgetStyle = document.createElement("style");
 mobileWidgetStyle.textContent = `@media(max-width:767px){
   #goftino_w, iframe[src*="goftino.com"][id*="widget"] {
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }`;
 document.head.appendChild(mobileWidgetStyle);
+
+// Some provider versions position the launcher wrapper rather than #goftino_w.
+// Lift only compact launcher frames, not the full conversation window.
+function liftNativeLauncher() {
+  if (!window.matchMedia('(max-width: 767px)').matches) return;
+  document.querySelectorAll<HTMLIFrameElement>('iframe').forEach(frame => {
+    if (!/goftino/i.test(`${frame.src} ${frame.id}`)) return;
+    const rect = frame.getBoundingClientRect();
+    if (rect.width > 180 || rect.height > 200 || !rect.width) return;
+    let target: HTMLElement = frame;
+    if (frame.parentElement && getComputedStyle(frame.parentElement).position === 'fixed') target = frame.parentElement;
+    if (getComputedStyle(target).position !== 'fixed') return;
+    const offset = 'calc(120px + env(safe-area-inset-bottom, 0px))';
+    if (target.style.bottom !== offset) target.style.setProperty('bottom', offset, 'important');
+  });
+}
+const launcherObserver = new MutationObserver(liftNativeLauncher);
+launcherObserver.observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['style','src']});
+window.addEventListener('resize', liftNativeLauncher);
+window.addEventListener('goftino_ready', liftNativeLauncher);

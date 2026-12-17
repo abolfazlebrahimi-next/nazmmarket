@@ -1,3 +1,4 @@
+import { userFacingError } from "../../../shared/userFacingError.mjs";
 import type { WireDiscountCode } from "../discountCodes";
 import type {
   Address,
@@ -37,7 +38,7 @@ export class ApiError extends Error {
   status: number;
   code: string;
   constructor(message: string, status = 0, code = "error") {
-    super(message);
+    super(userFacingError(message, status));
     this.name = "ApiError";
     this.status = status;
     this.code = code;

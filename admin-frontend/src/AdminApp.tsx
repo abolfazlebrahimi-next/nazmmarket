@@ -1,3 +1,4 @@
+import { userFacingError } from "../../shared/userFacingError.mjs";
 import SmsCenter from "./SmsCenter";
 import OrderControl from "./OrderControl";
 import AuthShell from "../../shared/authShell";
@@ -234,7 +235,7 @@ async function api(path: string, init: RequestInit = {}) {
   try {
     res = await fetch(apiUrl("/admin" + path), { ...init, headers });
   } catch {
-    throw new Error("ارتباط با سرور مدیریت برقرار نشد؛ دوباره تلاش کنید.");
+    throw new Error(userFacingError(null, 0));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -246,9 +247,7 @@ async function api(path: string, init: RequestInit = {}) {
           : "نشست مدیریت تمام شده است؛ دوباره وارد شوید.",
       );
     throw new Error(
-      typeof message === "string" && message.trim()
-        ? message
-        : "درخواست مدیریت انجام نشد؛ اطلاعات را بررسی و دوباره تلاش کنید.",
+      userFacingError(message, res.status),
     );
   }
   return apiMedia(data);

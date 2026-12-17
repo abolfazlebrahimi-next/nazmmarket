@@ -1,3 +1,4 @@
+import { userFacingError } from "../../shared/userFacingError.mjs";
 import { apiUrl, apiMedia } from "../../shared/apiBase";
 export type Courier = {
   id: number;
@@ -56,7 +57,7 @@ export async function api<T = any>(
     r = await fetch(apiUrl("/courier" + path), { ...init, headers });
   } catch {
     throw new Error(
-      "ارتباط با API قطع شد. روشن بودن بک‌اند را بررسی کنید؛ اگر مدارک ارسال کرده‌اید، پیش از ارسال دوباره وضعیت احراز را تازه‌سازی کنید.",
+      userFacingError(null, 0),
     );
   }
   const d = await r.json().catch(() => ({}));
@@ -78,7 +79,7 @@ export async function api<T = any>(
         : fallback;
     const reference = d?.error?.requestId;
     throw new Error(
-      reference ? `${message} (شناسه پیگیری: ${reference})` : message,
+      reference ? `${userFacingError(message, r.status)} (شناسه پیگیری: ${reference})` : userFacingError(message, r.status),
     );
   }
   return apiMedia(d);
