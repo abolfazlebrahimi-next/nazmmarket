@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+test('only customer frontend uses same-origin local API',()=>{
+ assert.match(read('../src/api/base.ts'),/API_BASE = '\/api'/);
+ assert.match(read('../src/api/client.ts'),/from "\.\/base"/);
+ assert.match(read('../vite.config.ts'),/http:\/\/localhost:4000/);
+ assert.match(read('../vite.config.ts'),/"\/api": \{ target: API_TARGET/);
+ for(const app of ['seller-frontend','courier-frontend'])assert.match(read(`../../${app}/src/api.ts`),/shared\/apiBase/);
+ assert.match(read('../../admin-frontend/src/AdminApp.tsx'),/shared\/apiBase/);
+ assert.match(read('../../shared/backendUrl.mjs'),/DEFAULT_API_BASE = "https:\/\/37\.152\.188\.177\/api"/);
+});

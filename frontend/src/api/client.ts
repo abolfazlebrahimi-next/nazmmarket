@@ -10,9 +10,9 @@ import type {
   User,
 } from "../data";
 
-/** Shared remote backend configuration; VITE_API_URL overrides the public default. */
-import { apiUrl, apiMedia } from "../../../shared/apiBase";
-export { API_BASE } from "../../../shared/apiBase";
+/** Customer-only same-origin API; other panels retain their remote configuration. */
+import { apiUrl, apiMedia } from "./base";
+export { API_BASE } from "./base";
 
 const TOKEN_KEY = "naz_token";
 

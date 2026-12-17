@@ -18,8 +18,8 @@ test('relative uploads follow the backend; external/map/blob assets and nulls ar
  assert.equal(input.photoUrl,'/api/uploads/a.png');
  assert.equal(resolveApiMedia('/api/uploads/a.png','/api/'),'/api/uploads/a.png');
 });
-test('all four apps share the backend setting, including protected media and health probes',async()=>{
- for (const file of ['../../frontend/src/api/client.ts','../../seller-frontend/src/api.ts','../../courier-frontend/src/api.ts','../../admin-frontend/src/AdminApp.tsx','../../courier-frontend/src/CourierApp.tsx','../../seller-frontend/src/BackendReadiness.tsx']) {
+test('remote panels share the backend setting, including protected media and health probes',async()=>{
+ for (const file of ['../../seller-frontend/src/api.ts','../../courier-frontend/src/api.ts','../../admin-frontend/src/AdminApp.tsx','../../courier-frontend/src/CourierApp.tsx','../../seller-frontend/src/BackendReadiness.tsx']) {
   const src=await readFile(new URL(file,import.meta.url),'utf8');
   assert.match(src,/shared\/apiBase/);
   assert.doesNotMatch(src,/fetch\(["'`]\/api\//);
