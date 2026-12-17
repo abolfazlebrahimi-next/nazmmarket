@@ -1,4 +1,4 @@
-import { apiUrl } from "../../shared/apiBase";
+import { apiUrl } from "../../shared/apiBaseLocal";
 import { useCallback, useEffect, useState } from "react";
 type State = "checking" | "ready" | "outdated" | "unreachable";
 export function useBackendReadiness(enabled: boolean) {

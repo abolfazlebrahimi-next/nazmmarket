@@ -2,7 +2,7 @@ import { userFacingError } from "../../shared/userFacingError.mjs";
 import SmsCenter from "./SmsCenter";
 import OrderControl from "./OrderControl";
 import AuthShell from "../../shared/authShell";
-import { apiUrl, apiMedia } from "../../shared/apiBase";
+import { apiUrl, apiMedia } from "../../shared/apiBaseLocal";
 import Operations from "./Operations";
 import Promotions from "./Promotions";
 import Customers from "./Customers";

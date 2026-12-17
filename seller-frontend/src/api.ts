@@ -1,5 +1,5 @@
 import { userFacingError } from "../../shared/userFacingError.mjs";
-import { apiUrl, apiMedia } from "../../shared/apiBase";
+import { apiUrl, apiMedia } from "../../shared/apiBaseLocal";
 export type SellerStore = {
   id: number;
   name: string;

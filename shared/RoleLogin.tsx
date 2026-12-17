@@ -1,6 +1,7 @@
 import { userFacingError } from "./userFacingError.mjs";
 import { useState, useEffect, useRef } from "react";
-import { apiUrl } from "./apiBase";
+import { apiUrl as remoteApiUrl } from "./apiBase";
+import { apiUrl as localApiUrl } from "./apiBaseLocal";
 import AuthShell from "./authShell";
 export const asciiDigits = (v: string) =>
   v
@@ -16,6 +17,7 @@ export default function RoleLogin({
   onToken: (token: string) => Promise<void>;
   onRegister: (phone: string, signupToken: string, password?:string) => void;
 }) {
+  const apiUrl = role === "seller" ? localApiUrl : remoteApiUrl;
   const phoneInput = useRef<HTMLInputElement>(null);
   const [phone, setPhone] = useState(""),
     [password, setPassword] = useState(""),

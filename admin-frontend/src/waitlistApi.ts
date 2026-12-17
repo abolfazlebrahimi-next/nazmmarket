@@ -2,7 +2,7 @@ import { userFacingError } from "../../shared/userFacingError.mjs";
 class WaitlistError extends Error {
   constructor(message: string) { super(userFacingError(message)); }
 }
-import { API_BASE } from "../../shared/apiBase";
+import { API_BASE } from "../../shared/apiBaseLocal";
 // All browser requests use the main API. Its allowlisted relay reaches PHP.
 const API_BASE_URL = API_BASE;
 const networkMessage =
