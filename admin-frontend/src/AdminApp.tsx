@@ -555,6 +555,12 @@ export default function AdminApp() {
           <LogOut size={17} /> خروج از حساب
         </button>
       </aside>
+      <nav className="admin-mobile-bottom" aria-label="ناوبری موبایل مدیریت">
+        {nav.filter(([id]) => ["dashboard","orders","stores","couriers"].includes(id)).map(([id,label,Icon]) => (
+          <button key={id} type="button" aria-current={page===id?"page":undefined} onClick={() => { setPage(id); setQuery(""); setFilter("all"); setNavOpen(false); }}><Icon size={20}/><span>{label}</span></button>
+        ))}
+        <button type="button" onClick={() => setNavOpen(true)}><Menu size={20}/><span>بیشتر</span></button>
+      </nav>
       <main className="content">
         <header className="topbar">
           <span className="topbar-left">
@@ -892,7 +898,6 @@ export default function AdminApp() {
                           ))}
                         </div>
                       )}
-                      {c.verification_status !== "unsubmitted" && (
                         <button
                           onClick={async () => {
                             try {
@@ -909,7 +914,7 @@ export default function AdminApp() {
                         >
                           مشاهده اطلاعات هویتی و موتور
                         </button>
-                      )}
+
                       {c.verification_status === "pending" && (
                         <button
                           className="primary full"
@@ -978,10 +983,11 @@ export default function AdminApp() {
             {page === "stores" && (
               <section className="panel">
                 <Table
-                  headings={["فروشگاه", "نشانی", "وضعیت", "مدیریت"]}
+                  headings={["فروشگاه", "نشانی", "اطلاعات", "وضعیت", "مدیریت"]}
                   rows={data.stores.filter(match).map((s: Row) => [
                     s.name,
                     s.address,
+                    <button onClick={async () => { try { const r = await api(`/stores/${s.id}/profile`); setCourierProfile({...r.profile, profileRole:"seller"}); } catch(e) { setError((e as Error).message); } }}>اطلاعات کامل فروشنده</button>,
                     <span
                       className={`badge ${s.is_active ? "approved" : "pending"}`}
                     >
@@ -1206,7 +1212,7 @@ export default function AdminApp() {
       )}
       {courierProfile && (
         <Modal
-          title={`اطلاعات محرمانهٔ ${courierProfile.fullName}`}
+          title={`اطلاعات ${courierProfile.fullName}`}
           onClose={() => setCourierProfile(null)}
         >
           {courierProfile.empty ? (
@@ -1216,10 +1222,17 @@ export default function AdminApp() {
             </p>
           ) : (
             <dl>
+              <dt>نام و نام خانوادگی</dt><dd>{courierProfile.fullName || "ثبت نشده"}</dd>
+              <dt>شماره تماس</dt><dd dir="ltr">{courierProfile.phone || "ثبت نشده"}</dd>
+              <dt>شماره شبا</dt><dd dir="ltr">{courierProfile.iban || "ثبت نشده / قابل دریافت نیست"}</dd>
+              <dt>فروشگاه / نشانی</dt><dd>{courierProfile.storeName} {courierProfile.address}</dd>
+              <dt>تاریخ عضویت</dt><dd>{courierProfile.createdAt ? formatJalali(courierProfile.createdAt) : "ثبت نشده"}</dd>
               <dt>کد ملی</dt>
               <dd>{courierProfile.nationalId}</dd>
               <dt>تاریخ تولد</dt>
               <dd>{courierProfile.birthDate}</dd>
+              <dt>پلاک</dt><dd>{courierProfile.plate || "ثبت نشده"}</dd>
+              <dt>مشخصات وسیله</dt><dd>{courierProfile.vehicleInfo || "ثبت نشده"}</dd>
               <dt>موتور</dt>
               <dd>
                 {courierProfile.brand} · {courierProfile.model} ·{" "}

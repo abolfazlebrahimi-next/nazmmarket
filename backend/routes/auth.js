@@ -329,6 +329,7 @@ router.post("/otp/verify", loginThrottle, async (req, res) => {
       "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
       [token, user.id, new Date().toISOString()],
     );
+    await tx.run("UPDATE users SET last_login_at=?,last_seen_at=? WHERE id=?", [new Date().toISOString(),new Date().toISOString(),user.id]);
     return { token, user: mapUser(user), addresses };
   });
 
@@ -382,6 +383,7 @@ router.post("/otp/register", async (req, res) => {
         [token, user.id, createdAt],
       );
       await tx.run("DELETE FROM auth_otp_challenges WHERE token_hash = ?", [tokenHash]);
+      await tx.run("UPDATE users SET last_login_at=?,last_seen_at=? WHERE id=?", [createdAt,createdAt,user.id]);
       return { token, user: mapUser(user), addresses: [] };
     });
   } catch (error) {

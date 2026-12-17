@@ -21,3 +21,12 @@ window.addEventListener("goftino_ready", () => {
   if (pendingOpen) { pendingOpen = false; (window as ChatWindow).Goftino?.open(); }
 });
 installGoftino();
+
+// Offset the provider's own launcher, never add a second support button.
+const mobileWidgetStyle = document.createElement("style");
+mobileWidgetStyle.textContent = `@media(max-width:767px){
+  #goftino_w, iframe[src*="goftino.com"][id*="widget"] {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}`;
+document.head.appendChild(mobileWidgetStyle);

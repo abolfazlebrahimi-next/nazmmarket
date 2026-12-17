@@ -392,6 +392,8 @@ export async function migrate() {
     vehicle_document_photo: "VARCHAR(255) NULL",
   }))
     await ensureColumn("courier_accounts", column, definition);
+  await ensureColumn("users", "last_seen_at", "VARCHAR(32) NULL");
+  await ensureColumn("users", "last_login_at", "VARCHAR(32) NULL");
   for (const [column, definition] of Object.entries({
     trip_status: "VARCHAR(30) NOT NULL DEFAULT 'in_transit'",
     arrived_at: "VARCHAR(32) NULL",

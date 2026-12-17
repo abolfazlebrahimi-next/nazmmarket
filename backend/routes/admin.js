@@ -1,3 +1,4 @@
+import { decryptSellerValue } from "../seller-security.js";
 import adminSms from "./admin-sms.js";
 import {controlOrder} from "../admin-order-control.js";
 import {adminPhone,requestAdminChallenge,consumeAdminChallenge,validAdminPassword} from "../admin-mfa.js";
@@ -173,14 +174,14 @@ router.get("/users", async (req, res) => {
   );
   res.json({
     rows: await db.all(
-      `SELECT u.id,u.phone,u.first_name,u.last_name,u.created_at,u.wallet,
+      `SELECT u.id,u.phone,u.first_name,u.last_name,u.created_at,u.wallet,u.last_seen_at,u.last_login_at,
         COALESCE(stat.orders,0) AS orders, COALESCE(stat.spend,0) AS spend,
         stat.last_order AS lastOrder,
         COALESCE(codes.code_uses, 0) AS codeUses,
         COALESCE(codes.code_discount, 0) AS codeDiscount,
-        EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=u.id AND s.created_at>=?) AS active
+        (u.last_seen_at>=? AND EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=u.id)) AS active
        ${select}${clause} ${orderClause} LIMIT ${size} OFFSET ${(page - 1) * size}`,
-      [since, ...values],
+      [new Date(Date.now()-5*60000).toISOString(), ...values],
     ),
     total,
     page,
@@ -460,17 +461,21 @@ router.get("/couriers", async (_req, res) =>
     ),
   }),
 );
+router.get("/stores/:id/profile", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const row = await db.get("SELECT a.owner_name,a.phone,a.national_id_enc,a.iban_enc,a.created_at,s.name,s.address FROM stores s JOIN seller_accounts a ON a.id=s.seller_id WHERE s.id=?", [req.params.id]);
+  if (!row) return fail(res, 404, "فروشنده پیدا نشد.");
+  res.json({profile:{fullName:row.owner_name,phone:row.phone,nationalId:decryptSellerValue(row.national_id_enc),iban:decryptSellerValue(row.iban_enc),storeName:row.name,address:row.address,createdAt:row.created_at}});
+});
 router.get("/couriers/:id/profile", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const row = await db.get(
-    "SELECT personal_details FROM courier_accounts WHERE id=?",
+    "SELECT c.personal_details,c.phone,c.full_name,c.plate,c.vehicle_info,c.created_at,(SELECT w.iban FROM courier_withdrawals w WHERE w.courier_id=c.id ORDER BY w.id DESC LIMIT 1) AS iban FROM courier_accounts c WHERE c.id=?",
     [req.params.id],
   );
   if (!row) return fail(res, 404, "سفیر پیدا نشد.");
   res.json({
-    profile: row.personal_details
-      ? decryptPrivateJSON(row.personal_details)
-      : null,
+    profile: { ...(row.personal_details ? decryptPrivateJSON(row.personal_details) : {}), fullName: row.full_name, phone: row.phone, iban:row.iban, plate: row.plate, vehicleInfo: row.vehicle_info, createdAt: row.created_at },
   });
 });
 router.get("/couriers/:id/documents/:kind", async (req, res) => {

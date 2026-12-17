@@ -74,6 +74,7 @@ router.post(
           [token, account.id, new Date().toISOString()],
         );
         if (role !== "customer") return { token };
+        await tx.run("UPDATE users SET last_login_at=?,last_seen_at=? WHERE id=?", [new Date().toISOString(),new Date().toISOString(),account.id]);
         const addresses = (
           await tx.all(
             "SELECT * FROM addresses WHERE user_id = ? ORDER BY id ASC",

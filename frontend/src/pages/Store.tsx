@@ -1,5 +1,6 @@
+import { readSearchHistory, rememberSearch } from "../utils/searchHistory";
 import { SUPPORT_PHONES } from "../support";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Phone,
   Bike,
@@ -317,6 +318,14 @@ export function SearchPage({ c }: { c: AppCtx }) {
     : null;
   const storeScope = ctx?.storeId ? storeById(ctx.storeId) : null;
   const [q, setQ] = useState(ctx?.q ?? "");
+  const searchIdentity = String(c.user?.id ?? c.user?.phone ?? "guest");
+  const [history, setHistory] = useState(() => readSearchHistory(searchIdentity));
+  useEffect(() => { setHistory(readSearchHistory(searchIdentity)); }, [searchIdentity]);
+  useEffect(() => {
+    if (!q.trim()) return;
+    const timer = window.setTimeout(() => { rememberSearch(searchIdentity, q); setHistory(readSearchHistory(searchIdentity)); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [q, searchIdentity]);
   const results = useMemo(() => {
     const t = q.trim();
     if (!t) return null;
@@ -371,19 +380,10 @@ export function SearchPage({ c }: { c: AppCtx }) {
       {!results && (
         <div className="p-4">
           <p className="text-[12px] font-black text-ink">
-            جستجوهای پرتکرار در نظرآباد
+            جست‌وجوهای قبلی و پرتکرار شما
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {[
-              "شیر تازه",
-              "نان سنگک",
-              "تخم‌مرغ",
-              "نوشابه",
-              "برنج ایرانی",
-              "چیپس",
-              "مرغ تازه",
-              "پرتقال",
-            ].map((t) => (
+            {[...history].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, 8).map(entry => entry.term).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -519,7 +519,7 @@ export function ProductModal({ c }: { c: AppCtx }) {
               {p.name}
             </h3>
             <p className="mt-1 text-[11px] font-medium text-muted">
-              {p.unit} · موجود در فروشگاه‌های نظرآباد
+              واحد فروش: {p.unit} · موجودی: {pd(p.stock ?? 0)} {p.unit}
             </p>
             {p.description && (
               <p className="mt-3 whitespace-pre-wrap text-[12px] leading-7 text-muted">

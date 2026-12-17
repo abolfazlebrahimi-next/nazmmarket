@@ -261,7 +261,7 @@ export default function Customers({ api }: { api: Api }) {
               <th>آخرین سفارش</th>
               <th>عضویت</th>
               <th>موجودی کیف‌پول</th>
-              <th>وضعیت</th>
+              <th>حضور (۵ دقیقهٔ اخیر)</th><th>آخرین ورود</th><th>آخرین فعالیت</th>
             </tr>
           </thead>
           <tbody>
@@ -303,9 +303,11 @@ export default function Customers({ api }: { api: Api }) {
                 <td>{Number(u.wallet ?? 0) > 0 ? `${money(u.wallet)} تومان` : "—"}</td>
                 <td>
                   <span className={`badge ${u.active ? "approved" : "pending"}`}>
-                    {u.active ? "فعال" : "غیرفعال"}
+                    {u.active ? "آنلاین" : "آفلاین"}
                   </span>
                 </td>
+                <td>{u.last_login_at ? formatJalali(u.last_login_at) : "ثبت نشده"}</td>
+                <td>{u.last_seen_at ? formatJalali(u.last_seen_at) : "ثبت نشده"}</td>
               </tr>
             ))}
           </tbody>

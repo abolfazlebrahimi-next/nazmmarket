@@ -626,3 +626,11 @@ table tbody tr.is-open > td {
     font-size: 12px;
   }
 }
+
+.admin-mobile-bottom { display:none; }
+@media(max-width:767px){
+  .admin-mobile-bottom { display:flex; position:fixed; bottom:0; left:0; right:0; z-index:80; background:white; border-top:1px solid #e2e8ed; padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px)); justify-content:space-around; }
+  .admin-mobile-bottom button { display:flex; flex:1; flex-direction:column; align-items:center; gap:5px; background:transparent; border:0; color:#64748b; font-size:10px; min-height:44px; }
+  .admin-mobile-bottom button[aria-current=page] { color:#0076c8; font-weight:800; }
+  .admin-shell .content { padding-bottom:100px; min-width:0; }
+}
