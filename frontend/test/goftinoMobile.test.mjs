@@ -17,3 +17,10 @@ test('only native provider frame is fitted and desktop styles are restored',()=>
  assert.doesNotMatch(source,/contentDocument|contentWindow|createElement\(["']button/);
  assert.doesNotMatch(source,/#goftino_w, iframe/);
 });
+test('closing releases expanded frame geometry and resets launcher top',()=>{
+ const source=readFileSync(new URL('../../shared/goftino.ts',import.meta.url),'utf8');
+ assert.match(source,/top:'auto',bottom:'calc\(120px/);
+ assert.match(source,/goftino_closeWidget',releaseConversationLayout/);
+ assert.match(source,/function releaseConversationLayout\(\)\{\s*restoreWidgetStyles\(\);\s*scheduleWidgetLayout\(\);/);
+ assert.match(source,/getPropertyValue\(key\)!==writtenStyles.get\(element\)\?\.get\(key\)/);
+});
