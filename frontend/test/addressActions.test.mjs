@@ -8,9 +8,9 @@ test('address actions are per-address and last address may be removed',()=>{
  assert.doesNotMatch(s,/key=\{`rm-/);
  assert.match(s,/next\[0\]\?\.id \?\? 0/);
 });
-test('support has an explicit floating launcher and connection feedback',()=>{
+test('support uses only the native Goftino widget and keeps online support opening',()=>{
  const s=readFileSync(new URL('../../shared/goftino.ts',import.meta.url),'utf8');
- assert.match(s,/online-support-fab/);
- assert.match(s,/اتصال ناموفق/);
+ assert.doesNotMatch(s,/online-support-fab|createElement\('button'\)/);
+ assert.match(s,/www\.goftino\.com\/widget/);
  assert.match(s,/openOnlineSupport\(\)/);
 });
