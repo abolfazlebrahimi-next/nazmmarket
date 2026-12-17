@@ -35,6 +35,7 @@ const coordsLabel = (lat: number, lng: number) => `مختصات: ${pd(lat.toFixe
 /** Address selection — map + saved addresses list (full screen mobile / modal on desktop) */
 export function AddressSelect({ c }: { c: AppCtx }) {
   const [locating, setLocating] = useState(false);
+  const [menuAddressId, setMenuAddressId] = useState<number | null>(null);
   const saveCurrentLocation = () => {
     if (!navigator.geolocation) return c.toast("موقعیت مکانی در این مرورگر در دسترس نیست");
     setLocating(true);
@@ -72,7 +73,8 @@ export function AddressSelect({ c }: { c: AppCtx }) {
     if (!(await c.askConfirm("این آدرس حذف شود؟", "بله، حذف شود"))) return;
     const next = c.addresses.filter((a) => a.id !== id);
     c.setAddresses(next);
-    if (c.selectedAddressId === id && next.length) c.setSelectedAddressId(next[0].id);
+    if (c.selectedAddressId === id) c.setSelectedAddressId(next[0]?.id ?? 0);
+    setMenuAddressId(null);
     c.toast("آدرس حذف شد");
   };
 
@@ -134,38 +136,34 @@ export function AddressSelect({ c }: { c: AppCtx }) {
 
         <div className="mt-3 space-y-2.5">
           {c.addresses.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => c.setSelectedAddressId(a.id)}
-              aria-pressed={c.selectedAddressId === a.id}
-              className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-right transition ${c.selectedAddressId === a.id ? "border-ink bg-[#fbfaf8]" : "border-line bg-white"}`}
-            >
-              <MapPin className={`h-5 w-5 shrink-0 ${c.selectedAddressId === a.id ? "fill-ink text-ink" : "text-muted"}`} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-black text-ink">{a.title}</span>
-                <span className="mt-0.5 block truncate text-[11px] font-medium text-muted">
-                  {a.address}، {a.detail}
-                </span>
-                {!inDeliveryZone(a) && (
-                  <span className="mt-1 inline-flex w-fit rounded-lg bg-red-50 px-2 py-0.5 text-[9.5px] font-black text-red-600">
-                    خارج از محدوده
+            <div key={a.id} className="rounded-2xl border border-line bg-white">
+              <div className="flex items-center gap-1 px-2">
+                <button type="button" onClick={() => c.setSelectedAddressId(a.id)}
+                  aria-pressed={c.selectedAddressId === a.id}
+                  className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3.5 text-right">
+                  <MapPin className="h-5 w-5 shrink-0 text-brand" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-black text-ink">{a.title}</span>
+                    <span className="mt-1 block truncate text-[11px] text-muted">{a.address}، {a.detail}</span>
+                    {!inDeliveryZone(a) && <span className="text-[10px] text-red-600">خارج از محدوده</span>}
                   </span>
-                )}
-              </span>
-              {c.selectedAddressId === a.id && <CheckCircle2 className="h-5 w-5 shrink-0 text-mint" />}
-              <MoreVertical className="h-4.5 w-4.5 shrink-0 text-muted" />
-            </button>
-          ))}
-          {c.addresses.length > 1 && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {c.addresses.map((a) => (
-                <button key={`rm-${a.id}`} type="button" onClick={() => removeAddress(a.id)} className="inline-flex items-center gap-1 rounded-lg bg-[#f4f3f0] px-2.5 py-1.5 text-[10px] font-bold text-muted transition hover:bg-red-50 hover:text-red-500">
-                  <Trash2 className="h-3 w-3" /> حذف «{a.title}»
+                  {c.selectedAddressId === a.id && <CheckCircle2 className="h-5 w-5 shrink-0 text-brand" />}
                 </button>
-              ))}
+                <button type="button" aria-label={`گزینه‌های آدرس ${a.title}`} aria-expanded={menuAddressId === a.id}
+                  onClick={() => setMenuAddressId(menuAddressId === a.id ? null : a.id)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted">
+                  <MoreVertical className="h-5 w-5" />
+                </button>
+              </div>
+              {menuAddressId === a.id && (
+                <div className="border-t border-line p-2">
+                  <button type="button" onClick={() => void removeAddress(a.id)} className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-[12px] font-bold text-red-600">
+                    <Trash2 className="h-4 w-4" /> حذف این آدرس
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          ))}
         </div>
 
         <button type="button" onClick={confirm} className="mt-auto w-full rounded-2xl bg-[#f4f3f0] py-4 pt-4 text-[13px] font-black text-ink transition hover:bg-line active:scale-[0.99]">

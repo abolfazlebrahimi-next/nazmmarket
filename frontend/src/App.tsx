@@ -1,3 +1,4 @@
+import { deliveryTariff } from "../../shared/deliveryTariff.mjs";
 import { commissionBreakdown } from "../../shared/commission.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -564,7 +565,7 @@ export default function App() {
   const deliveryFee =
     orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible
       ? 0
-      : (deliveryQuote ?? 50000);
+      : (deliveryQuote ?? deliveryTariff(selectedAddress)?.fee ?? 50000);
   const customerVat = firstPurchaseEligible ? 0 : commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
   const payable = Math.max(0, subtotal - discountAmount + deliveryFee + customerVat);
 
