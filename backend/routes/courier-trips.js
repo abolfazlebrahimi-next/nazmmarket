@@ -1,3 +1,4 @@
+import { courierLedgerAmount } from "../delivery-collection.js";
 import {activityStart} from "../activity-fees.js";
 import { commissionRate } from "../../shared/commission.mjs";
 import { notifyCourier } from "../courier-notifications.js";
@@ -203,7 +204,7 @@ router.post("/orders/:id/complete", async (req, res) => {
     );
     await tx.run(
       "INSERT INTO courier_ledger (courier_id,order_id,amount,gross_amount,commission_amount,created_at) VALUES (?,?,?,?,?,?)",
-      [req.courier.id, o.id, gross - commission, gross, commission, now],
+      [req.courier.id, o.id, courierLedgerAmount(o, gross, commission), gross, commission, now],
     );
     await event(tx, o.id, req.courier.id, "completed");
     await recordOrderEvent(tx, o.id, 5, "courier", req.courier.id);

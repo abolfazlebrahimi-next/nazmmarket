@@ -691,7 +691,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                       ? "هزینه ارسال (دریافت حضوری)"
                       : c.deliveryFee === 0
                         ? "هزینه ارسال"
-                        : "ارسال (پرداخت با مشتری)",
+                        : c.deliveryPayAtDoor ? "کرایه (پرداخت درب منزل)" : "ارسال (پرداخت با مشتری)",
                     value:
                       c.deliveryFee === 0
                         ? "رایگان"
@@ -722,6 +722,14 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               </div>
             </div>
 
+            {!pickup && c.deliveryFee > 0 && (
+              <label className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 text-[13px] font-bold">
+                <input type="checkbox" checked={c.deliveryPayAtDoor} onChange={e => c.setDeliveryPayAtDoor(e.target.checked)} />
+                <span>پرداخت هزینهٔ پیک درب منزل
+                  <small className="mt-1 block font-normal text-muted">{fa(c.deliveryFee)} تومان به پیک پرداخت می‌کنید؛ مبلغ کالا جداگانه پرداخت می‌شود.</small>
+                </span>
+              </label>
+            )}
             {/* روش پرداخت */}
             <div className="rounded-3xl border border-line bg-white p-4">
               <p className="flex items-center gap-2 text-[13px] font-black text-ink">

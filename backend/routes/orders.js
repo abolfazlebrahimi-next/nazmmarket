@@ -374,7 +374,11 @@ router.post("/orders", requireAuth, async (req, res) => {
       const sellerStart = payment === "wallet" ? await activityStart(tx,"seller",storeRow.seller_id) : null;
       // Platform-funded promotions do not reduce the seller's entitlement.
       const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
-      const total = Math.max(0, subtotal - discount + delivery + customerFee.amount);
+      const payDeliveryAtDoor = deliveryMode === "courier" && body.deliveryPayment === "door" && delivery > 0;
+      quote.deliveryPayment = payDeliveryAtDoor ? "door" : "prepaid";
+      quote.collectAtDoor = payDeliveryAtDoor ? delivery : 0;
+      const prepaidDelivery = payDeliveryAtDoor ? 0 : delivery;
+      const total = Math.max(0, subtotal - discount + prepaidDelivery + customerFee.amount);
       if(payment==="online"&&(!Number.isSafeInteger(total*10)||total*10<10000||total*10>2000000000))throw error(400,"invalid_payment_amount","مبلغ سفارش خارج از بازهٔ پرداخت آنلاین است؛ روش دیگری انتخاب کنید.");
       // Wallet payment settles the order up-front: the balance is debited in
       // this same transaction (the account row is already locked above) and the
@@ -416,7 +420,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           JSON.stringify(items),
           subtotal,
           discount,
-          delivery,
+          prepaidDelivery,
           total,
           addressTitle,
           addressText,
@@ -445,7 +449,7 @@ router.post("/orders", requireAuth, async (req, res) => {
             ? storeRow.lng ?? null
             : addressRow?.lng ?? null,
           JSON.stringify(quote),
-          quote.fee,
+          delivery,
           0, // The actual courier rate is fixed when that courier claims the trip.
           sellerFee.amount,
           firstOrderDiscount,

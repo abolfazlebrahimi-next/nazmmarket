@@ -106,6 +106,8 @@ export interface AppCtx {
   codeDiscount: number;
   discountAmount: number;
   deliveryFee: number;
+  deliveryPayAtDoor: boolean;
+  setDeliveryPayAtDoor(value: boolean): void;
   payable: number;
   customerVat: number;
   applyCode(c: string): void;

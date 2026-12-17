@@ -1,3 +1,4 @@
+import { collectAtDoor } from "./delivery-collection.js";
 /**
  * MySQL persistence for the customer storefront.
  * Configure MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER and
@@ -738,6 +739,7 @@ export const mapOrder = (r) => ({
   subtotal: Number(r.subtotal),
   discount: Number(r.discount),
   delivery: Number(r.delivery),
+  collectAtDoor: collectAtDoor(r),
   total: Number(r.total),
   customerVat: Number(r.customer_vat || 0),
   customerCommissionRate: Number(r.customer_commission_rate || 0),

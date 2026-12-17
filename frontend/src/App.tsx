@@ -533,6 +533,7 @@ export default function App() {
     [subtotal, codeDiscount, firstOrderDiscount],
   );
 
+  const [deliveryPayAtDoor, setDeliveryPayAtDoor] = useState(false);
   const [deliveryQuote, setDeliveryQuote] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
@@ -567,7 +568,7 @@ export default function App() {
       ? 0
       : (deliveryQuote ?? deliveryTariff(selectedAddress)?.fee ?? 50000);
   const customerVat = firstPurchaseEligible ? 0 : commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
-  const payable = Math.max(0, subtotal - discountAmount + deliveryFee + customerVat);
+  const payable = Math.max(0, subtotal - discountAmount + (deliveryPayAtDoor && orderDeliveryMode === "courier" ? 0 : deliveryFee) + customerVat);
 
   /* ---------------- actions ---------------- */
   const qtyOf = (id: number) => cart.items[id] ?? 0;
@@ -737,6 +738,7 @@ export default function App() {
             }),
         slot: extra?.slot ?? "ارسال فوری",
         payment: extra?.payment ?? "online",
+        deliveryPayment: deliveryPayAtDoor && mode === "courier" ? "door" : "prepaid",
         deliveryMode: mode,
         promoCode: appliedCode,
         firstOrderProductId: firstOrderEligible ? firstOrderProductId : null,
@@ -900,6 +902,8 @@ export default function App() {
     codeDiscount,
     discountAmount,
     deliveryFee,
+    deliveryPayAtDoor,
+    setDeliveryPayAtDoor,
     payable,
     customerVat,
     applyCode,

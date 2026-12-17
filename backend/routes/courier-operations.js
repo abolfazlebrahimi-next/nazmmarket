@@ -25,7 +25,7 @@ export async function courierWallet(courierId, tx = db) {
       )
     ).n,
   );
-  return { earned: credits, available: Math.max(0, credits - reserved) };
+  return { earned: credits, available: credits - reserved };
 }
 router.get("/profile/photo", async (req, res) => {
   const row = await db.get(

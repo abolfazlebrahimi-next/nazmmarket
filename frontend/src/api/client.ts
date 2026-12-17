@@ -252,6 +252,7 @@ export const api = {
       addressText?: string;
       slot?: string;
       payment?: "online" | "cash" | "wallet";
+      deliveryPayment?: "door" | "prepaid";
       /** «دریافت حضوری» یا «ارسال با پیک» (پیش‌فرض پیک). */
       deliveryMode?: "courier" | "pickup";
       promoCode?: string | null;

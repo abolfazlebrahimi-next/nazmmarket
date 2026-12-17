@@ -90,6 +90,7 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
       </div>
 
       {o.status===-1 && <PaymentPending c={c} order={o}/>}
+      {!!o.collectAtDoor && o.status !== 0 && <p className="mt-2 rounded-xl bg-brand-soft p-3 text-[12px] font-bold">کرایهٔ قابل پرداخت به پیک درب منزل: {pd(o.collectAtDoor)} تومان</p>}
       {o.status === 0 && o.rejectedBy === "seller" && (
         <div className="mt-3 rounded-2xl border border-red-100 bg-red-50/70 p-3.5">
           <p className="flex items-center gap-2 text-[11.5px] font-black text-red-700">

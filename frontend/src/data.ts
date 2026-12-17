@@ -188,7 +188,7 @@ export const normText = (s: string) =>
     .toLowerCase();
 
 /**
- * True when every word of the query appears somewhere in the joined haystacks,
+ * True when any word of the query appears somewhere in the joined haystacks,
  * regardless of order — so «کوکا نوشابه» finds «نوشابه کوکاکولا» and a missing
  * field can never throw the match away.
  */
@@ -199,7 +199,7 @@ export function matchWords(
   const words = normText(q).split(" ").filter(Boolean);
   if (!words.length) return true;
   const hay = normText(haystacks.filter(Boolean).join(" "));
-  return words.every((w) => hay.includes(w));
+  return words.some((w) => hay.includes(w));
 }
 
 export type CartState = { storeId: number | null; items: Record<number, number> };
@@ -228,6 +228,7 @@ export type Order = {
   /** Part coming from the first-order offer. */
   firstOfferDiscount?: number;
   delivery?: number;
+  collectAtDoor?: number;
   total: number;
   customerVat?: number;
   customerCommissionRate?: number;

@@ -1,3 +1,4 @@
+import { courierLedgerAmount } from "./delivery-collection.js";
 import {activityStart} from "./activity-fees.js";
 import { addressInServiceArea } from "../shared/serviceArea.mjs";
 import crypto from "node:crypto";
@@ -196,7 +197,7 @@ export async function controlOrder(tx, id, input, session) {
         conflict("مبالغ سفر معتبر نیست؛ ابتدا بررسی مالی لازم است.");
       await tx.run(
         "INSERT INTO courier_ledger (courier_id,order_id,amount,gross_amount,commission_amount,created_at) VALUES (?,?,?,?,?,?)",
-        [d.courier_id, id, gross - fee, gross, fee, now],
+        [d.courier_id, id, courierLedgerAmount(o, gross, fee), gross, fee, now],
       );
       await tx.run(
         "UPDATE order_deliveries SET trip_status='completed',completed_at=?,delivery_otp=NULL WHERE order_id=?",
