@@ -93,7 +93,7 @@ export function StorePage({ c, storeId }: { c: AppCtx; storeId: number }) {
           </div>
         </div>
       </div>
-      {store.tags.length > 0 && <div className="mx-4 mt-3 flex flex-wrap gap-2">{store.tags.map(tag => <span key={tag} className="rounded-full bg-brand-soft px-3 py-2 text-[11px] font-bold text-brand-dark">{tag}</span>)}</div>}
+      {store.tags.filter(tag => !tag.startsWith("ارسال رایگان")).length > 0 && <div className="mx-4 mt-3 flex flex-wrap gap-2">{store.tags.filter(tag => !tag.startsWith("ارسال رایگان")).map(tag => <span key={tag} className="rounded-full bg-brand-soft px-3 py-2 text-[11px] font-bold text-brand-dark">{tag}</span>)}</div>}
       <div className="mx-4 my-3 rounded-2xl border border-brand/20 bg-brand/5 p-3">
         <p className="mb-2 text-xs font-black text-brand-dark">خرید تلفنی با پشتیبانی</p>
         <div className="flex flex-wrap gap-2">
@@ -109,6 +109,7 @@ export function StorePage({ c, storeId }: { c: AppCtx; storeId: number }) {
           { icon: Bike, text: `تا ${pd(store.minutes)} دقیقه` },
           { icon: Truck, text: "کرایه عادی ۵۰–۸۰ هزار تومان" },
           { icon: ShoppingBasket, text: `حداقل سبد ${faNum(store.minBasket)}` },
+          ...(store.freeDeliveryMin ? [{icon:Truck,text:`ارسال رایگان از ${faNum(store.freeDeliveryMin)} تومان`}] : []),
           {
             icon: Store,
             text: store.type === "hypermarket" ? "هایپرمارکت" : "سوپرمارکت",

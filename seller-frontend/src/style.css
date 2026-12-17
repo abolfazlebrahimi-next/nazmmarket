@@ -2746,3 +2746,7 @@ button:disabled {
 .fo-fields { gap:20px; }
 .promo-list { display:grid; gap:16px; }
 .wallet-summary { display:flex; flex-wrap:wrap; gap:16px; background:#f3f8fc; padding:16px; border-radius:16px; }
+.seller-chip { width:100%; text-align:right; cursor:pointer; font:inherit; }
+.store-switcher-menu { display:grid; gap:6px; padding:10px; margin:0 12px 14px; border:1px solid #deebf3; border-radius:16px; background:#f6faff; max-height:260px; overflow-y:auto; }
+.store-switcher-menu button { min-height:44px; text-align:right; padding:10px; border:0; border-radius:10px; background:white; color:#123452; font:inherit; font-size:12px; cursor:pointer; }
+.store-switcher-menu button:last-child { color:#0076c8; font-weight:bold; }

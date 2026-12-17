@@ -129,6 +129,7 @@ export const sellerToken = {
       token
         ? localStorage.setItem(TOKEN_KEY, token)
         : localStorage.removeItem(TOKEN_KEY);
+      if(!token)localStorage.removeItem("nazarabad_active_store");
     } catch {
       /* storage unavailable */
     }
@@ -149,6 +150,9 @@ async function call<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {};
   const token = sellerToken.get();
+  if(options.auth !== false && path !== "/stores") {
+    try { const store = localStorage.getItem("nazarabad_active_store"); if(store)headers["X-Store-Id"]=store; } catch { /* no storage */ }
+  }
   if (options.auth !== false && token)
     headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined && !(options.body instanceof FormData))
@@ -245,6 +249,8 @@ export const sellerApi = {
   dashboard: () =>
     call<{ store: SellerStore; stats: DashboardStats }>("/dashboard"),
   saveFreeDelivery: (body: {enabled:boolean;minBasket:number}) => call<{store:SellerStore}>("/free-delivery",{method:"PUT",body}),
+  stores: () => call<{stores:SellerStore[]}>("/stores"),
+  createStore: (body:{name:string;address:string;category:string}) => call<{store:SellerStore}>("/stores",{method:"POST",body}),
   getStore: () => call<{ store: SellerStore }>("/store"),
   /** ثبت فقط موقعیت فروشگاه (دکمهٔ «ثبت موقعیت» / «انتخاب روی نقشه»). */
   saveStoreLocation: (body: { lat: number; lng: number }) =>

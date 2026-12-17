@@ -30,7 +30,7 @@ export function panelCors(req, res, next) {
       });
   if (origin) res.set("Access-Control-Allow-Origin", origin);
   res.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Store-Id");
   res.set("Access-Control-Expose-Headers", "Content-Disposition");
   res.set("Access-Control-Max-Age", "600");
   if (req.method === "OPTIONS") return res.sendStatus(204);

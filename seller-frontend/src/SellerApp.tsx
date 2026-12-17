@@ -1,3 +1,5 @@
+const categoryNames: Record<string,string> = {all:"همه",drinks:"نوشیدنی",dairy:"لبنیات و تخم‌مرغ",snacks:"تنقلات",hygiene:"بهداشتی",other:"سایر",supermarket:"سوپرمارکت",hypermarket:"هایپرمارکت",produce:"میوه و سبزی",bakery:"نانوایی"};
+const categoryName = (id: string) => categoryNames[id] || (/^[a-z_ -]+$/i.test(id)?"سایر":id);
 import FormattedNumberInput from "../../shared/FormattedNumberInput";
 import MobileNav from "../../shared/MobileNav";
 import RoleLogin from "../../shared/RoleLogin";
@@ -269,6 +271,10 @@ export default function SellerApp() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 3800);
   };
+  const [storesOpen,setStoresOpen]=useState(false);
+  const [ownedStores,setOwnedStores]=useState<{id:number;name:string}[]>([]);
+  const [newStoreOpen,setNewStoreOpen]=useState(false);
+  const [newStore,setNewStore]=useState({name:"",address:"",category:"supermarket"});
   const [mapPick, setMapPick] = useState(false);
   const [mapPicked, setMapPicked] = useState<LatLng | null>(null);
   /* دیالوگ تأیید حذف/اقدام حساس — تا تأیید فروشنده انجام نمی‌شود. */
@@ -654,13 +660,16 @@ export default function SellerApp() {
   const saveStoreLocation = async ({ lat, lng }: { lat: string; lng: string }) => {
     try {
       await sellerApi.saveStoreLocation({ lat: Number(lat), lng: Number(lng) });
+      setProfile(old=>({...old,lat,lng}));
       toast("موقعیت فروشگاه ذخیره شد.");
+      return true;
     } catch (err) {
       toast(
         err instanceof SellerApiError
           ? err.message
           : "ذخیرهٔ موقعیت انجام نشد.",
       );
+      return false;
     }
   };
   const saveStore = async (overrides?: Partial<SellerProfile>) => {
@@ -764,14 +773,15 @@ export default function SellerApp() {
             <X size={18} />
           </button>
         </div>
-        <div className="seller-chip">
+        <button type="button" className="seller-chip" aria-expanded={storesOpen} onClick={async()=>{setStoresOpen(!storesOpen);try{setOwnedStores((await sellerApi.stores()).stores);}catch(e){toast((e as Error).message);}}}>
           <span className="avatar">{profile.shopName.slice(0, 1) || "ف"}</span>
           <span className="seller-chip-text">
             <strong>{profile.shopName || "فروشگاه شما"}</strong>
             <small>{profile.phone}</small>
           </span>
           <ChevronDown size={15} />
-        </div>
+        </button>
+        {storesOpen&&<div className="store-switcher-menu">{ownedStores.map(store=><button type="button" key={store.id} onClick={()=>{try{localStorage.setItem("nazarabad_active_store",String(store.id));window.location.reload();}catch{toast("ذخیرهٔ انتخاب فروشگاه ممکن نیست.");}}}>{store.name}{seller?.store?.id===store.id?" ✓":""}</button>)}<button type="button" onClick={()=>{setNewStoreOpen(true);setStoresOpen(false);}}>＋ افزودن فروشگاه جدید</button></div>}
         <div className="nav-caption">مدیریت فروشگاه</div>
         <nav className="side-nav">
           {navItems.map(({ id, label, icon: Icon }) => (
@@ -889,7 +899,7 @@ export default function SellerApp() {
             <StorePage
               profile={profile}
               setProfile={setProfileField}
-              onLocation={captureLocation}
+              onLocation={()=>{if(profile.lat && profile.lng) void saveStoreLocation({lat:profile.lat,lng:profile.lng}); else captureLocation();}}
               onMapPick={() => {
                 setMapPicked(
                   profile.lat && profile.lng
@@ -910,6 +920,7 @@ export default function SellerApp() {
           </footer>
         </div>
       </main>
+      {newStoreOpen&&<Modal title="ثبت فروشگاه جدید" subtitle="فروشگاه جدید پس از تأیید مدیریت فعال می‌شود؛ موجودی و سفارش‌های هر فروشگاه جدا هستند." onClose={()=>setNewStoreOpen(false)}><form className="modal-form" onSubmit={async e=>{e.preventDefault();setBusy(true);try{const r=await sellerApi.createStore(newStore);localStorage.setItem("nazarabad_active_store",String(r.store.id));window.location.reload();}catch(err){toast((err as Error).message);}finally{setBusy(false);}}}><Field label="نام فروشگاه"><TextInput required value={newStore.name} onChange={e=>setNewStore({...newStore,name:e.target.value})}/></Field><Field label="نشانی"><TextInput required value={newStore.address} onChange={e=>setNewStore({...newStore,address:e.target.value})}/></Field><Field label="نوع فروشگاه"><SelectInput value={newStore.category} onChange={e=>setNewStore({...newStore,category:e.target.value})}>{["supermarket","hypermarket","produce","bakery","other"].map(id=><option key={id} value={id}>{categoryName(id)}</option>)}</SelectInput></Field><button className="btn primary" disabled={busy}>ثبت و انتخاب فروشگاه</button></form></Modal>}
       {mapPick && (
         <Modal
           title="انتخاب موقعیت فروشگاه روی نقشه"
@@ -929,9 +940,9 @@ export default function SellerApp() {
                 if (!mapPicked) return;
                 const lat = mapPicked.lat.toFixed(6);
                 const lng = mapPicked.lng.toFixed(6);
-                setProfile((old) => ({ ...old, lat, lng }));
-                await saveStoreLocation({ lat, lng });
-                setMapPick(false);
+                setBusy(true);
+                try { if(await saveStoreLocation({ lat, lng })) setMapPick(false); }
+                finally { setBusy(false); }
               }}
             >
               <Check size={16} /> تأیید و ذخیرهٔ این نقطه
@@ -1024,7 +1035,7 @@ export default function SellerApp() {
                 onChange={(e) => setEditStock(e.target.value)}
               />
             </Field>
-            <Field label="دستهٔ کالا"><SelectInput value={editCategory} onChange={e=>setEditCategory(e.target.value)}>{[...new Set([editCategory,...categoryOptions])].map(cat=><option key={cat} value={cat}>{cat}</option>)}</SelectInput></Field>
+            <Field label="دستهٔ کالا"><SelectInput value={editCategory} onChange={e=>setEditCategory(e.target.value)}>{[...new Set([editCategory,...categoryOptions])].map(cat=><option key={cat} value={cat}>{categoryName(cat)}</option>)}</SelectInput></Field>
             <Field label="مدل تخفیف"><SelectInput value={editDiscountMode} onChange={e=>{setEditDiscountMode(e.target.value);setEditDiscount("0");}}><option value="percent">درصدی</option><option value="amount">مبلغ تخفیف (تومان)</option></SelectInput></Field>
             <Field label={editDiscountMode === "percent" ? "درصد تخفیف (در سقف مجاز مدیریت)" : "مبلغ تخفیف (تومان)"}>
               <TextInput
@@ -1523,7 +1534,7 @@ function Overview({
             <div>
               <strong>{profile.shopName}</strong>
               <small>
-                {profile.category} · {profile.address}
+                {categoryName(profile.category)} · {profile.address}
               </small>
             </div>
             <span className="live-pill">
@@ -2245,7 +2256,7 @@ function ProductsPage({
                 </button>
               </div>
               <div className="product-info">
-                <small>{p.category}</small>
+                <small>{categoryName(p.category)}</small>
                 <h3>{p.name}</h3>
                 <div className="product-meta">
                   <strong>
@@ -2630,7 +2641,7 @@ function StorePage({
               className="btn secondary small"
               onClick={onLocation}
             >
-              <MapPin size={15} /> ثبت موقعیت
+              <MapPin size={15} /> ذخیرهٔ نقطهٔ انتخابی
             </button>
             <button
               type="button"
@@ -2693,6 +2704,7 @@ function AccountPage() {
   const [acc, setAcc] = useState<SellerAccount | null>(null);
   const [iban, setIban] = useState("");
   const [card, setCard] = useState("");
+  const [withdrawAmount,setWithdrawAmount]=useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
@@ -2786,7 +2798,7 @@ function AccountPage() {
         <div className="wallet-summary"><p>درآمد قطعی: {money(acc?.wallet?.earned ?? 0)} تومان</p><p>برداشت‌های رزروشده / تسویه‌شده: {money(acc?.wallet?.reserved ?? 0)} تومان</p></div>
         <p>فقط فروش‌های تکمیل‌شده با پرداخت تأییدشده منظور می‌شوند. شبا باید به نام خودتان باشد؛ تطبیق مالکیت پیش از پرداخت توسط مدیریت انجام می‌شود.</p>
         <form className="modal-form" onSubmit={async e=>{e.preventDefault();const form=new FormData(e.currentTarget);setBusy(true);setMsg("");try{await sellerApi.withdraw({amount:Number(form.get("amount")),iban});setAcc(await sellerApi.getAccount());setMsg("درخواست برداشت در انتظار بررسی مدیریت ثبت شد.");}catch(error){setMsg(error instanceof Error?error.message:"ثبت درخواست انجام نشد.");}finally{setBusy(false);}}}>
-          <Field label="مبلغ برداشت (تومان)"><TextInput name="amount" type="number" min="50000" max={acc?.wallet?.available??0} required /></Field>
+          <Field label="مبلغ برداشت (تومان)"><TextInput name="amount" type="number" min="50000" max={acc?.wallet?.available??0} value={withdrawAmount} onChange={e=>setWithdrawAmount(e.target.value)} required /><button type="button" className="btn secondary small" disabled={!acc||acc.wallet.available<50000} onClick={()=>setWithdrawAmount(String(acc?.wallet?.available??0))}>برداشت تمام موجودی قابل برداشت</button></Field>
           <p>شبای درخواست: {iban || "ابتدا شبای خود را وارد کنید"}</p>
           <button className="btn primary" disabled={busy||!acc||acc.wallet.available<50000}>درخواست برداشت</button>
         </form>
