@@ -1,3 +1,4 @@
+import { chatViewport } from "./goftinoLayout.mjs";
 // One shared loader for the floating support widget in all panels.
 const widgetId = "ttEbyu";
 let pendingOpen = false;
@@ -22,31 +23,67 @@ window.addEventListener("goftino_ready", () => {
 });
 installGoftino();
 
-// Offset the provider's own launcher, never add a second support button.
-const mobileWidgetStyle = document.createElement("style");
-mobileWidgetStyle.textContent = `@media(max-width:767px){
-  #goftino_w, iframe[src*="goftino.com"][id*="widget"] {
-    bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+// Keep launcher clearance separate from the conversation viewport. Provider frames
+// are cross-origin: resize their outer frame only, never inspect their contents.
+const savedStyles = new Map<HTMLElement, Map<string, {value:string;priority:string}>>();
+function applyWidgetStyle(target:HTMLElement, values:Record<string,string>) {
+  let saved=savedStyles.get(target);
+  if(!saved){saved=new Map();savedStyles.set(target,saved);}
+  for(const [key,value] of Object.entries(values)){
+    if(!saved.has(key))saved.set(key,{value:target.style.getPropertyValue(key),priority:target.style.getPropertyPriority(key)});
+    if(target.style.getPropertyValue(key)!==value || target.style.getPropertyPriority(key)!=='important') target.style.setProperty(key,value,'important');
   }
-}`;
-document.head.appendChild(mobileWidgetStyle);
-
-// Some provider versions position the launcher wrapper rather than #goftino_w.
-// Lift only compact launcher frames, not the full conversation window.
-function liftNativeLauncher() {
-  if (!window.matchMedia('(max-width: 767px)').matches) return;
-  document.querySelectorAll<HTMLIFrameElement>('iframe').forEach(frame => {
-    if (!/goftino/i.test(`${frame.src} ${frame.id}`)) return;
-    const rect = frame.getBoundingClientRect();
-    if (rect.width > 180 || rect.height > 200 || !rect.width) return;
-    let target: HTMLElement = frame;
-    if (frame.parentElement && getComputedStyle(frame.parentElement).position === 'fixed') target = frame.parentElement;
-    if (getComputedStyle(target).position !== 'fixed') return;
-    const offset = 'calc(120px + env(safe-area-inset-bottom, 0px))';
-    if (target.style.bottom !== offset) target.style.setProperty('bottom', offset, 'important');
-  });
 }
-const launcherObserver = new MutationObserver(liftNativeLauncher);
-launcherObserver.observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['style','src']});
-window.addEventListener('resize', liftNativeLauncher);
-window.addEventListener('goftino_ready', liftNativeLauncher);
+function restoreWidgetStyles(){
+  for(const [target,styles] of savedStyles){
+    for(const [key,{value,priority}] of styles){
+      if(value)target.style.setProperty(key,value,priority);else target.style.removeProperty(key);
+    }
+  }
+  savedStyles.clear();
+}
+function fitNativeWidget(){
+  if(!window.matchMedia('(max-width: 767px)').matches){restoreWidgetStyles();return;}
+  const viewport=chatViewport(window.innerWidth,window.innerHeight,window.visualViewport);
+  document.querySelectorAll<HTMLIFrameElement>('iframe').forEach(frame=>{
+    if(!/goftino/i.test(`${frame.src} ${frame.id}`))return;
+    const rect=frame.getBoundingClientRect();
+    if(!rect.width || !rect.height || getComputedStyle(frame).display==='none')return;
+    const wrapper=frame.parentElement;
+    const target=wrapper && getComputedStyle(wrapper).position==='fixed' ? wrapper : frame;
+    if(getComputedStyle(target).position!=='fixed')return;
+    if(rect.width<=180 && rect.height<=200){
+      // No blanket #goftino_w bottom rule: an open chat must use the screen.
+      // Release expanded geometry when the provider collapses the frame again.
+      for(const element of new Set<HTMLElement>([target,frame])){
+        const saved=savedStyles.get(element);
+        if(saved && [...saved.keys()].some(key=>key!=='bottom')){
+          for(const [key,{value,priority}] of saved){
+            if(value)element.style.setProperty(key,value,priority);else element.style.removeProperty(key);
+          }
+          savedStyles.delete(element);
+        }
+      }
+      applyWidgetStyle(target,{bottom:'calc(120px + env(safe-area-inset-bottom, 0px))'});
+      return;
+    }
+    const layout={position:'fixed',top:`${viewport.top}px`,left:`${viewport.left}px`,right:'auto',bottom:'auto',width:`${viewport.width}px`,height:`${viewport.height}px`,'max-width':`${viewport.width}px`,'max-height':`${viewport.height}px`,'min-width':'0','min-height':'0','box-sizing':'border-box','z-index':'2147483647'};
+    applyWidgetStyle(target,layout);
+    if(target!==frame)applyWidgetStyle(frame,{width:'100%',height:'100%','max-width':'100%','max-height':'100%','min-width':'0','min-height':'0','box-sizing':'border-box'});
+  });
+  for(const target of savedStyles.keys())if(!target.isConnected)savedStyles.delete(target);
+}
+let layoutPending=false;
+function scheduleWidgetLayout(){
+  if(layoutPending)return;
+  layoutPending=true;
+  requestAnimationFrame(()=>{layoutPending=false;fitNativeWidget();});
+}
+const widgetObserver=new MutationObserver(scheduleWidgetLayout);
+widgetObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','src','class','hidden']});
+window.addEventListener('resize',scheduleWidgetLayout);
+window.addEventListener('orientationchange',scheduleWidgetLayout);
+window.addEventListener('goftino_ready',scheduleWidgetLayout);
+window.visualViewport?.addEventListener('resize',scheduleWidgetLayout);
+window.visualViewport?.addEventListener('scroll',scheduleWidgetLayout);
+scheduleWidgetLayout();
