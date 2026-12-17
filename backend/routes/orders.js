@@ -9,7 +9,7 @@ import { notifySellerOrder } from "../seller-order-sms.js";
 import { readDeliveryCode } from "../trip-security.js";
 import { firstOffer } from "../product-rules.js";
 import { recordOrderEvent } from "../order-workflow.js";
-import { serviceCity, addressInServiceArea } from "../../shared/serviceArea.mjs";
+import { serviceCity, addressInServiceArea } from "../service-area.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import { db, mapOrder, walletMovement } from "../db.js";

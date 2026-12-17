@@ -1,6 +1,6 @@
 import { courierLedgerAmount } from "./delivery-collection.js";
 import {activityStart} from "./activity-fees.js";
-import { addressInServiceArea } from "../shared/serviceArea.mjs";
+import { addressInServiceArea } from "./service-area.js";
 import crypto from "node:crypto";
 import { recordOrderEvent } from "./order-workflow.js";
 import { walletMovement } from "./db.js";
