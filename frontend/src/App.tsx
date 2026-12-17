@@ -103,6 +103,7 @@ export default function App() {
   // کمپین «خرید اول» برای مهمان فعال است (خوش‌بینانه)؛ هنگام ورود، سرور تصمیم
   // نهایی را می‌گیرد و اگر این حساب قبلاً خرید کرده باشد، تخفیف برداشته می‌شود.
   const [firstOrderEligible, setFirstOrderEligible] = useState(true);
+  const [freeDeliveryCredits,setFreeDeliveryCredits]=useState(0);
   const [firstPurchaseEligible,setFirstPurchaseEligible]=useState(false);
   const [firstOrderProductId, setFirstOrderProductId] = useState<number | null>(
     null,
@@ -198,6 +199,7 @@ export default function App() {
             tokenStore.set(null);
             setToken(null);
             setUser(null);
+    setFreeDeliveryCredits(0);
             try {
               localStorage.removeItem("naz_user");
             } catch {
@@ -260,6 +262,7 @@ export default function App() {
     setOrders(state.orders ?? []);
     setFirstOrderEligible(Boolean(state.firstOrderEligible));
     setFirstPurchaseEligible(Boolean(state.firstPurchaseEligible));
+    setFreeDeliveryCredits(Number(state.freeDeliveryCredits||0));
     // انتخاب «خرید اول» فقط وقتی برداشته می‌شود که این حساب مجاز نباشد؛
     // برای حساب تازه، انتخاب مهمان حفظ می‌شود.
     if (!state.firstOrderEligible) setFirstOrderProductId(null);
@@ -566,7 +569,7 @@ export default function App() {
   const shippingThreshold = storeById(cart.storeId)?.freeDeliveryMin;
   const sellerFreeShipping = !!shippingThreshold && subtotal - discountAmount >= shippingThreshold;
   const deliveryFee =
-    orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible || sellerFreeShipping
+    orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible || sellerFreeShipping || (!!token && freeDeliveryCredits>0)
       ? 0
       : (deliveryQuote ?? deliveryTariff(selectedAddress)?.fee ?? 50000);
   const customerVat = firstPurchaseEligible ? 0 : commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
@@ -745,6 +748,7 @@ export default function App() {
         promoCode: appliedCode,
         firstOrderProductId: firstOrderEligible ? firstOrderProductId : null,
       });
+      if(order.giftedShipping)setFreeDeliveryCredits(count=>Math.max(0,count-1));
       setOrders((o) => [order, ...o]);
       if ((extra?.payment ?? "online") === "wallet")
         setWallet((w) => Math.max(0, w - (order.total ?? 0)));
@@ -780,6 +784,7 @@ export default function App() {
       setOrders(latest);
       setFirstPurchaseEligible(!latest.some(o=>o.status!==0));
       const state=await api.state();
+      setFreeDeliveryCredits(Number(state.freeDeliveryCredits||0));
       setWallet(state.wallet);
       setFirstOrderEligible(state.firstOrderEligible);
     } catch {
@@ -813,6 +818,7 @@ export default function App() {
     tokenStore.set(null);
     setToken(null);
     setUser(null);
+    setFreeDeliveryCredits(0);
     setMenuOpen(false);
     synced.current.ready = false;
     // داده‌های حساب قبلی (سبد، سفارش‌ها، کیف پول، نشانی‌ها) نباید به حساب
@@ -903,6 +909,7 @@ export default function App() {
     appliedPromo,
     codeDiscount,
     discountAmount,
+    freeDeliveryCredits,
     deliveryFee,
     deliveryPayAtDoor,
     setDeliveryPayAtDoor,

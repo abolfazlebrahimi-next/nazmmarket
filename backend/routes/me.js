@@ -1,3 +1,4 @@
+import { freeDeliveryBalance } from "../free-deliveries.js";
 import { Router } from "express";
 import { db, mapAddress, mapOrder, mapUser, mapWalletTx } from "../db.js";
 import { requireAuth, normalizePhone } from "../auth.js";
@@ -55,6 +56,7 @@ router.get("/state", async (req, res) => {
     // سفارش غیرلغوشده، مزیت خرید اول را مصرف/رزرو می‌کند.
     firstOrderEligible: !orders.some(o=>o.status!==0) && !redeemed,
     firstPurchaseEligible: !orders.some(o=>o.status!==0),
+    freeDeliveryCredits: await freeDeliveryBalance(db,req.user.id),
   });
 });
 router.put("/cart", async (req, res) => {

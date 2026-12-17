@@ -223,11 +223,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
     }
     c.toast("کپی شد");
   };
-  const referralCode = c.user?.id
-    ? `NAZ-${c.user.id}`
-    : c.user?.phone
-      ? `NAZ-${c.user.phone}`
-      : "NAZ-NAZARABAD";
+  const referralCode = c.user?.id && !c.isGuest ? `نظرآباد-${c.user.id}` : "";
   const referralLink = `${window.location.origin}/?ref=${encodeURIComponent(referralCode)}`;
   const referralMessage = `با لینک من از نظرآباد شاپ خرید کن؛ کد دعوت ${referralCode}: ${referralLink}`;
   const shareReferral = async () => {
@@ -257,17 +253,20 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
 
   switch (sheet) {
     case "invite":
+      if (!referralCode) return <Sheet title="دعوت دوستان" onClose={close}><p className="p-5 text-center text-sm">برای دریافت لینک دعوت شخصی، ابتدا وارد حساب شوید.</p><button className="w-full rounded-xl bg-brand p-3 text-white" onClick={()=>{close();c.go("account");}}>بازگشت به حساب</button></Sheet>;
       return (
         <Sheet title="دعوت دوستان" onClose={close}>
           <div className="rounded-3xl bg-gradient-to-l from-[#eaf5ff] to-[#f5f8f5] p-5 text-center">
             <Gift className="mx-auto h-10 w-10 text-brand" />
             <p className="mt-3 text-[14px] font-black text-ink">
-              با هر دعوت موفق، هر دو نفر تخفیف می‌گیرید!
+              با هر دعوت موفق، ارسال رایگان هدیه بگیرید!
             </p>
             <p className="mx-auto mt-1.5 max-w-64 text-[11px] font-medium leading-5 text-muted">
-              کد دعوت خود را برای دوستانتان در نظرآباد بفرستید؛ بعد از اولین
-              خرید آن‌ها، کد تخفیف به حساب شما اضافه می‌شود.
+              لینک شخصی خود را با دوستانتان به اشتراک بگذارید.
+              پاداش دعوت، ارسال رایگان است، نه کد تخفیف.
+              ثبت خودکار پاداش دعوت هنوز فعال نیست.
             </p>
+            <p className="mt-3 text-[12px] font-bold text-brand">ارسال رایگان قابل استفاده: {pd(c.freeDeliveryCredits)}</p>
             <div className="mx-auto mt-4 flex max-w-72 items-center gap-2 rounded-2xl bg-white p-2 shadow-sm">
               <span
                 dir="ltr"

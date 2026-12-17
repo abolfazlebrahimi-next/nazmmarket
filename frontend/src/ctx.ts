@@ -105,6 +105,7 @@ export interface AppCtx {
   /** What `appliedCode` is worth on its own, before the first-order offer. */
   codeDiscount: number;
   discountAmount: number;
+  freeDeliveryCredits: number;
   deliveryFee: number;
   deliveryPayAtDoor: boolean;
   setDeliveryPayAtDoor(value: boolean): void;

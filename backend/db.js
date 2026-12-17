@@ -94,6 +94,8 @@ async function ensureIndex(table, indexName, columns, unique = false) {
 
 export async function migrate() {
   const schema = [
+    `CREATE TABLE IF NOT EXISTS free_delivery_grants (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,quantity INT UNSIGNED NOT NULL,reason VARCHAR(300) NOT NULL,request_key VARCHAR(80) NOT NULL UNIQUE,created_at VARCHAR(32) NOT NULL,KEY(user_id)) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS free_delivery_uses (order_id VARCHAR(40) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(user_id)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS admin_sms_batches (id VARCHAR(80) PRIMARY KEY,actor_hash CHAR(64) NOT NULL,payload_hash CHAR(64) NOT NULL,message_text TEXT NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS admin_sms_messages (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,batch_id VARCHAR(80) NOT NULL,recipient VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL,provider_id VARCHAR(80) NULL,created_at VARCHAR(32) NOT NULL,started_at VARCHAR(32) NULL,UNIQUE KEY(batch_id,recipient)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS otp_dispatches (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,request_id CHAR(36) NOT NULL,purpose VARCHAR(32) NOT NULL,http_status INT NOT NULL,provider_id VARCHAR(80) NULL,status VARCHAR(20) NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
@@ -745,6 +747,7 @@ export const mapOrder = (r) => ({
   discount: Number(r.discount),
   delivery: Number(r.delivery),
   collectAtDoor: collectAtDoor(r),
+  giftedShipping: Number(parseJson(r.fare_details, {})?.giftedShipping || 0),
   total: Number(r.total),
   customerVat: Number(r.customer_vat || 0),
   customerCommissionRate: Number(r.customer_commission_rate || 0),

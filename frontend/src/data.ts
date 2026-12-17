@@ -230,6 +230,7 @@ export type Order = {
   firstOfferDiscount?: number;
   delivery?: number;
   collectAtDoor?: number;
+  giftedShipping?: number;
   total: number;
   customerVat?: number;
   customerCommissionRate?: number;

@@ -1,3 +1,4 @@
+import { freeDeliveryBalance } from "../free-deliveries.js";
 import { decryptSellerValue } from "../seller-security.js";
 import adminSms from "./admin-sms.js";
 import {controlOrder} from "../admin-order-control.js";
@@ -121,6 +122,24 @@ router.get("/orders", async (req, res) => {
     page,
     size,
   });
+});
+router.get("/users/:id/free-deliveries",async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  if(!await db.get("SELECT id FROM users WHERE id=?",[req.params.id]))return fail(res,404,"مشتری پیدا نشد.");
+  res.json({available:await freeDeliveryBalance(db,req.params.id)});
+});
+router.post("/users/:id/free-deliveries",async(req,res)=>{
+  const quantity=Number(req.body?.quantity),reason=String(req.body?.reason||"").trim(),key=String(req.body?.requestKey||"");
+  if(!Number.isInteger(quantity)||quantity<1||quantity>1000||reason.length<3||reason.length>300||!/^[a-f0-9-]{36}$/i.test(key))return fail(res,400,"تعداد ۱ تا ۱۰۰۰، توضیح و شناسهٔ درخواست معتبر الزامی است.");
+  const result=await db.transaction(async tx=>{
+    const user=await tx.get("SELECT id FROM users WHERE id=? FOR UPDATE",[req.params.id]);
+    if(!user)return null;
+    const prior=await tx.get("SELECT user_id,quantity,reason FROM free_delivery_grants WHERE request_key=?",[key]);
+    if(prior&&(Number(prior.user_id)!==Number(user.id)||Number(prior.quantity)!==quantity||prior.reason!==reason))throw Object.assign(new Error("شناسهٔ درخواست برای عملیات دیگری استفاده شده است."),{status:409});
+    if(!prior)await tx.run("INSERT INTO free_delivery_grants (user_id,quantity,reason,request_key,created_at) VALUES (?,?,?,?,?)",[user.id,quantity,reason,key,new Date().toISOString()]);
+    return {available:await freeDeliveryBalance(tx,user.id)};
+  });
+  if(!result)return fail(res,404,"مشتری پیدا نشد.");res.json(result);
 });
 router.get("/users", async (req, res) => {
   const page = Math.max(

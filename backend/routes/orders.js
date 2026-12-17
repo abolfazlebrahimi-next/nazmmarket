@@ -1,3 +1,4 @@
+import { freeDeliveryBalance, reserveFreeDelivery } from "../free-deliveries.js";
 import { sellerShippingDiscount } from "../shipping-promotion.js";
 import {checkoutBenefits} from "../checkout-benefits.js";
 import {activityStart} from "../activity-fees.js";
@@ -116,7 +117,8 @@ router.post("/delivery/quote", requireAuth, async (req, res) => {
       weightKg,
       weather: settings.weather,
     });
-  res.json({quote:{...quote,fee:previous?quote.fee:0,firstPurchaseFree:!previous}});
+  const freeCredits=await freeDeliveryBalance(db,req.user.id);
+  res.json({quote:{...quote,fee:previous && freeCredits===0 ? quote.fee : 0,freeDeliveryCredits:freeCredits,firstPurchaseFree:!previous}});
 });
 router.post("/orders", requireAuth, async (req, res) => {
   try {
@@ -375,6 +377,9 @@ router.post("/orders", requireAuth, async (req, res) => {
       const sellerShipping = sellerShippingDiscount(storeRow, subtotal-discount, delivery, deliveryMode);
       if(sellerShipping>0) delivery=0;
       quote.sellerShipping = sellerShipping;
+      const giftedShipping=deliveryMode === "courier" && delivery>0 && await freeDeliveryBalance(tx,req.user.id)>0 ? delivery : 0;
+      if(giftedShipping>0) delivery=0;
+      quote.giftedShipping=giftedShipping;
       const sellerStart = payment === "wallet" ? await activityStart(tx,"seller",storeRow.seller_id) : null;
       // Platform-funded promotions do not reduce the seller's entitlement.
       const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
@@ -453,7 +458,7 @@ router.post("/orders", requireAuth, async (req, res) => {
             ? storeRow.lng ?? null
             : addressRow?.lng ?? null,
           JSON.stringify(quote),
-          delivery + sellerShipping,
+          delivery + sellerShipping + giftedShipping,
           0, // The actual courier rate is fixed when that courier claims the trip.
           sellerFee.amount,
           firstOrderDiscount,
@@ -466,6 +471,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           id,
         ],
       );
+      if(giftedShipping>0) await reserveFreeDelivery(tx,req.user.id,id);
       await recordOrderEvent(tx, id, payment === "online" ? -1 : 1, "customer", req.user.id);
       if (promo)
         await consumePromo(tx, {

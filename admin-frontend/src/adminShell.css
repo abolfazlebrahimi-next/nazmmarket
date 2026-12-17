@@ -634,3 +634,7 @@ table tbody tr.is-open > td {
   .admin-mobile-bottom button[aria-current=page] { color:#0076c8; font-weight:800; }
   .admin-shell .content { padding-bottom:100px; min-width:0; }
 }
+
+.free-delivery-overlay{position:fixed;inset:0;background:#12345266;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:200;}
+.free-delivery-overlay .panel{width:min(100%,480px);max-height:90dvh;overflow:auto;display:grid;gap:16px;padding:24px;}
+.free-delivery-overlay label{display:grid;gap:8px;}

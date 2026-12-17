@@ -128,6 +128,7 @@ export type ServerState = {
   pro: boolean;
   firstOrderEligible: boolean;
   firstPurchaseEligible: boolean;
+  freeDeliveryCredits?: number;
 };
 
 export type WalletTx = {

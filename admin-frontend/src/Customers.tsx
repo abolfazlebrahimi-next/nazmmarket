@@ -1,3 +1,4 @@
+import FreeDeliveryGrant from "./FreeDeliveryGrant";
 import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
@@ -56,6 +57,7 @@ const query = ({
  * server so the list stays complete rather than only the first page.
  */
 export default function Customers({ api }: { api: Api }) {
+  const [giftUser,setGiftUser]=useState<{id:number;name:string}|null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -253,7 +255,7 @@ export default function Customers({ api }: { api: Api }) {
         <table>
           <thead>
             <tr>
-              <th>مشتری</th>
+              <th>مشتری</th><th>ارسال رایگان</th>
               <th>موبایل</th>
               <th>سفارش‌ها</th>
               <th>مبلغ خرید</th>
@@ -271,6 +273,7 @@ export default function Customers({ api }: { api: Api }) {
                   <b>{label(u)}</b>
                   <small>شناسه {toPersianDigits(u.id)}</small>
                 </td>
+                <td><button type="button" onClick={()=>setGiftUser({id:u.id,name:label(u)})}>هدیهٔ ارسال رایگان</button></td>
                 <td dir="ltr" className="mono">
                   {u.phone}
                 </td>
@@ -339,12 +342,13 @@ export default function Customers({ api }: { api: Api }) {
         </footer>
       )}
       <p className="definition">
-        «فعال» یعنی کاربر در ۳۰ روز اخیر وارد شده است. مبلغ خرید، جمع سبد
+        «آنلاین» یعنی کاربر در ۵ دقیقهٔ اخیر فعالیت احرازشده داشته است. مبلغ خرید، جمع سبد
         سفارش‌های تکمیل‌شده است و هزینهٔ ارسال هم در آن محاسبه می‌شود.
         «کدهای مصرفی» هر دو خانوادهٔ کد (فروشگاه و سراسری) را می‌شمارد؛ مبلغ آن،
         جمع تخفیفی است که روی سفارش همان مشتری اعمال شده و با لغو سفارش به صفر
         بازمی‌گردد.
       </p>
+      {giftUser&&<FreeDeliveryGrant api={api} user={giftUser} onClose={()=>setGiftUser(null)}/>}
     </section>
   );
 }
