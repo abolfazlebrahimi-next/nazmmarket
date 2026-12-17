@@ -336,13 +336,24 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     }
   };
 
+  const continueWithPhone = async () => {
+    const phone=onlyDigits(phoneInput);
+    if(!/^09\d{9}$/.test(phone)){setError("شماره موبایل معتبر وارد کنید.");return;}
+    setBusy(true);setError("");
+    try {
+      const result=await api.auth.entryMethod(phone);
+      if(result.method === "password") startPasswordLogin();
+      else await requestCode("login",phone);
+    } catch(cause) { setError(errorMessage(cause,"بررسی شماره انجام نشد؛ دوباره تلاش کنید.")); }
+    finally { setBusy(false); }
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     switch (step) {
       case "phone":
-        if(!/^09\d{9}$/.test(onlyDigits(phoneInput))){setError("شماره موبایل معتبر وارد کنید.");break;}
-        void requestCode("login", phoneInput);
+        void continueWithPhone();
         break;
       case "passwordLogin":
         void loginWithPassword();

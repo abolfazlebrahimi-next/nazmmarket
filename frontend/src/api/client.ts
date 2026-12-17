@@ -154,6 +154,7 @@ export const api = {
       body,
     }),
   auth: {
+    entryMethod: (phone: string) => request<{method:"password"|"otp"}>("/auth/entry-method",{method:"POST",body:{phone,role:"customer"},auth:false}),
     passwordEntry:(phone:string,password:string)=>request<AuthResponse>("/auth/password-entry",{method:"POST",body:{phone,password},auth:false}),
     login: (phone: string, password: string) =>
       request<AuthResponse>("/auth/login", {

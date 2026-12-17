@@ -152,6 +152,22 @@ router.post("/register", (_req, res) =>
   bad(res, 410, "otp_verification_required", "برای ساخت حساب، ابتدا شماره موبایل را با کد پیامکی تأیید کنید."),
 );
 
+// Phone-first UI routing: no session, personal information or signup proof is issued.
+const discoveryAttempts = new Map();
+router.post("/entry-method", (req,res,next)=>{
+  const now=Date.now(),key=req.ip||"unknown",windowMs=15*60000;
+  for(const [ip,row] of discoveryAttempts)if(now-row.at>=windowMs)discoveryAttempts.delete(ip);
+  const row=discoveryAttempts.get(key)||{at:now,count:0};
+  if(row.count>=40)return bad(res,429,"too_many_attempts","تعداد بررسی شماره زیاد است؛ کمی بعد دوباره تلاش کنید.");
+  row.count++;discoveryAttempts.set(key,row);next();
+}, async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  const phone=normalizePhone(req.body?.phone),role=req.body?.role??"customer";
+  const table={customer:"users",seller:"seller_accounts",courier:"courier_accounts"}[role];
+  if(!isValidPhone(phone)||!Object.hasOwn({customer:1,seller:1,courier:1},role))return bad(res,400,"invalid_request","شماره موبایل و نوع حساب معتبر وارد کنید.");
+  const account=await db.get(`SELECT id FROM ${table} WHERE phone=?`,[phone]);
+  res.json({method:account?"password":"otp"});
+});
 router.post("/otp/request", otpRequestThrottle, async (req, res) => {
   const phone = normalizePhone(req.body?.phone ?? "");
   const role = req.body?.role;
