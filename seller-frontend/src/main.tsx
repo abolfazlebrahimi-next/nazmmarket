@@ -1,3 +1,4 @@
+import "../../shared/goftino";
 import PanelErrorBoundary from "../../shared/PanelErrorBoundary";
 import React from "react";
 import ReactDOM from "react-dom/client";

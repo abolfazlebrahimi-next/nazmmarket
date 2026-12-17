@@ -74,7 +74,7 @@ export default function RoleLogin({
             if (!/^09\d{9}$/.test(phone))
               throw new Error("شماره موبایل معتبر وارد کنید.");
             if (method === "phone") {
-              setMethod("password");
+              await send();
               return;
             }
             const result =

@@ -314,7 +314,7 @@ export default function OrdersView({
 }) {
   const orders = c.orders.filter((o) =>
     historyOnly
-      ? o.status === 0 || o.status === 5
+      ? o.status === 5
       : o.status === -1 || o.status >= 1 && o.status <= 4,
   );
   return (

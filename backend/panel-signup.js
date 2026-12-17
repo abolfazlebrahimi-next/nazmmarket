@@ -9,7 +9,7 @@ export async function consumePanelSignup(tx, token, phone, role) {
   if (
     !row ||
     row.phone !== phone ||
-    ![`${role}_signup`,`${role}_password_signup`].includes(row.purpose) ||
+    row.purpose !== `${role}_signup` ||
     Number(row.expires_at) <= Date.now()
   )
     return false;

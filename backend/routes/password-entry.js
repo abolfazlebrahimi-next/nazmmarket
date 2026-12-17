@@ -5,7 +5,6 @@ import {
   normalizePhone,
   isValidPhone,
   loginThrottle,
-  hashPassword,
   verifyPassword,
 } from "../auth.js";
 const router = Router();
@@ -62,38 +61,7 @@ router.post(
           )
             return null;
         } else {
-          if (password.length < 10)
-            throw Object.assign(
-              new Error("برای ساخت حساب، رمز حداقل ۱۰ نویسه انتخاب کنید."),
-              { status: 400 },
-            );
-          if (role !== "customer") {
-            const signupToken = crypto.randomBytes(32).toString("hex"),
-              now = Date.now();
-            // This proves only a password signup request, NOT SMS ownership of a phone.
-            await tx.run(
-              "INSERT INTO auth_otp_challenges (token_hash,phone,purpose,expires_at,created_at) VALUES (?,?,?,?,?)",
-              [
-                crypto.createHash("sha256").update(signupToken).digest("hex"),
-                phone,
-                `${role}_password_signup`,
-                now + 10 * 60000,
-                now,
-              ],
-            );
-            return {
-              needsRegistration: true,
-              signupToken,
-              phoneVerified: false,
-            };
-          }
-          const info = await tx.run(
-            "INSERT INTO users (phone,password_hash,first_name,last_name,created_at) VALUES (?,?,?,?,?)",
-            [phone, hashPassword(password), "", "", new Date().toISOString()],
-          );
-          account = await tx.get("SELECT * FROM users WHERE id = ?", [
-            info.insertId,
-          ]);
+          throw Object.assign(new Error("برای ثبت‌نام ابتدا شماره موبایل را با کد پیامکی تأیید کنید."), {status: 403, code: "otp_signup_required"});
         }
         const token = crypto.randomBytes(32).toString("hex"),
           session = {

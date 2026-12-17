@@ -73,25 +73,10 @@ const post = async (body) => {
   );
   return { status: r.status, body: await r.json() };
 };
-test("new customer can create and enter without OTP; cannot replace existing password", async () => {
-  const phone = "09123456780";
-  assert.equal((await post({ phone, password: "short" })).status, 400);
-  const r = await post({ phone, password: "new-strong-password" });
-  assert.equal(r.status, 200);
-  assert.equal(r.body.token.length, 64);
-  assert.equal(r.body.user.phone, phone);
-  assert.equal(
-    (await post({ phone, password: "attacker-password" })).status,
-    401,
-  );
-  assert.equal(
-    (await post({ phone, password: "new-strong-password" })).status,
-    200,
-  );
-  assert.equal(
-    writes.filter((w) => w.sql.includes("INSERT INTO users")).length,
-    1,
-  );
+test("new customer must verify OTP and password entry cannot create an account", async () => {
+  const r = await post({phone:"09123456780",password:"new-strong-password"});
+  assert.equal(r.status,403);
+  assert.equal(writes.some(w=>w.sql.includes("INSERT INTO users")),false);
 });
 test("existing role accounts require their own password and disabled sellers cannot enter", async () => {
   for (const role of ["seller", "courier"]) {
@@ -119,38 +104,16 @@ test("existing role accounts require their own password and disabled sellers can
     401,
   );
 });
-test("new operational accounts complete signup without SMS but do not receive approval/session before required details", async () => {
-  for (const role of ["seller", "courier"]) {
-    const phone = "09123456781";
-    const r = await post({ phone, password: "new-strong-password", role });
-    assert.equal(r.status, 200);
-    assert.equal(r.body.needsRegistration, true);
-    assert.equal(r.body.phoneVerified, false);
-    assert.equal(r.body.token, undefined);
-    const hash = crypto
-      .createHash("sha256")
-      .update(r.body.signupToken)
-      .digest("hex");
-    assert.equal(challenges.get(hash).purpose, `${role}_password_signup`);
-    assert.equal(
-      await consumePanelSignup(
-        db,
-        r.body.signupToken,
-        phone,
-        role === "seller" ? "courier" : "seller",
-      ),
-      false,
-    );
-    assert.equal(
-      await consumePanelSignup(db, r.body.signupToken, phone, role),
-      true,
-    );
-    assert.equal(
-      await consumePanelSignup(db, r.body.signupToken, phone, role),
-      false,
-    );
+test("new seller and courier cannot obtain registration proof without OTP", async () => {
+  for (const role of ["seller","courier"]) {
+    const r=await post({phone:"09123456781",password:"new-strong-password",role});
+    assert.equal(r.status,403);
+    assert.equal(r.body.signupToken,undefined);
+    const token="b".repeat(64), phone="09123456781";
+    challenges.set(crypto.createHash("sha256").update(token).digest("hex"),{phone,purpose:`${role}_password_signup`,expires_at:Date.now()+60000});
+    assert.equal(await consumePanelSignup(db,token,phone,role),false);
   }
-  assert.equal(providerCalls, 0);
+  assert.equal(providerCalls,0);
 });
 test.after(async () => {
   globalThis.fetch = realFetch;

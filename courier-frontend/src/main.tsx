@@ -1,3 +1,4 @@
+import "../../shared/goftino";
 import PanelErrorBoundary from "../../shared/PanelErrorBoundary";
 import React from "react";
 import { createRoot } from "react-dom/client";

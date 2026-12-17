@@ -77,7 +77,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto app-scroll">
       <ScreenHeader title="انتخاب آدرس" onBack={confirm} />
       <div className="relative shrink-0">
         <MapPicker
@@ -95,7 +95,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
 
       </div>
 
-      <div className="relative z-10 -mt-5 flex flex-1 flex-col rounded-t-[26px] bg-white px-5 pb-6 pt-3 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.35)] lg:overflow-y-auto app-scroll">
+      <div className="relative z-10 -mt-5 flex flex-1 flex-col rounded-t-[26px] bg-white px-5 pb-6 pt-3 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.35)] min-h-0 overflow-y-auto app-scroll">
         <div className="mx-auto h-1 w-10 rounded-full bg-line" />
         <h2 className="mt-3 text-center text-[16px] font-black text-ink">انتخاب آدرس</h2>
         <button type="button" onClick={saveCurrentLocation} disabled={locating} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-soft px-4 py-3 text-[12px] font-black text-brand-dark transition active:scale-[0.99] disabled:opacity-60">

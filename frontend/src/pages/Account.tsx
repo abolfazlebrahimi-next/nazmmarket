@@ -1,3 +1,4 @@
+import { openOnlineSupport } from "../../../shared/goftino";
 import { SUPPORT_PHONES } from "../support";
 import { useEffect, useState } from "react";
 import {
@@ -364,7 +365,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
             <button
               type="button"
               onClick={() =>
-                c.toast("گفت‌وگوی آنلاین با اتصال بک‌اند فعال می‌شود")
+                openOnlineSupport()
               }
               className="flex w-full items-center gap-3 rounded-2xl border border-line p-3.5 text-ink"
             >

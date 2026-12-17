@@ -59,7 +59,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
   const titleByStep: Record<AuthStep, string> = {
     phone: "",
-    passwordLogin: "ورود / ساخت حساب با رمز عبور",
+    passwordLogin: "ورود با رمز عبور",
     otp: "",
     register: "تکمیل ساخت حساب",
     forgotPhone: "بازیابی رمز عبور",
@@ -342,7 +342,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     switch (step) {
       case "phone":
         if(!/^09\d{9}$/.test(onlyDigits(phoneInput))){setError("شماره موبایل معتبر وارد کنید.");break;}
-        startPasswordLogin();
+        void requestCode("login", phoneInput);
         break;
       case "passwordLogin":
         void loginWithPassword();
@@ -370,7 +370,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
   const isOtpStep = step === "otp" || step === "forgotOtp";
   const submitLabel: Record<AuthStep, string> = {
     phone: "ادامه",
-    passwordLogin: "ورود / ساخت حساب",
+    passwordLogin: "ورود به حساب",
     otp: "تأیید کد و ادامه",
     register: "ساخت حساب و ورود",
     forgotPhone: "دریافت کد بازیابی",
@@ -465,7 +465,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
             {step === "passwordLogin" && (
               <PasswordField
-                label="رمز عبور (برای حساب جدید حداقل ۱۰ نویسه)"
+                label="رمز عبور"
                 name="password"
                 value={password}
                 onChange={(value) => {
