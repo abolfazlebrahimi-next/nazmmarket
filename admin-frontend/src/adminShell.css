@@ -638,3 +638,48 @@ table tbody tr.is-open > td {
 .free-delivery-overlay{position:fixed;inset:0;background:#12345266;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:200;}
 .free-delivery-overlay .panel{width:min(100%,480px);max-height:90dvh;overflow:auto;display:grid;gap:16px;padding:24px;}
 .free-delivery-overlay label{display:grid;gap:8px;}
+
+/* Override the legacy horizontal mobile navigation inside the hamburger drawer. */
+@media (max-width: 900px) {
+  .admin-shell .sidebar {
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+  .admin-shell .sidebar nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .admin-shell .sidebar .nav-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 5px;
+    margin: 0;
+  }
+  .admin-shell .sidebar nav button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    padding: 12px;
+    font-size: 13px;
+    white-space: normal;
+    text-align: right;
+  }
+  .admin-shell .sidebar nav button svg { flex-shrink: 0; }
+  .admin-shell .sidebar nav button .count { margin-inline-start: auto; }
+  .admin-shell .sidebar .logout {
+    position: static;
+    margin-top: 20px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+}
