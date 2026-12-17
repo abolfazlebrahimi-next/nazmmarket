@@ -1,0 +1,10 @@
+# Seller workflow and dispatch corrections
+
+- Courier offers and claims no longer filter orders by address_city text. Seller marking an order ready no longer auto-pauses dispatch for an out-of-city label. Existing intentionally or automatically paused orders are not globally resumed: seller must retry dispatch for these. Geographic checkout validation is unchanged.
+- Withdrawals still require actual earned platform-held money and approval. Account inactive, store unapproved, and insufficient available balance now have distinct messages. Seller account screen shows earned, reserved/paid withdrawals and available separately. No balance was fabricated or historical financial values backfilled; a specific live-account discrepancy requires inspecting its paid/completed sales and withdrawal records.
+- Promotions have separate tabs for coupons, first purchase and free shipping. First purchase products have individual percentages (15–100), select-all up to 30, and search. A nullable percent column on store_first_offer_products preserves legacy offers through COALESCE with the old shared percentage. Both catalog and checkout use the product-specific percentage.
+- Normal product editing supports percentage or exact fixed-amount discounts within the master product discount ceiling. Final price and computed percentage appear in the seller editor. Product category defaults to the existing value and may be changed to a category present in the central catalog.
+- Numeric seller inputs render grouped thousands while form and API payloads remain raw numeric strings. Numeric identity/phone fields are not grouped. This applies to seller amount, inventory, discount and threshold inputs; other panels' numeric editors are not migrated by this change.
+- Customer store detail now renders store.tags (including free shipping threshold), not just the store list card. Product detail uses the unit and stock without the redundant unit label.
+
+Deployment: backend migration and restart required before publishing updated seller/customer builds. Real account financial discrepancy, end-to-end checkout and browser UX are not verified by source/unit tests.

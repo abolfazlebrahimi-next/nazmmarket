@@ -93,6 +93,7 @@ export function StorePage({ c, storeId }: { c: AppCtx; storeId: number }) {
           </div>
         </div>
       </div>
+      {store.tags.length > 0 && <div className="mx-4 mt-3 flex flex-wrap gap-2">{store.tags.map(tag => <span key={tag} className="rounded-full bg-brand-soft px-3 py-2 text-[11px] font-bold text-brand-dark">{tag}</span>)}</div>}
       <div className="mx-4 my-3 rounded-2xl border border-brand/20 bg-brand/5 p-3">
         <p className="mb-2 text-xs font-black text-brand-dark">خرید تلفنی با پشتیبانی</p>
         <div className="flex flex-wrap gap-2">
@@ -519,7 +520,7 @@ export function ProductModal({ c }: { c: AppCtx }) {
               {p.name}
             </h3>
             <p className="mt-1 text-[11px] font-medium text-muted">
-              واحد فروش: {p.unit} · موجودی: {pd(p.stock ?? 0)} {p.unit}
+              {p.unit} · موجودی: {pd(p.stock ?? 0)}
             </p>
             {p.description && (
               <p className="mt-3 whitespace-pre-wrap text-[12px] leading-7 text-muted">

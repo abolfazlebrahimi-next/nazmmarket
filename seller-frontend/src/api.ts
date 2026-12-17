@@ -107,6 +107,7 @@ export type DashboardStats = {
 };
 /** پیکربندی «خرید اول» فروشگاه. */
 export type FirstOfferConfig = {
+  productPercents?: Record<number, number>;
   percent: number;
   minBasket: number;
   active: boolean;
@@ -277,6 +278,8 @@ export const sellerApi = {
     id: number,
     body: Partial<Pick<Product, "price" | "stock">> & {
       discountPercent?: number;
+      discountAmount?: number;
+      category?: string;
     },
   ) => call<{ product: Product }>(`/products/${id}`, { method: "PATCH", body }),
   deleteProduct: (id: number) =>
@@ -325,6 +328,7 @@ export const sellerApi = {
     call<{ offer: FirstOfferConfig | null }>("/first-offer"),
   saveFirstOffer: (body: {
     productIds: number[];
+    productPercents?: Record<number, number>;
     percent: number;
     minBasket?: number;
     active?: boolean;

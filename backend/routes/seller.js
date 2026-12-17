@@ -345,13 +345,14 @@ router.post("/withdrawals", async (req,res)=>{
   const ok=await db.transaction(async tx=>{
     const owner=await tx.get("SELECT active FROM seller_accounts WHERE id=? FOR UPDATE",[req.seller.id]);
     const store=await tx.get("SELECT is_active FROM stores WHERE seller_id=?",[req.seller.id]);
-    if(!owner?.active||!store?.is_active)return false;
+    if(!owner?.active) return "account_inactive";
+    if(!store?.is_active) return "store_unapproved";
     const wallet=await sellerWallet(req.seller.id,tx);
-    if(amount>wallet.available)return false;
+    if(amount>wallet.available)return "insufficient";
     await tx.run("INSERT INTO seller_withdrawals (seller_id,amount,iban,status,created_at) VALUES (?,?,?,'pending',?)",[req.seller.id,amount,iban,new Date().toISOString()]);
     return true;
   });
-  if(!ok)return fail(res,409,"withdrawal_unavailable","موجودی کافی نیست یا فروشگاه تأیید نشده است.");
+  if(ok!==true)return fail(res,409,"withdrawal_unavailable",ok==="store_unapproved"?"برای برداشت، فروشگاه باید توسط مدیریت تأیید شود.":ok==="account_inactive"?"حساب فروشنده فعال نیست؛ با پشتیبانی تماس بگیرید.":"مبلغ درخواستی بیشتر از موجودی قابل برداشت است؛ فروش‌های تکمیل‌شده و برداشت‌های در انتظار را بررسی کنید.");
   res.status(201).json({ok:true});
 });
 router.patch("/account", async (req, res) => {
@@ -474,7 +475,7 @@ router.get("/first-offer", async (req, res) => {
   );
   const rows = offer
     ? await db.all(
-        "SELECT product_id FROM store_first_offer_products WHERE offer_id=?",
+        "SELECT product_id,percent FROM store_first_offer_products WHERE offer_id=?",
         [offer.id],
       )
     : [];
@@ -485,6 +486,7 @@ router.get("/first-offer", async (req, res) => {
           minBasket: Number(offer.min_basket),
           active: Boolean(offer.active),
           productIds: rows.map((r) => Number(r.product_id)),
+          productPercents: Object.fromEntries(rows.map(r=>[r.product_id,Number(r.percent ?? offer.percent)])),
         }
       : null,
   });
@@ -530,11 +532,13 @@ router.put("/first-offer", async (req, res) => {
       "too_many_products",
       "حداکثر ۳۰ کالا برای خرید اول می‌توان انتخاب کرد.",
     );
+  const productPercents = Object.fromEntries(productIds.map(id => [id, Number(b.productPercents?.[id] ?? percent)]));
+  if(Object.values(productPercents).some(value => !Number.isInteger(value) || value < 15 || value > 100))return fail(res,400,"invalid_percent","تخفیف هر کالا باید بین ۱۵ تا ۱۰۰ درصد باشد.");
   const placeholders = productIds.map(() => "?").join(",");
-  const owned = await db.all(
+  const owned = productIds.length ? await db.all(
     `SELECT id FROM products WHERE seller_id=? AND store_id=? AND id IN (${placeholders})`,
     [req.seller.id, store.id, ...productIds],
-  );
+  ) : [];
   if (owned.length !== productIds.length)
     return fail(
       res,
@@ -565,13 +569,13 @@ router.put("/first-offer", async (req, res) => {
     ]);
     for (const productId of productIds)
       await tx.run(
-        "INSERT INTO store_first_offer_products (offer_id, product_id) VALUES (?, ?)",
-        [offer.id, productId],
+        "INSERT INTO store_first_offer_products (offer_id, product_id, percent) VALUES (?, ?, ?)",
+        [offer.id, productId, productPercents[productId]],
       );
     return result;
   });
   res.json({
-    offer: { percent, minBasket, active, productIds },
+    offer: { percent, minBasket, active, productIds, productPercents },
   });
 });
 router.put("/store", (req, res, next) =>
@@ -803,20 +807,21 @@ router.patch("/products/:id", async (req, res) => {
   const b = req.body ?? {};
   if (
     Object.keys(b).some(
-      (k) => !["price", "discountPercent", "stock"].includes(k),
+      (k) => !["price", "discountPercent", "discountAmount", "stock", "category"].includes(k),
     )
   )
     return fail(
       res,
       400,
       "forbidden_fields",
-      "فقط قیمت، تخفیف و موجودی قابل تغییر است.",
+      "فقط قیمت، تخفیف، دسته و موجودی قابل تغییر است.",
     );
   if (
     b.stock !== undefined &&
     (!Number.isSafeInteger(Number(b.stock)) || Number(b.stock) < 0)
   )
     return fail(res, 400, "invalid_stock", "موجودی معتبر نیست.");
+  if(b.category !== undefined && !await db.get("SELECT id FROM master_products WHERE category=? LIMIT 1",[String(b.category)]))return fail(res,400,"invalid_category","دستهٔ کالا معتبر نیست.");
   const product = await db.get(
     "SELECT * FROM products WHERE id=? AND seller_id=?",
     [req.params.id, req.seller.id],
@@ -837,17 +842,23 @@ router.patch("/products/:id", async (req, res) => {
         "SELECT * FROM products WHERE id=? AND seller_id=? FOR UPDATE",
         [product.id, req.seller.id],
       );
-      const { price, oldPrice } = sellerPrice(
+      let { price, oldPrice } = sellerPrice(
         Number(b.price ?? live.old_price ?? live.price),
         Number(b.discountPercent ?? 0),
         Number(master.max_discount),
       );
+      if(b.discountAmount !== undefined){
+        const base=Number(b.price ?? live.old_price ?? live.price),amount=Number(b.discountAmount);
+        if(!Number.isSafeInteger(amount)||amount<0||amount>=base||amount*100>base*Number(master.max_discount))throw Object.assign(new Error("مبلغ تخفیف از سقف مجاز بیشتر است."),{status:400,code:"invalid_price"});
+        price=base-amount;oldPrice=amount?base:null;
+      }
       await tx.run(
-        "UPDATE products SET price=?,old_price=?,stock=? WHERE id=? AND seller_id=?",
+        "UPDATE products SET price=?,old_price=?,stock=?,category=? WHERE id=? AND seller_id=?",
         [
           price,
           oldPrice,
           Number(b.stock ?? live.stock),
+          b.category ?? live.category,
           product.id,
           req.seller.id,
         ],
@@ -1038,13 +1049,6 @@ router.patch("/orders/:id/status", async (req, res) => {
       ],
     );
     if (result.affectedRows) {
-      // سفارش‌های خارج از نظرآباد به «پیک‌های پلتفرم» پیشنهاد نمی‌شوند؛
-      // فروشنده خودش ارسال می‌کند یا سفارش را رد می‌کند.
-      if (next === 3)
-        await tx.run(
-          "UPDATE orders SET dispatch_paused=1 WHERE id=? AND delivery_mode='courier' AND address_city NOT IN ('','نظرآباد')",
-          [req.params.id],
-        );
       await recordOrderEvent(tx, req.params.id, next, "seller", req.seller.id);
     }
     return result.affectedRows;

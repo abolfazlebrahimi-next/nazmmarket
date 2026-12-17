@@ -39,9 +39,8 @@ router.post("/orders/:id/claim", async (req, res) => {
         );
       // پذیرش سفارش نباید به کلید فعالیت وابسته باشد؛ با پذیرش، سفیر آنلاین می‌شود.
       if (!c?.active || c.verification_status !== "approved") return false;
-      // پیک‌های پلتفرم فقط سفارش‌های نظرآباد را برمی‌دارند؛
-      // نه فاصله (کیلومتر) مهم است نه تازگی موقعیت.
-      if (o.address_city && o.address_city !== "نظرآباد") return false;
+      // Accepted courier orders are not filtered by the typed city label.
+
       if (
         Number(o.status) !== 3 ||
         o.delivery_mode !== "courier" ||

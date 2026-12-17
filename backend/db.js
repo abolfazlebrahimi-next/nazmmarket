@@ -392,6 +392,7 @@ export async function migrate() {
     vehicle_document_photo: "VARCHAR(255) NULL",
   }))
     await ensureColumn("courier_accounts", column, definition);
+  await ensureColumn("store_first_offer_products", "percent", "INT NULL");
   await ensureColumn("stores", "free_delivery_min", "BIGINT NULL");
   await ensureColumn("users", "last_seen_at", "VARCHAR(32) NULL");
   await ensureColumn("users", "last_login_at", "VARCHAR(32) NULL");

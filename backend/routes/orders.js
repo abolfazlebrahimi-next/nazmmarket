@@ -337,7 +337,7 @@ router.post("/orders", requireAuth, async (req, res) => {
       // واحد از یکی از آن‌ها را تخفیف می‌گیرد.
       const offerRow = firstOrderProductId
         ? await tx.get(
-            `SELECT o.percent, o.min_basket FROM store_first_offers o
+            `SELECT COALESCE(f.percent,o.percent) AS percent, o.min_basket FROM store_first_offers o
                JOIN store_first_offer_products f ON f.offer_id=o.id
               WHERE o.store_id=? AND o.active=1 AND f.product_id=?`,
             [storeId, firstOrderProductId],

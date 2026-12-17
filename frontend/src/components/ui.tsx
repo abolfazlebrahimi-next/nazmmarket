@@ -152,7 +152,7 @@ export function ProductCard({
   firstOrderOffer?: {
     selected: boolean;
     onSelect: () => void;
-    /** درصد تخفیف خرید اولِ فروشگاه (۲۵ تا ۱۰۰)؛ پیش‌فرض ۵۰. */
+    /** درصد تخفیف خرید اولِ فروشگاه (۱۵ تا ۱۰۰)؛ پیش‌فرض ۵۰. */
     percent?: number;
   };
 }) {

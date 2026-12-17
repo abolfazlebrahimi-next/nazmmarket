@@ -136,7 +136,7 @@ export const discountCodes: DiscountCode[] = [];
 export type FirstOffer = {
   productId: number;
   storeId: number;
-  /** درصد تخفیفِ یک واحد، ۲۵ تا ۱۰۰. */
+  /** درصد تخفیفِ یک واحد، ۱۵ تا ۱۰۰. */
   percent: number;
   /** حداقل مبلغ سبد از همان فروشگاه تا تخفیف اعمال شود. */
   minBasket: number;

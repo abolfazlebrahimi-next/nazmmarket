@@ -1,3 +1,4 @@
+import FormattedNumberInput from "../../shared/FormattedNumberInput";
 import MobileNav from "../../shared/MobileNav";
 import RoleLogin from "../../shared/RoleLogin";
 import PersianDateField from "./PersianDateField";
@@ -144,6 +145,7 @@ function Field({
   );
 }
 function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  if(props.type === "number") return <FormattedNumberInput {...props} className={`input ${props.className ?? ""}`} />;
   return (
     <input
       {...props}
@@ -241,6 +243,9 @@ export default function SellerApp() {
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [editPrice, setEditPrice] = useState("");
   const [editDiscount, setEditDiscount] = useState("0");
+  const [editDiscountMode,setEditDiscountMode]=useState("percent");
+  const [editCategory,setEditCategory]=useState("");
+  const [categoryOptions,setCategoryOptions]=useState<string[]>([]);
   const [editStock, setEditStock] = useState("0");
   const [addProduct, setAddProduct] = useState(false);
   const [addPromo, setAddPromo] = useState(false);
@@ -466,6 +471,9 @@ export default function SellerApp() {
   };
   const updateProduct = async (product: Product) => {
     setEditProduct(product);
+    setEditCategory(product.category);
+    setEditDiscountMode("percent");
+    void sellerApi.bank().then(r=>setCategoryOptions([...new Set(r.products.map(p=>p.category))])).catch(()=>setCategoryOptions([product.category]));
     setEditStock(String(product.stock));
     setEditPrice(String(product.oldPrice ?? product.price));
     setEditDiscount(
@@ -982,7 +990,8 @@ export default function SellerApp() {
                   {
                     price: Number(editPrice),
                     stock: Number(editStock),
-                    discountPercent: Number(editDiscount),
+                    ...(editDiscountMode === "percent" ? {discountPercent:Number(editDiscount)} : {discountAmount:Number(editDiscount)}),
+                    category:editCategory,
                   },
                 );
                 setProducts((old) =>
@@ -1015,12 +1024,14 @@ export default function SellerApp() {
                 onChange={(e) => setEditStock(e.target.value)}
               />
             </Field>
-            <Field label="درصد تخفیف (در سقف مجاز مدیریت)">
+            <Field label="دستهٔ کالا"><SelectInput value={editCategory} onChange={e=>setEditCategory(e.target.value)}>{[...new Set([editCategory,...categoryOptions])].map(cat=><option key={cat} value={cat}>{cat}</option>)}</SelectInput></Field>
+            <Field label="مدل تخفیف"><SelectInput value={editDiscountMode} onChange={e=>{setEditDiscountMode(e.target.value);setEditDiscount("0");}}><option value="percent">درصدی</option><option value="amount">مبلغ تخفیف (تومان)</option></SelectInput></Field>
+            <Field label={editDiscountMode === "percent" ? "درصد تخفیف (در سقف مجاز مدیریت)" : "مبلغ تخفیف (تومان)"}>
               <TextInput
                 type="number"
                 required
                 min="0"
-                max="90"
+                max={editDiscountMode === "percent" ? "100" : editPrice}
                 value={editDiscount}
                 onChange={(e) => setEditDiscount(e.target.value)}
               />
@@ -1029,10 +1040,10 @@ export default function SellerApp() {
               قیمت نهایی:{" "}
               {money(
                 Math.round(
-                  (Number(editPrice) * (100 - Number(editDiscount))) / 100,
+                  editDiscountMode === "percent" ? (Number(editPrice) * (100 - Number(editDiscount))) / 100 : Number(editPrice)-Number(editDiscount),
                 ),
               )}{" "}
-              تومان
+              تومان · تخفیف {money(editDiscountMode === "percent" ? Number(editDiscount) : Number(editPrice)>0 ? Number(editDiscount)*100/Number(editPrice) : 0)}٪
             </div>
             <button disabled={busy} className="btn primary">
               ذخیره قیمت و تخفیف
@@ -2257,6 +2268,8 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
   const [minBasket, setMinBasket] = useState("0");
   const [active, setActive] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
+  const [productPercents,setProductPercents]=useState<Record<number,number>>({});
+  const [productSearch,setProductSearch]=useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -2271,6 +2284,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
           setMinBasket(String(offer.minBasket));
           setActive(offer.active);
           setSelected(offer.productIds);
+          setProductPercents(offer.productPercents || {});
         }
         setLoaded(true);
       })
@@ -2297,6 +2311,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
     try {
       const { offer } = await sellerApi.saveFirstOffer({
         productIds: selected,
+        productPercents:Object.fromEntries(selected.map(id=>[id,productPercents[id] ?? Number(percent)])),
         percent: Number(percent),
         minBasket: Number(minBasket),
         active,
@@ -2338,7 +2353,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
       <div className="fo-fields">
         <label className="field">
           <span>درصد تخفیف (۱۵ تا ۱۰۰)</span>
-          <input
+          <FormattedNumberInput
             type="number"
             min={15}
             max={100}
@@ -2348,7 +2363,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
         </label>
         <label className="field">
           <span>حداقل مبلغ سبد برای تکمیل خرید اول (تومان)</span>
-          <input
+          <FormattedNumberInput
             type="number"
             min={0}
             value={minBasket}
@@ -2367,24 +2382,14 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
       <p className="fo-label">
         کالاهای پیشنهاد ({money(selected.length)} از {money(30)} انتخاب)
       </p>
+      <label className="field"><span>جست‌وجو در کالاهای خرید اول</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="نام کالا"/></label>
+      <label className="fo-active"><input type="checkbox" checked={products.length>0 && products.slice(0,30).every(p=>selected.includes(p.id))} onChange={e=>setSelected(e.target.checked?products.slice(0,30).map(p=>p.id):[])}/> انتخاب همه (حداکثر ۳۰ کالا)</label>
       <div className="fo-products">
-        {products.map((p) => (
-          <label
-            key={p.id}
-            className={`fo-product ${selected.includes(p.id) ? "on" : ""}`}
-          >
-            <input
-              type="checkbox"
-              checked={selected.includes(p.id)}
-              onChange={() => toggle(p.id)}
-            />
-            <span className="fo-product-name">{p.name}</span>
-            <small>{money(p.price)} تومان</small>
-          </label>
-        ))}
-        {products.length === 0 && (
-          <p className="fo-empty">ابتدا از بخش محصولات، کالا اضافه کنید.</p>
-        )}
+        {products.filter(p=>p.name.includes(productSearch)).map(p=><div key={p.id} className={`fo-product ${selected.includes(p.id)?"on":""}`}>
+          <label><input type="checkbox" checked={selected.includes(p.id)} onChange={()=>toggle(p.id)}/><span>{p.name}</span><small>{money(p.price)} تومان</small></label>
+          {selected.includes(p.id)&&<label className="field"><span>تخفیف این کالا (٪)</span><TextInput type="number" min="15" max="100" value={productPercents[p.id] ?? percent} onChange={e=>setProductPercents(old=>({...old,[p.id]:Number(e.target.value)}))}/></label>}
+        </div>)}
+        {!products.length&&<p>ابتدا از بانک محصولات کالا اضافه کنید.</p>}
       </div>
       <div className="fo-foot">
         <button
@@ -2413,13 +2418,16 @@ function DiscountsPage({
   onDelete: (id: number) => void;
   products: Product[];
 }) {
+  const [section,setSection]=useState("codes");
   return (
     <PageHeading
-      title="کدهای تخفیف"
+      title="تخفیف‌های فروشگاه"
       subtitle="کد تخفیف فروشگاه را ایجاد و مدیریت کنید."
     >
-      <FreeDeliveryPanel />
-      <FirstOfferPanel products={products} />
+      <div className="filter-row" role="tablist">{[["codes","کدهای تخفیف"],["first","خرید اول"],["shipping","ارسال رایگان"]].map(([key,label])=><button key={key} role="tab" aria-selected={section===key} className={`filter ${section===key?"active":""}`} onClick={()=>setSection(key)}>{label}</button>)}</div>
+      {section === "shipping" && <FreeDeliveryPanel />}
+      {section === "first" && <FirstOfferPanel products={products} />}
+      <div hidden={section !== "codes"}>
       <div className="toolbar">
         <div className="toolbar-note">
           <TicketPercent size={17} /> هر کد به ازای هر مشتری یک‌بار مصرف است و پس
@@ -2477,6 +2485,7 @@ function DiscountsPage({
           ))}
         </section>
       )}
+      </div>
     </PageHeading>
   );
 }
@@ -2774,6 +2783,7 @@ function AccountPage() {
           </span>
         </div>
         <h3>موجودی قابل برداشت: {money(acc?.wallet?.available ?? 0)} تومان</h3>
+        <div className="wallet-summary"><p>درآمد قطعی: {money(acc?.wallet?.earned ?? 0)} تومان</p><p>برداشت‌های رزروشده / تسویه‌شده: {money(acc?.wallet?.reserved ?? 0)} تومان</p></div>
         <p>فقط فروش‌های تکمیل‌شده با پرداخت تأییدشده منظور می‌شوند. شبا باید به نام خودتان باشد؛ تطبیق مالکیت پیش از پرداخت توسط مدیریت انجام می‌شود.</p>
         <form className="modal-form" onSubmit={async e=>{e.preventDefault();const form=new FormData(e.currentTarget);setBusy(true);setMsg("");try{await sellerApi.withdraw({amount:Number(form.get("amount")),iban});setAcc(await sellerApi.getAccount());setMsg("درخواست برداشت در انتظار بررسی مدیریت ثبت شد.");}catch(error){setMsg(error instanceof Error?error.message:"ثبت درخواست انجام نشد.");}finally{setBusy(false);}}}>
           <Field label="مبلغ برداشت (تومان)"><TextInput name="amount" type="number" min="50000" max={acc?.wallet?.available??0} required /></Field>
@@ -2842,7 +2852,7 @@ function FreeDeliveryPanel() {
   return <section className="panel"><h3>ارسال رایگان با حداقل خرید</h3>
     <p>هزینهٔ پیک را فروشگاه تقبل می‌کند و از سهم فروشگاه کسر می‌شود. این پیشنهاد در تگ‌های فروشگاه برای مشتری نمایش داده می‌شود.</p>
     <label className="field"><span><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> فعال‌سازی ارسال رایگان</span></label>
-    <label className="field"><span>حداقل مبلغ کالا پس از تخفیف (تومان)</span><input type="number" min={1} value={min} onChange={e=>setMin(e.target.value)}/></label>
+    <label className="field"><span>حداقل مبلغ کالا پس از تخفیف (تومان)</span><FormattedNumberInput type="number" min={1} value={min} onChange={e=>setMin(e.target.value)}/></label>
     <button className="btn primary" disabled={busy} onClick={async()=>{setBusy(true);try{await sellerApi.saveFreeDelivery({enabled,minBasket:Number(min)});setNote("شرایط ارسال رایگان ذخیره شد.");}catch(e){setNote((e as Error).message);}finally{setBusy(false);}}}>ذخیرهٔ ارسال رایگان</button>
     {note&&<p role="status">{note}</p>}
   </section>;
