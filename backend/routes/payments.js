@@ -51,7 +51,7 @@ export async function reconcilePayment(attempt) {
       if(owner?.seller_id){
         const start=await activityStart(tx,"seller",owner.seller_id);
         const fee=commissionBreakdown(Math.max(0,Number(o.subtotal)-Number(o.seller_discount||0)),start);
-        await tx.run("UPDATE orders SET platform_commission=?,seller_commission_rate=?,seller_net_amount=? WHERE id=?",[fee.amount,fee.rate,fee.net,o.id]);
+        await tx.run("UPDATE orders SET platform_commission=?,seller_commission_rate=?,seller_net_amount=? WHERE id=?",[fee.amount,fee.rate,fee.net-Number((typeof o.fare_details === "string" ? JSON.parse(o.fare_details) : o.fare_details)?.sellerShipping || 0),o.id]);
       }
       await tx.run(
         "UPDATE orders SET status=1,payment_status='paid',reassign_started_at=? WHERE id=?",

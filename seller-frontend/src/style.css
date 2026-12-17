@@ -2705,3 +2705,30 @@ button:disabled {
 .ledger-row small {
   color: #7a8085;
 }
+
+/* Clearer order workspace and comfortable desktop registration fields. */
+.order-list { display:grid; gap:20px; }
+.order-card { border:1px solid #dde8f0; border-radius:24px; padding:22px; box-shadow:0 8px 30px #12345208; overflow:hidden; }
+.order-card.stage-1 { border-inline-start:5px solid #0076c8; }
+.order-card.stage-2 { border-inline-start:5px solid #e5a326; }
+.order-card.stage-3 { border-inline-start:5px solid #18a99a; }
+.order-head { padding-bottom:16px; border-bottom:1px solid #edf2f6; gap:14px; }
+.order-title strong { font-size:16px; }
+.order-progress { margin:20px 0; padding:14px; background:#f5f9fc; border-radius:16px; }
+.order-detail-grid { gap:18px; padding:12px 0; }
+.order-card .btn { min-height:44px; border-radius:12px; }
+.filter-row { overflow-x:auto; flex-wrap:nowrap; padding-bottom:10px; }
+.filter-row .filter { flex-shrink:0; min-height:44px; }
+@media(min-width:1000px){
+  .auth-card:has(.register-form) { width:100%; max-width:900px; padding:36px; }
+  .register-form .form-grid { gap:24px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .register-form input,.register-form select { min-height:54px; font-size:15px; }
+  .register-form textarea { font-size:15px; min-height:110px; }
+  .register-form .field-label { font-size:13px; }
+}
+@media(max-width:640px){
+ .order-card { padding:16px; border-radius:20px; }
+ .order-detail-grid { grid-template-columns:1fr; }
+ .order-progress { overflow-x:auto; justify-content:flex-start; gap:14px; }
+ .order-progress li { min-width:72px; }
+}

@@ -9,7 +9,14 @@
     <title>پنل فروشندگان | نظرآباد شاپ</title>
   </head>
   <body>
-    <div id="root"><main id="panel-boot" dir="rtl" style="max-width:540px;margin:60px auto;padding:28px;border:1px solid #d8e5ef;border-radius:20px;background:white;color:#203b52;font-family:sans-serif;line-height:2"><h1>در حال باز کردن پنل…</h1><p id="panel-boot-status" role="status">در حال دریافت فایل‌های برنامه؛ لطفاً کمی صبر کنید.</p><noscript>JavaScript مرورگر غیرفعال است؛ برای استفاده از پنل آن را فعال کنید.</noscript></main></div>
+    <style>
+      @keyframes boot-spin{to{transform:rotate(360deg)}}
+      #panel-boot{min-height:100dvh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;background:radial-gradient(circle at 50% 35%,#e5f5ff,#f8fafc 65%);font-family:Tahoma,sans-serif;color:#123452;text-align:center;padding:24px;box-sizing:border-box}
+      .boot-loader{width:56px;height:56px;border:4px solid #d9efff;border-top-color:#0076c8;border-radius:50%;animation:boot-spin .9s linear infinite}
+      #panel-boot-status{font-size:13px;max-width:320px;line-height:2}
+      @media(prefers-reduced-motion:reduce){.boot-loader{animation:none;border-style:dotted}}
+    </style>
+    <div id="root"><main id="panel-boot" dir="rtl" aria-busy="true"><div class="boot-loader" aria-hidden="true"></div><strong>نظرآباد شاپ</strong><p id="panel-boot-status" role="status">آماده‌سازی پنل فروشگاه شما…</p><noscript>برای استفاده از پنل، جاوااسکریپت مرورگر را فعال کنید.</noscript></main></div>
     <script>
       (function () {
         function failed(message) {
@@ -19,13 +26,13 @@
         window.addEventListener('error', function (event) {
           var target = event.target;
           if (target && target.tagName === 'SCRIPT' && target.type === 'module') {
-            failed('فایل JavaScript پنل دریافت نشد. پوشه assets و index.html باید از یک بیلد و در ریشه همین ساب‌دامین منتشر شوند. Network مرورگر را بررسی کنید.');
+            failed('مشکلی در باز شدن پنل پیش آمده؛ لطفاً صفحه را تازه کنید و اگر مشکل ادامه داشت به پشتیبانی نظرآباد شاپ اطلاع دهید.');
           } else if (event.message) {
-            failed('برنامه در شروع اجرا خطا داده است. اولین خطای قرمز Console را بدون رمز یا توکن برای پشتیبانی بفرستید.');
+            failed('مشکلی در باز شدن پنل پیش آمده؛ لطفاً صفحه را تازه کنید و اگر مشکل ادامه داشت به پشتیبانی نظرآباد شاپ اطلاع دهید.');
           }
         }, true);
         window.setTimeout(function () {
-          failed('فایل‌های پنل هنوز اجرا نشده‌اند. صفحه را با Ctrl+Shift+R تازه‌سازی کنید؛ اگر حل نشد، مسیر assets، نوع MIME فایل‌های JS و اولین خطای Console را بررسی کنید.');
+          failed('مشکلی در باز شدن پنل پیش آمده؛ لطفاً صفحه را تازه کنید و اگر مشکل ادامه داشت به پشتیبانی نظرآباد شاپ اطلاع دهید.');
         }, 15000);
       })();
     </script>

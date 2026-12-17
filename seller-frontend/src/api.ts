@@ -11,6 +11,7 @@ export type SellerStore = {
   lng?: number;
   fee: number;
   minBasket: number;
+  freeDeliveryMin?: number | null;
   minutes: number;
   hours: string;
   photoUrl?: string;
@@ -242,6 +243,7 @@ export const sellerApi = {
   logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   dashboard: () =>
     call<{ store: SellerStore; stats: DashboardStats }>("/dashboard"),
+  saveFreeDelivery: (body: {enabled:boolean;minBasket:number}) => call<{store:SellerStore}>("/free-delivery",{method:"PUT",body}),
   getStore: () => call<{ store: SellerStore }>("/store"),
   /** ثبت فقط موقعیت فروشگاه (دکمهٔ «ثبت موقعیت» / «انتخاب روی نقشه»). */
   saveStoreLocation: (body: { lat: number; lng: number }) =>

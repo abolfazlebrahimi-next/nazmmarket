@@ -1,3 +1,4 @@
+import { sellerShippingDiscount } from "../shipping-promotion.js";
 import {checkoutBenefits} from "../checkout-benefits.js";
 import {activityStart} from "../activity-fees.js";
 import {paymentConfig} from "../bezanbecard.js";
@@ -370,7 +371,10 @@ router.post("/orders", requireAuth, async (req, res) => {
               ),
               weather: settings.weather,
             });
-      const {delivery,customerFee}=checkoutBenefits({goods:Math.max(0,subtotal-discount),quotedDelivery:quote.fee,hasPriorOrder:Boolean(priorOrder),registeredAt:account?.created_at});
+      let {delivery,customerFee}=checkoutBenefits({goods:Math.max(0,subtotal-discount),quotedDelivery:quote.fee,hasPriorOrder:Boolean(priorOrder),registeredAt:account?.created_at});
+      const sellerShipping = sellerShippingDiscount(storeRow, subtotal-discount, delivery, deliveryMode);
+      if(sellerShipping>0) delivery=0;
+      quote.sellerShipping = sellerShipping;
       const sellerStart = payment === "wallet" ? await activityStart(tx,"seller",storeRow.seller_id) : null;
       // Platform-funded promotions do not reduce the seller's entitlement.
       const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
@@ -449,7 +453,7 @@ router.post("/orders", requireAuth, async (req, res) => {
             ? storeRow.lng ?? null
             : addressRow?.lng ?? null,
           JSON.stringify(quote),
-          delivery,
+          delivery + sellerShipping,
           0, // The actual courier rate is fixed when that courier claims the trip.
           sellerFee.amount,
           firstOrderDiscount,
@@ -458,7 +462,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           customerFee.amount,
           customerFee.rate,
           sellerFee.rate,
-          sellerFee.net,
+          sellerFee.net - sellerShipping,
           id,
         ],
       );

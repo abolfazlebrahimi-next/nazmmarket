@@ -563,8 +563,10 @@ export default function App() {
   const [orderDeliveryMode, setOrderDeliveryMode] = useState<
     "courier" | "pickup"
   >("courier");
+  const shippingThreshold = storeById(cart.storeId)?.freeDeliveryMin;
+  const sellerFreeShipping = !!shippingThreshold && subtotal - discountAmount >= shippingThreshold;
   const deliveryFee =
-    orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible
+    orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible || sellerFreeShipping
       ? 0
       : (deliveryQuote ?? deliveryTariff(selectedAddress)?.fee ?? 50000);
   const customerVat = firstPurchaseEligible ? 0 : commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;

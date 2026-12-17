@@ -87,6 +87,7 @@ export type Store = {
   fee: number;
   area: string;
   tags: string[];
+  freeDeliveryMin?: number | null;
   offText?: string;
   gradient: string;
   initial: string;

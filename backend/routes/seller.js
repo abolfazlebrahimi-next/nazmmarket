@@ -463,7 +463,7 @@ router.patch("/store/open", async (req, res) => {
   const updated = await sellerStore(req.seller.id);
   res.json({ store: mapStore(updated) });
 });
-/* پیکربندی «خرید اول» فروشگاه: چند کالا، درصد تخفیف (۲۵٪ به بالا) و حداقل
+/* پیکربندی «خرید اول» فروشگاه: چند کالا، درصد تخفیف (۱۵٪ به بالا) و حداقل
    مبلغ سبد. مشتری فقط یکی از این کالاها را با تخفیف انتخاب می‌کند. */
 router.get("/first-offer", async (req, res) => {
   const store = await sellerStore(req.seller.id);
@@ -489,6 +489,14 @@ router.get("/first-offer", async (req, res) => {
       : null,
   });
 });
+router.put("/free-delivery", async (req,res) => {
+  const store = await sellerStore(req.seller.id);
+  if(!store)return fail(res,404,"store_missing","فروشگاه پیدا نشد.");
+  const value = req.body?.enabled ? Number(req.body.minBasket) : null;
+  if(value!==null && (!Number.isSafeInteger(value)||value<=0))return fail(res,400,"invalid_min_basket","حداقل خرید معتبر وارد کنید.");
+  await db.run("UPDATE stores SET free_delivery_min=? WHERE id=? AND seller_id=?",[value,store.id,req.seller.id]);
+  res.json({store:mapStore({...store,free_delivery_min:value})});
+});
 router.put("/first-offer", async (req, res) => {
   const store = await sellerStore(req.seller.id);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
@@ -499,12 +507,12 @@ router.put("/first-offer", async (req, res) => {
   const productIds = [...new Set((Array.isArray(b.productIds) ? b.productIds : []).map(Number))].filter(
     (id) => Number.isInteger(id) && id > 0,
   );
-  if (!Number.isInteger(percent) || percent < 25 || percent > 100)
+  if (!Number.isInteger(percent) || percent < 15 || percent > 100)
     return fail(
       res,
       400,
       "invalid_percent",
-      "درصد تخفیف خرید اول باید بین ۲۵ تا ۱۰۰ باشد.",
+      "درصد تخفیف خرید اول باید بین ۱۵ تا ۱۰۰ باشد.",
     );
   if (!Number.isInteger(minBasket) || minBasket < 0)
     return fail(res, 400, "invalid_min_basket", "حداقل خرید معتبر نیست.");

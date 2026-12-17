@@ -20,7 +20,6 @@ import {
   ArrowLeft,
   BadgePercent,
   Banknote,
-  Bell,
   Boxes,
   Building2,
   Camera,
@@ -738,7 +737,6 @@ export default function SellerApp() {
         {id:"orders",label:"سفارش‌ها",icon:<ShoppingBag/>,active:page==="orders",badge:stats.pendingOrders},
         {id:"products",label:"کالاها",icon:<Boxes/>,active:page==="products"},
         {id:"account",label:"تسویه",icon:<UserRound/>,active:page==="account"},
-        {id:"more",label:"بیشتر",icon:<Menu/>,active:["discounts","store"].includes(page)||mobileNav},
       ]}/>
 
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
@@ -827,20 +825,7 @@ export default function SellerApp() {
             </div>
           </div>
           <div className="topbar-actions">
-            <span className="preview-pill">
-              <span /> متصل به سرور
-            </span>
-            <button
-              className="icon-button notification"
-              aria-label="اعلان‌ها"
-              onClick={() => goTo("orders")}
-            >
-              <Bell size={18} />
-              <Banknote size={16} />
-            </button>
-            <span className="top-avatar">
-              {profile.name.slice(0, 1) || "ف"}
-            </span>
+
           </div>
         </header>
         <div className="page-wrap">
@@ -1285,20 +1270,6 @@ function AuthScreen({
           </div>
         </section>
         <section className="auth-card">
-          <div className="auth-tabs">
-            <button
-              className=""
-              onClick={() => setMode("login")}
-            >
-              ورود فروشندگان
-            </button>
-            <button
-              className="selected"
-              onClick={() => setMode("register")}
-            >
-              ثبت فروشگاه
-            </button>
-          </div>
             <form onSubmit={registerSubmit} className="auth-form register-form">
               <div>
                 <h2>ثبت فروشگاه</h2>
@@ -1730,13 +1701,13 @@ function OrdersPage({
   onDispatch: (order: SellerOrder, action: "retry" | "stop") => void;
 }) {
   // `filter` is an order status; -1 is the store's own rejection bin.
-  const [filter, setFilter] = useState(0);
+  const [filter, setFilter] = useState(100);
   const [rejecting, setRejecting] = useState<SellerOrder | null>(null);
   const [rejectKind, setRejectKind] = useState<string>("stock");
   const [rejectNote, setRejectNote] = useState("");
   const [rejectBusy, setRejectBusy] = useState(false);
   const shownOrders = orders.filter(
-    (o) => !filter || (filter === -1 ? o.status === 0 : o.status === filter),
+    (o) => filter === 100 ? o.status >= 1 && o.status <= 4 : !filter || (filter === -1 ? o.status === 0 : o.status === filter),
   );
   const confirmReject = async () => {
     if (!rejecting) return;
@@ -1768,9 +1739,10 @@ function OrdersPage({
   return (
     <PageHeading
       title="مدیریت سفارش‌ها"
-      subtitle="از ثبت تا تحویل نهایی؛ وضعیت هر سفارش را دنبال کنید."
+      subtitle="ابتدا سفارش‌های در جریان نمایش داده می‌شوند؛ مرحله و اقدام بعدی روی هر کارت مشخص است."
     >
       <div className="filter-row">
+        <button className={`filter ${filter === 100 ? "active" : ""}`} onClick={() => setFilter(100)}>در جریان <span>{money(orders.filter(o => o.status >= 1 && o.status <= 4).length)}</span></button>
         <button
           className={`filter ${filter === 0 ? "active" : ""}`}
           onClick={() => setFilter(0)}
@@ -2083,17 +2055,6 @@ function OrdersPage({
                           )}
                         </div>
                         )}
-                        <button
-                          className="btn primary small"
-                          disabled={
-                            deliveryBusy === order.id || !deliveryAvailable
-                          }
-                          onClick={() => onSelfDelivery(order)}
-                        >
-                          {deliveryBusy === order.id
-                            ? "در حال ثبت…"
-                            : "خودم ارسال می‌کنم"}
-                        </button>
                       </div>
                     ))}
                   {order.status === 4 &&
@@ -2348,7 +2309,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
         ok: false,
         text:
           code === "invalid_percent"
-            ? "درصد تخفیف باید بین ۲۵ تا ۱۰۰ باشد."
+            ? "درصد تخفیف باید بین ۱۵ تا ۱۰۰ باشد."
             : code === "invalid_min_basket"
               ? "حداقل مبلغ سبد نامعتبر است."
               : code === "products_required"
@@ -2376,10 +2337,10 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
       </div>
       <div className="fo-fields">
         <label className="field">
-          <span>درصد تخفیف (۲۵ تا ۱۰۰)</span>
+          <span>درصد تخفیف (۱۵ تا ۱۰۰)</span>
           <input
             type="number"
-            min={25}
+            min={15}
             max={100}
             value={percent}
             onChange={(e) => setPercent(e.target.value)}
@@ -2457,6 +2418,7 @@ function DiscountsPage({
       title="کدهای تخفیف"
       subtitle="کد تخفیف فروشگاه را ایجاد و مدیریت کنید."
     >
+      <FreeDeliveryPanel />
       <FirstOfferPanel products={products} />
       <div className="toolbar">
         <div className="toolbar-note">
@@ -2872,4 +2834,16 @@ function Modal({
       </section>
     </div>
   );
+}
+
+function FreeDeliveryPanel() {
+  const [enabled,setEnabled]=useState(false),[min,setMin]=useState("600000"),[busy,setBusy]=useState(false),[note,setNote]=useState("");
+  useEffect(()=>{let live=true;void sellerApi.getStore().then(({store})=>{if(live){setEnabled(!!store.freeDeliveryMin);setMin(String(store.freeDeliveryMin || 600000));}}).catch(e=>{if(live)setNote(e.message);});return()=>{live=false;};},[]);
+  return <section className="panel"><h3>ارسال رایگان با حداقل خرید</h3>
+    <p>هزینهٔ پیک را فروشگاه تقبل می‌کند و از سهم فروشگاه کسر می‌شود. این پیشنهاد در تگ‌های فروشگاه برای مشتری نمایش داده می‌شود.</p>
+    <label className="field"><span><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> فعال‌سازی ارسال رایگان</span></label>
+    <label className="field"><span>حداقل مبلغ کالا پس از تخفیف (تومان)</span><input type="number" min={1} value={min} onChange={e=>setMin(e.target.value)}/></label>
+    <button className="btn primary" disabled={busy} onClick={async()=>{setBusy(true);try{await sellerApi.saveFreeDelivery({enabled,minBasket:Number(min)});setNote("شرایط ارسال رایگان ذخیره شد.");}catch(e){setNote((e as Error).message);}finally{setBusy(false);}}}>ذخیرهٔ ارسال رایگان</button>
+    {note&&<p role="status">{note}</p>}
+  </section>;
 }

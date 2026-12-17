@@ -392,6 +392,7 @@ export async function migrate() {
     vehicle_document_photo: "VARCHAR(255) NULL",
   }))
     await ensureColumn("courier_accounts", column, definition);
+  await ensureColumn("stores", "free_delivery_min", "BIGINT NULL");
   await ensureColumn("users", "last_seen_at", "VARCHAR(32) NULL");
   await ensureColumn("users", "last_login_at", "VARCHAR(32) NULL");
   for (const [column, definition] of Object.entries({
@@ -644,7 +645,8 @@ export const mapStore = (r) => ({
   minutes: Number(r.minutes),
   fee: Number(r.fee),
   area: r.area,
-  tags: parseJson(r.tags, []),
+  tags: [...parseJson(r.tags, []), ...(Number(r.free_delivery_min)>0 ? [`ارسال رایگان از ${Number(r.free_delivery_min).toLocaleString("fa-IR")} تومان`] : [])],
+  freeDeliveryMin: r.free_delivery_min == null ? null : Number(r.free_delivery_min),
   ...(r.off_text ? { offText: r.off_text } : {}),
   gradient: r.gradient,
   initial: r.initial,
