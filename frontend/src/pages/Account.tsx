@@ -3,8 +3,6 @@ import { SUPPORT_PHONES } from "../support";
 import { useEffect, useState } from "react";
 import {
   Check,
-  Copy,
-  Gift,
   Headphones,
   Heart,
   Info,
@@ -17,7 +15,6 @@ import {
   ShieldCheck,
   TicketPercent,
   UserRound,
-  Users,
   Wallet,
 } from "lucide-react";
 import { Empty, pd, ScreenHeader, Sheet } from "../components/ui";
@@ -64,14 +61,6 @@ export function AccountView({ c }: { c: AppCtx }) {
       pill: "ویرایش",
       pillCls: "bg-[#f4f3f0] text-ink",
       sheet: "profile",
-    },
-    {
-      icon: Users,
-      label: "دعوت دوستان",
-      desc: "اشتراک‌گذاری کد و لینک دعوت",
-      pill: "دعوت",
-      pillCls: "bg-brand-soft text-brand-dark",
-      sheet: "invite",
     },
     {
       icon: Wallet,
@@ -211,129 +200,10 @@ export function AccountView({ c }: { c: AppCtx }) {
 }
 
 export function AccountSheetHost({ c }: { c: AppCtx }) {
-  const [shareFallback, setShareFallback] = useState(false);
   const sheet = c.sheet;
   if (!sheet) return null;
   const close = () => c.setSheet(null);
-  const copy = (t: string) => {
-    try {
-      navigator.clipboard?.writeText(t);
-    } catch {
-      /* ignore */
-    }
-    c.toast("کپی شد");
-  };
-  const referralCode = c.user?.id && !c.isGuest ? `نظرآباد-${c.user.id}` : "";
-  const referralLink = `${window.location.origin}/?ref=${encodeURIComponent(referralCode)}`;
-  const referralMessage = `با لینک من از نظرآباد شاپ خرید کن؛ کد دعوت ${referralCode}: ${referralLink}`;
-  const shareReferral = async () => {
-    const shareApi = navigator as Navigator & {
-      share?: (data: {
-        title?: string;
-        text?: string;
-        url?: string;
-      }) => Promise<void>;
-    };
-    try {
-      if (shareApi.share && window.isSecureContext) {
-        await shareApi.share({
-          title: "دعوت به نظرآباد شاپ",
-          text: referralMessage,
-          url: referralLink,
-        });
-        setShareFallback(false);
-      } else {
-        setShareFallback(true);
-      }
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === "AbortError"))
-        setShareFallback(true);
-    }
-  };
-
   switch (sheet) {
-    case "invite":
-      if (!referralCode) return <Sheet title="دعوت دوستان" onClose={close}><p className="p-5 text-center text-sm">برای دریافت لینک دعوت شخصی، ابتدا وارد حساب شوید.</p><button className="w-full rounded-xl bg-brand p-3 text-white" onClick={()=>{close();c.go("account");}}>بازگشت به حساب</button></Sheet>;
-      return (
-        <Sheet title="دعوت دوستان" onClose={close}>
-          <div className="rounded-3xl bg-gradient-to-l from-[#eaf5ff] to-[#f5f8f5] p-5 text-center">
-            <Gift className="mx-auto h-10 w-10 text-brand" />
-            <p className="mt-3 text-[14px] font-black text-ink">
-              با هر دعوت موفق، ارسال رایگان هدیه بگیرید!
-            </p>
-            <p className="mx-auto mt-1.5 max-w-64 text-[11px] font-medium leading-5 text-muted">
-              لینک شخصی خود را با دوستانتان به اشتراک بگذارید.
-              پاداش دعوت، ارسال رایگان است، نه کد تخفیف.
-              ثبت خودکار پاداش دعوت هنوز فعال نیست.
-            </p>
-            <p className="mt-3 text-[12px] font-bold text-brand">ارسال رایگان قابل استفاده: {pd(c.freeDeliveryCredits)}</p>
-            <div className="mx-auto mt-4 flex max-w-72 items-center gap-2 rounded-2xl bg-white p-2 shadow-sm">
-              <span
-                dir="ltr"
-                className="flex-1 text-[12px] font-black tracking-wider text-ink"
-              >
-                {referralCode}
-              </span>
-              <button
-                type="button"
-                onClick={() => copy(referralCode)}
-                className="flex items-center gap-1 rounded-xl bg-brand-soft px-3 py-2 text-[11px] font-black text-brand-dark"
-              >
-                <Copy className="h-3.5 w-3.5" /> کپی کد
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => copy(referralLink)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 py-3 text-[11px] font-bold text-ink"
-            >
-              <Copy className="h-4 w-4" /> کپی لینک دعوت
-            </button>
-            <button
-              type="button"
-              onClick={shareReferral}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 text-[11px] font-black text-white"
-            >
-              <Users className="h-4 w-4" /> اشتراک‌گذاری
-            </button>
-          </div>
-          {shareFallback && (
-            <div className="mt-3 rounded-2xl border border-line bg-[#f8faf8] p-3">
-              <p className="mb-2 text-[10px] font-bold text-muted">
-                ارسال با یکی از برنامه‌ها
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  {
-                    label: "واتساپ",
-                    href: `https://wa.me/?text=${encodeURIComponent(referralMessage)}`,
-                  },
-                  {
-                    label: "تلگرام",
-                    href: `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(`کد دعوت من ${referralCode}`)}`,
-                  },
-                  {
-                    label: "پیامک",
-                    href: `sms:?body=${encodeURIComponent(referralMessage)}`,
-                  },
-                ].map((app) => (
-                  <a
-                    key={app.label}
-                    href={app.href}
-                    target={app.label === "پیامک" ? undefined : "_blank"}
-                    rel="noreferrer"
-                    className="rounded-xl bg-white px-2 py-2.5 text-center text-[11px] font-black text-brand-dark shadow-sm"
-                  >
-                    {app.label}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </Sheet>
-      );
     case "wallet":
       return <WalletSheet c={c} close={close} />;
     case "support":

@@ -27,11 +27,20 @@ test('all four apps share the backend setting, including protected media and hea
  const config=await readFile(new URL('../../shared/apiBase.ts',import.meta.url),'utf8');
  assert.match(config,/VITE_API_URL/);
 });
-test('development and production default to the main remote API for all panels',async()=>{
+test('legacy relative env overrides cannot route panels away from the main server',async()=>{
  const config=await readFile(new URL('../../shared/apiBase.ts',import.meta.url),'utf8');
- assert.doesNotMatch(config,/env\?\.DEV\s*\?\s*"\/api"/);
- for(const app of ['frontend','seller-frontend','courier-frontend','admin-frontend']){
-  const env=await readFile(new URL(`../../${app}/.env.example`,import.meta.url),'utf8');
-  assert.match(env,/VITE_API_URL=https:\/\/37\.152\.188\.177\/api\//);
+ assert.match(config,/configuredBase.replace/);
+ assert.match(config,/=== "\/api" \? undefined : configuredBase/);
+});
+test('compiled panel config resolves legacy env to remote and preserves absolute overrides',async()=>{
+ const ts=(await import('../node_modules/typescript/lib/typescript.js')).default;
+ const src=await readFile(new URL('../../shared/apiBase.ts',import.meta.url),'utf8');
+ const helpers=await readFile(new URL('../../shared/backendUrl.mjs',import.meta.url),'utf8');
+ for(const [setting,expected] of [['/api','https://37.152.188.177/api'],['/api/','https://37.152.188.177/api'],['','https://37.152.188.177/api'],['https://staging.example/api/','https://staging.example/api']]){
+  const input=src.replace(/import\s*\{[\s\S]*?\}\s*from "\.\/backendUrl.mjs";/,helpers).replace('import.meta',`({env:{VITE_API_URL:${JSON.stringify(setting)}}})`);
+  const code=ts.transpileModule(input,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText;
+  const mod=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+  assert.equal(mod.API_BASE,expected);
+  assert.equal(mod.apiUrl('/catalog'),`${expected}/catalog`);
  }
 });

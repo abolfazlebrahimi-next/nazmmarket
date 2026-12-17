@@ -2,12 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-test('invitation uses a personal account code, not a shared guest code',()=>{
+test('invitation section and sharing code are completely removed',()=>{
  const s=read('../src/pages/Account.tsx');
- assert.doesNotMatch(s,/NAZ-NAZARABAD|NAZ-\$|هر دو نفر تخفیف/);
- assert.match(s,/`نظرآباد-\$\{c.user.id\}`/);
- assert.match(s,/if \(!referralCode\)/);
- assert.match(s,/ارسال رایگان هدیه بگیرید/);
+ assert.doesNotMatch(s,/دعوت دوستان|دعوت از دوستان|referralCode|referralLink|shareReferral|case "invite"|sheet: "invite"/);
 });
 test('admin gifts reach server pricing and transactionally reserve an order credit',()=>{
  assert.match(read('../../admin-frontend/src/Customers.tsx'),/FreeDeliveryGrant/);
