@@ -1,3 +1,4 @@
+import {sellerDeliveryFee} from "./seller-delivery-fee.js";
 import { courierLedgerAmount } from "./delivery-collection.js";
 import {activityStart} from "./activity-fees.js";
 import { addressInServiceArea } from "./service-area.js";
@@ -219,7 +220,7 @@ export async function controlOrder(tx, id, input, session) {
         o.store_id,
       ]);
       if (!store?.seller_id) conflict("فروشندهٔ سفارش پیدا نشد.");
-      const fee = Number(o.courier_fee ?? o.delivery ?? 0);
+      const fee = sellerDeliveryFee(o);
       if (!Number.isSafeInteger(fee) || fee < 0) conflict("کرایه معتبر نیست.");
       if (fee > 0)
         await tx.run(

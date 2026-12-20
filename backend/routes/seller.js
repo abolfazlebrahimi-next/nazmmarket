@@ -1,3 +1,4 @@
+import {sellerDeliveryFee} from "../seller-delivery-fee.js";
 import {consumePanelSignup} from "../panel-signup.js";
 import {sellerWallet} from "../seller-wallet.js";
 import {normalizeIban,validIban} from "../bank-account.js";
@@ -1295,7 +1296,7 @@ router.post("/orders/:id/self-delivery/complete", async (req, res) => {
     } else if (Number(o.status) !== 4) return false;
     await tx.run("UPDATE orders SET status=5 WHERE id=?", [o.id]);
     // هزینهٔ پیکِ سفارش‌های «خودم ارسال می‌کنم» به حساب فروشنده می‌نشیند.
-    const fee = Number(o.courier_fee ?? o.delivery ?? 0);
+    const fee = sellerDeliveryFee(o);
     if (o.delivery_mode === "seller" && Number.isSafeInteger(fee) && fee > 0)
       await tx.run(
         "INSERT IGNORE INTO seller_ledger (seller_id, order_id, kind, amount, created_at) VALUES (?, ?, 'delivery_fee', ?, ?)",

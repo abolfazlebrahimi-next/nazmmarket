@@ -1,3 +1,4 @@
+import {productFieldTab} from "./productFieldTab";
 import {useOrderAlarm} from "./useOrderAlarm";
 const categoryNames: Record<string,string> = {all:"همه",drinks:"نوشیدنی",dairy:"لبنیات و تخم‌مرغ",snacks:"تنقلات",hygiene:"بهداشتی",other:"سایر",supermarket:"سوپرمارکت",hypermarket:"هایپرمارکت",produce:"میوه و سبزی",bakery:"نانوایی"};
 const categoryName = (id: string) => categoryNames[id] || (/^[a-z_ -]+$/i.test(id)?"سایر":id);
@@ -999,6 +1000,7 @@ export default function SellerApp() {
         >
           <form
             className="modal-form"
+            onKeyDown={productFieldTab}
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
@@ -2060,6 +2062,7 @@ function OrdersPage({
                           </button>
                         ) : (
                         <div className="dispatch-controls">
+                          <button className="btn primary small" disabled={deliveryBusy===order.id||!deliveryAvailable} onClick={()=>onSelfDelivery(order)}>خودم ارسال می‌کنم</button>
                           <button
                             className="btn small"
                             disabled={
