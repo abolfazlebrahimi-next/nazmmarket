@@ -10,7 +10,7 @@ import type {
   User,
 } from "../data";
 
-/** Customer-only same-origin API; other panels retain their remote configuration. */
+/** All panels use the shared main-server API configuration. */
 import { apiUrl, apiMedia } from "./base";
 export { API_BASE } from "./base";
 

@@ -1,5 +1,3 @@
-import {joinApiUrl,resolveApiMedia} from './backendUrl.mjs';
-// Same-origin requests reach the local backend through each panel's Vite proxy.
-export const API_BASE = '/api';
-export const apiUrl = (path:string) => joinApiUrl(API_BASE,path);
-export const apiMedia = <T>(data:T):T => resolveApiMedia(data,API_BASE);
+// Compatibility import for panels that previously used the local backend.
+// All panels now resolve requests and uploaded media through the main server.
+export {API_BASE,apiUrl,apiMedia} from './apiBase';
