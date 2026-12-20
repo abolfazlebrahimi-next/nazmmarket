@@ -63,7 +63,7 @@ router.post("/login", loginThrottle, async (req,res)=>{
 router.post("/login/verify",(_req,res)=>fail(res,410,"ورود پیامکی مدیر حذف شده است؛ با نام کاربری و رمز وارد شوید."));
 router.use(requireAdmin);
 router.get("/home-sections",async(_req,res)=>res.json({sections:await readHomeSections(db)}));
-router.get("/home-sections/products",async(_req,res)=>res.json({products:await db.all("SELECT p.id,p.name,p.category,p.active,p.stock,s.name AS storeName FROM products p JOIN stores s ON s.id=p.store_id WHERE p.seller_id IS NOT NULL ORDER BY p.id DESC")}));
+router.get("/home-sections/products",async(_req,res)=>res.json({products:await db.all("SELECT p.id,p.name,p.category,p.active,p.stock,p.image_url AS imageUrl,p.price,p.old_price AS oldPrice,s.name AS storeName FROM products p JOIN stores s ON s.id=p.store_id WHERE p.seller_id IS NOT NULL ORDER BY p.id DESC")}));
 router.put("/home-sections",async(req,res)=>{
  let sections;try{sections=validateHomeSections(req.body?.sections);}catch(e){return fail(res,400,e.message);}
  const ids=[...new Set(sections.flatMap(s=>s.productIds))];
