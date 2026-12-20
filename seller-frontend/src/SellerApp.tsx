@@ -1982,16 +1982,8 @@ function OrdersPage({
                       </span>
                     ) : (
                       <div className="seller-dispatch" role="status">
-                        {order.addressCity && order.addressCity !== "نظرآباد" ? (
-                          <>
-                            <strong>خارج از محدودهٔ پیک‌های پلتفرم</strong>
-                            <p>
-                              این سفارش در «{order.addressCity}» است و به
-                              سفیرهای پلتفرم پیشنهاد نمی‌شود؛ خودتان ارسال کنید
-                              یا سفارش را رد کنید.
-                            </p>
-                          </>
-                        ) : searchState(order) === "searching" ? (
+                        {(order.outsideNazarabad || (order.addressCity && order.addressCity !== "نظرآباد")) && <p className="notice-inline">این نشانی خارج از نظرآباد است؛ احتمال پذیرش سفیرها کم می‌باشد. درخواست برای سفیرهای واجد شرایط ارسال می‌شود و می‌توانید خودتان هم ارسال کنید.</p>}
+                        {searchState(order) === "searching" ? (
                           <>
                             <strong>
                               <span
@@ -2049,19 +2041,8 @@ function OrdersPage({
                             </p>
                           </>
                         )}
-                        {order.addressCity && order.addressCity !== "نظرآباد" ? (
-                          <button
-                            className="btn reject small"
-                            onClick={() => {
-                              setRejecting(order);
-                              setRejectKind("stock");
-                              setRejectNote("");
-                            }}
-                          >
-                            <X size={15} /> رد سفارش
-                          </button>
-                        ) : (
                         <div className="dispatch-controls">
+                          <button className="btn reject small" disabled={deliveryBusy===order.id||!deliveryAvailable} onClick={()=>{setRejecting(order);setRejectKind("stock");setRejectNote("");}}>رد سفارش</button>
                           <button className="btn primary small" disabled={deliveryBusy===order.id||!deliveryAvailable} onClick={()=>onSelfDelivery(order)}>خودم ارسال می‌کنم</button>
                           <button
                             className="btn small"
@@ -2086,7 +2067,6 @@ function OrdersPage({
                             </button>
                           )}
                         </div>
-                        )}
                       </div>
                     ))}
                   {order.status === 4 &&

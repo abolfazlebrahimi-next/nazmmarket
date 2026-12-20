@@ -1,3 +1,4 @@
+import {addressInServiceArea as insideNazarabad} from "../../shared/serviceArea.mjs";
 import {sellerDeliveryFee} from "../seller-delivery-fee.js";
 import {consumePanelSignup} from "../panel-signup.js";
 import {sellerWallet} from "../seller-wallet.js";
@@ -1044,6 +1045,7 @@ router.get("/orders", async (req, res) => {
       addressLat: r.destination_lat == null ? null : Number(r.destination_lat),
       addressLng: r.destination_lng == null ? null : Number(r.destination_lng),
       addressCity: r.address_city ?? "",
+      outsideNazarabad: !insideNazarabad({lat:r.destination_lat,lng:r.destination_lng}),
       paymentStatus: r.payment_status ?? "unpaid",
       customer: { name: r.customer_name || "مشتری", phone: r.customer_phone },
     })),

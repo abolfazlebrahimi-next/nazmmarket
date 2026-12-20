@@ -83,6 +83,7 @@ export type SellerOrder = {
   addressLng?: number | null;
   /** شهر تحویل («نظرآباد»، «آبیک»، «هشتگرد»). */
   addressCity?: string;
+  outsideNazarabad?: boolean;
   time: string;
   status: number;
   deliveryMode?: "courier" | "seller" | "pickup";
