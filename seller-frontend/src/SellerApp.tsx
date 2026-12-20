@@ -1,3 +1,4 @@
+import {useOrderAlarm} from "./useOrderAlarm";
 const categoryNames: Record<string,string> = {all:"همه",drinks:"نوشیدنی",dairy:"لبنیات و تخم‌مرغ",snacks:"تنقلات",hygiene:"بهداشتی",other:"سایر",supermarket:"سوپرمارکت",hypermarket:"هایپرمارکت",produce:"میوه و سبزی",bakery:"نانوایی"};
 const categoryName = (id: string) => categoryNames[id] || (/^[a-z_ -]+$/i.test(id)?"سایر":id);
 import FormattedNumberInput from "../../shared/FormattedNumberInput";
@@ -240,6 +241,7 @@ export default function SellerApp() {
   const [products, setProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<Promo[]>([]);
   const [sellerOrders, setSellerOrders] = useState<SellerOrder[]>([]);
+  const orderAlarm=useOrderAlarm(sellerOrders,Boolean(seller));
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bank, setBank] = useState<Product[]>([]);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
@@ -367,7 +369,7 @@ export default function SellerApp() {
   }, [seller?.id]);
 
   useEffect(() => {
-    if (!seller || page !== "orders") return;
+    if (!seller) return;
     sellerApi
       .bank()
       .then((r) => setBank(r.products))
@@ -377,7 +379,10 @@ export default function SellerApp() {
       sellerApi
         .orders()
         .then(({ orders: currentOrders }) => {
-          if (live) setSellerOrders(currentOrders);
+          if (live) {
+            setSellerOrders(currentOrders);
+            setStats(old=>({...old,pendingOrders:currentOrders.filter(order=>order.status===1||order.status===2).length}));
+          }
         })
         .catch((err) => {
           if (live)
@@ -393,7 +398,7 @@ export default function SellerApp() {
       live = false;
       window.clearInterval(timer);
     };
-  }, [seller?.id, page]);
+  }, [seller?.id]);
 
   const submitRegister = async (event: FormEvent, body: FormData) => {
     event.preventDefault();
@@ -844,10 +849,11 @@ export default function SellerApp() {
             </div>
           </div>
           <div className="topbar-actions">
-
+            <button type="button" className="btn small seller-alarm-toggle" aria-pressed={orderAlarm.enabled} onClick={orderAlarm.toggle}>{orderAlarm.enabled?'قطع آلارم سفارش':'وصل آلارم سفارش'}</button>
           </div>
         </header>
         <div className="page-wrap">
+          {orderAlarm.pendingCount>0&&<div className="seller-order-alarm" role="status"><div><strong>{money(orderAlarm.pendingCount)} سفارش جدید در انتظار تأیید</strong><small>{!orderAlarm.enabled?'صدای هشدار قطع است.':orderAlarm.ready?'تا تأیید یا رد سفارش، هر ۱۵ ثانیه هشدار پخش می‌شود.':'برای پخش آلارم، صدا را فعال کنید و پنل را باز نگه دارید.'}</small></div><button type="button" className="btn primary small" onClick={()=>goTo('orders')}>مشاهدهٔ سفارش‌ها</button>{orderAlarm.enabled&&!orderAlarm.ready&&<button type="button" className="btn small" onClick={()=>void orderAlarm.unlock()}>فعال‌سازی صدا</button>}</div>}
           {page === "overview" && (
             <Overview
               profile={profile}

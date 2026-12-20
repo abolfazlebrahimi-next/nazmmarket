@@ -259,7 +259,7 @@ export const sellerApi = {
       body,
     }),
   /** اطلاعات حساب: شبا/کارت برای مالک قابل مشاهده و تغییر است. */
-  withdraw: (body:{amount:number;iban:string}) => call("/withdrawals", {method:"POST",body:JSON.stringify(body)}),
+  withdraw: (body:{amount:number;iban:string}) => call("/withdrawals", {method:"POST",body}),
   getAccount: () => call<SellerAccount>("/account"),
   updateAccount: (body: { iban?: string; card?: string }) =>
     call<{ ok: boolean }>("/account", { method: "PATCH", body }),
