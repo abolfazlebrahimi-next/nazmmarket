@@ -1,3 +1,4 @@
+import { readHomeSections } from "../home-sections.js";
 import { Router } from "express";
 import { db, mapProduct, mapStore, mapPromo, catalog } from "../db.js";
 const router = Router();
@@ -85,6 +86,7 @@ const activeFirstOffers = async () =>
     storeName: row.store_name,
   }));
 
+router.get("/home-sections",async(_req,res)=>{res.set("Cache-Control","no-store");res.json({sections:await readHomeSections(db)});});
 router.get("/catalog", async (_req, res) => {
   const [products, stores, promos, firstOffers] = await Promise.all([
     allProducts(),

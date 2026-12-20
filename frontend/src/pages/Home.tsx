@@ -1,8 +1,9 @@
-import { amazingDeals, energizingDrinks } from "../campaigns";
 import { load, save } from "../components/ui";
 import ProductRail from "../components/ProductRail";
 import { previousPurchases } from "../personalization";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { apiUrl } from "../api/base";
+import { sectionProducts, type HomeSection } from "../homeSections";
 import {
   ChevronLeft,
   Heart,
@@ -38,15 +39,13 @@ export function HomePage({ c }: { c: AppCtx }) {
     const product = available.find((p) => p.id === offer.productId);
     return product ? [{ offer, product }] : [];
   });
-  const amazing = amazingDeals(available);
-  const drinks = energizingDrinks(available);
-  const rows = categories
-    .filter((cat) => cat.id !== "all" && cat.id !== "other")
-    .map((cat) => ({
-      cat,
-      items: available.filter((p) => p.category === cat.id),
-    }))
-    .filter((row) => row.items.length);
+  const [configuredSections,setConfiguredSections]=useState<HomeSection[]|null>(null);
+  useEffect(()=>{const controller=new AbortController();void fetch(apiUrl('/home-sections'),{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(r=>setConfiguredSections(r.sections)).catch(()=>{});return()=>controller.abort();},[]);
+  const sections:HomeSection[]=configuredSections??[
+    {id:'deals',title:'تخفیف بیش از ۵ درصد',source:'deals',category:'',productIds:[],tone:'deal',enabled:true},
+    ...categories.filter(cat=>cat.id!=='all'&&cat.id!=='other').map(cat=>({id:cat.id,title:cat.name,source:'category' as const,category:cat.id,productIds:[],tone:'plain' as const,enabled:true})),
+    {id:'energy',title:'بزن روشن شی',source:'energy',category:'',productIds:[],tone:'blue',enabled:true},
+  ];
   const filteredStores = stores.filter(
     (s) => storeFilter === "all" || s.type === "hypermarket",
   );
@@ -199,43 +198,13 @@ export function HomePage({ c }: { c: AppCtx }) {
           </p>
         </section>
       )}
-      {/* یک ردیف دسته‌بندی بین «خرید اول» و «تخفیف‌ها» تا با اسکرول دیده شود */}
-      {rows.slice(0, 1).map(({ cat, items }) => (
-        <ProductRail
-          key={cat.id}
-          title={cat.name}
-          onAll={() => c.openSub({ name: "category", id: cat.id })}
-        >
-          {items.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      ))}
-      {!!amazing.length && (
-        <ProductRail title="تخفیف‌های شگفت‌انگیز" tone="deal">
-          {amazing.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      )}
-      {rows.slice(1).map(({ cat, items }) => (
-        <ProductRail
-          key={cat.id}
-          title={cat.name}
-          onAll={() => c.openSub({ name: "category", id: cat.id })}
-        >
-          {items.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      ))}
-      {!!drinks.length && (
-        <ProductRail title="بزن روشن شی" tone="blue">
-          {drinks.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      )}
+      {sections.filter(section=>section.enabled).map(section=>{
+        const items=sectionProducts(section,available);
+        if(!items.length)return null;
+        return <ProductRail key={section.id} title={section.title} tone={section.tone}>
+          {items.map(p=><ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)}/>)}
+        </ProductRail>;
+      })}
       {!available.length && (
         <div className="market-empty">
           هنوز کالای موجودی از فروشگاه‌های فعال ثبت نشده است.

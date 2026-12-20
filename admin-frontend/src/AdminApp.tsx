@@ -1,3 +1,4 @@
+import HomeSections from "./HomeSections";
 import { userFacingError } from "../../shared/userFacingError.mjs";
 import SmsCenter from "./SmsCenter";
 import OrderControl from "./OrderControl";
@@ -404,6 +405,7 @@ export default function AdminApp() {
       items: [
         ["promotions", "کدهای تخفیف", TicketPercent],
         ["products", "بانک محصولات", Boxes],
+        ["home-sections", "چیدمان صفحهٔ اصلی", LayoutDashboard],
         ["stores", "فروشندگان", Store],
       ],
     },
@@ -608,7 +610,7 @@ export default function AdminApp() {
             {error}
           </div>
         )}
-        {page === "promotions" ? (
+        {page === "home-sections" ? (<HomeSections api={api}/>) : page === "promotions" ? (
           <Promotions api={api} />
         ) : page === "dashboard" ? (
           <>

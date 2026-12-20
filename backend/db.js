@@ -94,6 +94,7 @@ async function ensureIndex(table, indexName, columns, unique = false) {
 
 export async function migrate() {
   const schema = [
+    `CREATE TABLE IF NOT EXISTS home_sections_config (id INT PRIMARY KEY,payload MEDIUMTEXT NOT NULL,updated_at VARCHAR(32) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS free_delivery_grants (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,quantity INT UNSIGNED NOT NULL,reason VARCHAR(300) NOT NULL,request_key VARCHAR(80) NOT NULL UNIQUE,created_at VARCHAR(32) NOT NULL,KEY(user_id)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS free_delivery_uses (order_id VARCHAR(40) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(user_id)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS admin_sms_batches (id VARCHAR(80) PRIMARY KEY,actor_hash CHAR(64) NOT NULL,payload_hash CHAR(64) NOT NULL,message_text TEXT NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
