@@ -18,6 +18,16 @@ const otpRequestAttempts = new Map();
 const otpSendingPhones = new Set();
 const genericOtpMessage = "اگر شماره معتبر باشد، کد پیامکی ارسال می‌شود.";
 
+// Failed attempts must be visible alongside accepted attempts in the admin
+// SMS diagnostics, without persisting a phone number or an OTP value.
+async function recordOtpFailure(requestId,purpose,httpStatus,status){
+  try{await db.run("INSERT INTO otp_dispatches (request_id,purpose,http_status,provider_id,status,created_at) VALUES (?,?,?,?,?,?)",[requestId,purpose,httpStatus,null,status,new Date().toISOString()]);}
+  catch{console.warn("[auth:otp] dispatch audit unavailable",{requestId});}
+}
+function otpFailure(res,status,code,message,requestId){
+  return res.status(status).json({error:{code,message,requestId}});
+}
+
 function otpRequestThrottle(req, res, next) {
   const now = Date.now();
   const phone = normalizePhone(req.body?.phone ?? "");
@@ -238,7 +248,8 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
         statusType: rawStatus === undefined ? "missing" : rawStatus === null ? "null" : typeof rawStatus,
         statusPreview: safeProviderStatus(rawStatus, endpoint, phone, code),
       });
-      return bad(res, 502, "otp_send_failed", "ارسال کد پیامکی انجام نشد؛ کمی بعد دوباره تلاش کنید.");
+      await recordOtpFailure(requestId,purpose,providerResponse.status,providerResponse.ok?"invalid_response":"rejected");
+      return otpFailure(res, 502, "otp_send_failed", "سرویس پیامک ارسال کد را تأیید نکرد؛ کمی بعد دوباره تلاش کنید.",requestId);
     }
 
     stage = "otp_storage";
@@ -271,9 +282,10 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
     return res.json({ ok: true, message: genericOtpMessage });
   } catch (error) {
     console.warn("[auth:otp] request failed", { requestId, elapsedMs: Date.now() - startedAt, stage, ...safeOtpErrorDetails(error) });
+    await recordOtpFailure(requestId,purpose,0,stage === "otp_storage"?"storage_failed":"connection_failed");
     if (stage === "otp_storage")
-      return bad(res, 500, "otp_store_failed", "ثبت کد ورود انجام نشد؛ کمی بعد دوباره تلاش کنید.");
-    return bad(res, 502, "otp_send_failed", "ارسال کد پیامکی انجام نشد؛ کمی بعد دوباره تلاش کنید.");
+      return otpFailure(res, 500, "otp_store_failed", "ثبت کد ورود انجام نشد؛ کمی بعد دوباره تلاش کنید.",requestId);
+    return otpFailure(res, 502, "otp_send_failed", "ارتباط با سرویس پیامک انجام نشد؛ کمی بعد دوباره تلاش کنید.",requestId);
   } finally {
     otpSendingPhones.delete(phone);
   }

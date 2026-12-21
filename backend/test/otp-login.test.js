@@ -130,6 +130,7 @@ db.transaction = async (work) => {
         insertedSessions = insertedSessions.filter((session) => session.userId !== Number(values[0]));
         return { affectedRows: 1 };
       }
+      if(sql.startsWith("UPDATE users SET last_login_at="))return {affectedRows:1};
       if (sql.includes("INSERT INTO sessions")) {
         insertedSessions.push({ token: values[0], userId: Number(values[1]) });
         return { affectedRows: 1 };
