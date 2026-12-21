@@ -1,3 +1,2 @@
-// Compatibility import for panels that previously used the local backend.
-// All panels now resolve requests and uploaded media through the main server.
+// Compatibility import; every panel now uses the same local backend.
 export {API_BASE,apiUrl,apiMedia} from './apiBase';
