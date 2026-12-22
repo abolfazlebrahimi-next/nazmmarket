@@ -73,7 +73,7 @@ export type SellerOrder = {
   sellerNetAmount?: number | null;
   id: string;
   storeName: string;
-  items: { id: number; name: string; qty: number; price: number }[];
+  items: { id: number; name: string; qty: number; price: number; imageUrl?: string }[];
   total: number;
   subtotal: number;
   addressTitle: string;

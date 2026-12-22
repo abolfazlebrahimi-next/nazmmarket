@@ -1,3 +1,4 @@
+import OrderItemPhoto from "./OrderItemPhoto";
 import {productFieldTab} from "./productFieldTab";
 import {useOrderAlarm} from "./useOrderAlarm";
 const categoryNames: Record<string,string> = {all:"همه",drinks:"نوشیدنی",dairy:"لبنیات و تخم‌مرغ",snacks:"تنقلات",hygiene:"بهداشتی",other:"سایر",supermarket:"سوپرمارکت",hypermarket:"هایپرمارکت",produce:"میوه و سبزی",bakery:"نانوایی"};
@@ -871,6 +872,7 @@ export default function SellerApp() {
               <BackendReadiness state={backend.state} check={backend.check} />
               <OrdersPage
                 orders={sellerOrders}
+                products={products}
                 onStatus={updateOrder}
                 onReject={rejectOrder}
                 onSelfDelivery={selfDelivery}
@@ -1712,6 +1714,7 @@ const rejectReasons = [
 
 function OrdersPage({
   orders,
+  products,
   onStatus,
   onReject,
   onSelfDelivery,
@@ -1720,6 +1723,7 @@ function OrdersPage({
   deliveryAvailable,
 }: {
   orders: SellerOrder[];
+  products: Product[];
   onStatus: (order: SellerOrder, status: number) => void;
   onReject: (
     order: SellerOrder,
@@ -1890,8 +1894,9 @@ function OrdersPage({
                 <div className="order-items">
                   {order.items.map((item) => (
                     <div key={item.id}>
+                      <OrderItemPhoto src={item.imageUrl || products.find(product=>product.id===item.id)?.imageUrl} name={item.name}/>
                       <span className="item-qty">{money(item.qty)}×</span>
-                      <b>{item.name}</b>
+                      <b className="order-item-name">{item.name}</b>
                       <span>{money(item.price * item.qty)} تومان</span>
                     </div>
                   ))}
