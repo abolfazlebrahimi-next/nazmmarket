@@ -8,7 +8,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const API_TARGET = process.env.API_PROXY_TARGET ?? "http://localhost:4000";
+const API_TARGET = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:4000";
 
 // https://vite.dev/config/
 export default defineConfig({
