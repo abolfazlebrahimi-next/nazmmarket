@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from '../node_modules/typescript/lib/typescript.js';
 import {DEFAULT_API_BASE,normalizeApiBase,joinApiUrl,resolveApiMedia} from '../../shared/backendUrl.mjs';
-const remote='/api';
-test('API defaults to local backend with normalized separators',()=>{
+const remote='https://37.152.188.177/api';
+test('API defaults to main server with normalized separators',()=>{
  assert.equal(DEFAULT_API_BASE,remote);
  for(const value of [undefined,'',' ',remote+'/'])assert.equal(joinApiUrl(normalizeApiBase(value),'/catalog'),remote+'/catalog');
 });
-test('uploaded images resolve to local backend and external images remain unchanged',()=>{
+test('uploaded images resolve to main server and external images remain unchanged',()=>{
  assert.deepEqual(resolveApiMedia({image:'/api/uploads/a.jpg',external:'https://example.com/a.jpg'},DEFAULT_API_BASE),{image:remote+'/uploads/a.jpg',external:'https://example.com/a.jpg'});
 });
-test('every panel routes through local resolver, including compatibility imports',async()=>{
+test('every panel routes through main-server resolver, including compatibility imports',async()=>{
  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
  const shared=await read('../../shared/apiBase.ts');
  assert.match(shared,/API_BASE = DEFAULT_API_BASE/);
