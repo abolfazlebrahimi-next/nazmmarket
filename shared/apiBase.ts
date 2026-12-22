@@ -1,7 +1,6 @@
-import {joinApiUrl,resolveApiMedia} from './backendUrl.mjs';
+import {DEFAULT_API_BASE,joinApiUrl,resolveApiMedia} from './backendUrl.mjs';
 
-// All panels use their own origin. Vite proxies /api to the local backend on
-// port 4000; deployed hosts must provide a corresponding reverse proxy.
-export const API_BASE = '/api';
+// Every panel sends API requests and uploaded-media requests to the main server.
+export const API_BASE = DEFAULT_API_BASE;
 export const apiUrl = (path:string) => joinApiUrl(API_BASE,path);
 export const apiMedia = <T>(data:T):T => resolveApiMedia(data,API_BASE);
