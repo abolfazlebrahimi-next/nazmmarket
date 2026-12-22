@@ -1,4 +1,3 @@
-import {sellerDeliveryFee} from "./seller-delivery-fee.js";
 import { courierLedgerAmount } from "./delivery-collection.js";
 import {activityStart} from "./activity-fees.js";
 import { addressInServiceArea } from "./service-area.js";
@@ -216,17 +215,7 @@ export async function controlOrder(tx, id, input, session) {
         target: "wallet",
       });
     } else if (o.delivery_mode === "seller") {
-      const store = await tx.get("SELECT seller_id FROM stores WHERE id=?", [
-        o.store_id,
-      ]);
-      if (!store?.seller_id) conflict("فروشندهٔ سفارش پیدا نشد.");
-      const fee = sellerDeliveryFee(o);
-      if (!Number.isSafeInteger(fee) || fee < 0) conflict("کرایه معتبر نیست.");
-      if (fee > 0)
-        await tx.run(
-          "INSERT INTO seller_ledger (seller_id,order_id,kind,amount,created_at) VALUES (?,?,'delivery_fee',?,?)",
-          [store.seller_id, id, fee, now],
-        );
+      conflict("تکمیل ارسال فروشگاه فقط با کد تحویل مشتری از پنل فروشنده مجاز است.");
     } else if (o.delivery_mode !== "pickup") conflict("روش تحویل معتبر نیست.");
     to = 5;
     await tx.run("UPDATE orders SET status=5,dispatch_paused=1 WHERE id=?", [

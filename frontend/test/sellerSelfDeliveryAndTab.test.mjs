@@ -16,5 +16,6 @@ test('Tab moves to next field, Shift Tab moves back and ends are not trapped',()
 });
 test('seller self-delivery action is available and both completion paths use customer-funded fee',()=>{
  assert.match(read('../../seller-frontend/src/SellerApp.tsx'),/onClick=\{\(\)=>onSelfDelivery\(order\)\}>خودم ارسال می‌کنم/);
- for(const file of ['backend/routes/seller.js','backend/admin-order-control.js'])assert.match(read('../../'+file),/const fee = sellerDeliveryFee\(o\)/);
+ assert.match(read('../../backend/routes/seller.js'),/const fee = sellerDeliveryFee\(o\)/);
+ assert.match(read('../../backend/admin-order-control.js'),/تکمیل ارسال فروشگاه فقط با کد تحویل مشتری/);
 });

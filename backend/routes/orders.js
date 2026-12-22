@@ -1,3 +1,4 @@
+import {ensureSellerDeliveryProof} from "../seller-delivery-proof.js";
 import { freeDeliveryBalance, reserveFreeDelivery } from "../free-deliveries.js";
 import { sellerShippingDiscount } from "../shipping-promotion.js";
 import {checkoutBenefits} from "../checkout-benefits.js";
@@ -47,6 +48,12 @@ router.get("/orders", requireAuth, async (req, res) => {
 });
 router.get("/orders/:id/delivery-code", requireAuth, async (req, res) => {
   res.set("Cache-Control", "no-store");
+  const sellerProof=await db.transaction(async tx=>{
+    const order=await tx.get("SELECT id,delivery_mode FROM orders WHERE id=? AND user_id=? AND status=4 FOR UPDATE",[req.params.id,req.user.id]);
+    if(order?.delivery_mode!=='seller')return null;
+    return ensureSellerDeliveryProof(tx,order.id);
+  });
+  if(sellerProof)return res.json({code:readDeliveryCode(sellerProof.code_encrypted),expiresAt:sellerProof.expires_at});
   const row = await db.get(
     "SELECT d.delivery_otp,d.otp_expires_at FROM orders o JOIN order_deliveries d ON d.order_id=o.id WHERE o.id=? AND o.user_id=? AND o.status=4",
     [req.params.id, req.user.id],

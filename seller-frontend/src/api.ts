@@ -310,10 +310,10 @@ export const sellerApi = {
       method: "POST",
       body: { action },
     }),
-  selfDelivery: (id: string, complete = false) =>
+  selfDelivery: (id: string, complete = false, code?:string) =>
     call<{ order: SellerOrder }>(
       `/orders/${encodeURIComponent(id)}/self-delivery${complete ? "/complete" : ""}`,
-      { method: "POST" },
+      { method: "POST", ...(complete&&code?{body:{code}}:{}) },
     ),
   orders: () => call<{ orders: SellerOrder[] }>("/orders"),
   setOrderStatus: (id: string, status: number) =>

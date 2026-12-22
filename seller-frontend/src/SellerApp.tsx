@@ -545,8 +545,11 @@ export default function SellerApp() {
     }
   };
   const [deliveryBusy, setDeliveryBusy] = useState<string | null>(null);
-  const selfDelivery = async (order: SellerOrder, complete = false) => {
+  const [deliveryConfirmation,setDeliveryConfirmation]=useState<SellerOrder|null>(null);
+  const [customerDeliveryCode,setCustomerDeliveryCode]=useState("");
+  const selfDelivery = async (order: SellerOrder, complete = false, code?:string) => {
     if (deliveryBusy || backend.state !== "ready") return;
+    if(complete&&order.deliveryMode==='seller'&&!code){setCustomerDeliveryCode('');setDeliveryConfirmation(order);return;}
     if (
       !(await askConfirm(
         complete
@@ -561,14 +564,16 @@ export default function SellerApp() {
       const { order: updated } = await sellerApi.selfDelivery(
         order.id,
         complete,
+        code,
       );
+      setDeliveryConfirmation(null);
       setSellerOrders((old) =>
         old.map((o) => (o.id === order.id ? { ...o, ...updated } : o)),
       );
       toast(
         complete
           ? "تحویل سفارش ثبت شد."
-          : "ارسال توسط فروشگاه ثبت شد؛ نیازی به کد تحویل سفیر نیست.",
+          : "ارسال توسط فروشگاه ثبت شد؛ تکمیل تحویل نیازمند کد مشتری است.",
       );
     } catch (err) {
       toast(err instanceof Error ? err.message : "ثبت ارسال انجام نشد.");
@@ -963,6 +968,7 @@ export default function SellerApp() {
           </div>
         </Modal>
       )}
+      {deliveryConfirmation&&<Modal title="ثبت کد تحویل مشتری" subtitle="فقط پس از تحویل بسته، کد را از مشتری بگیرید. کرایه جدا از مبلغ کالا و پس از تأیید ثبت می‌شود." onClose={()=>setDeliveryConfirmation(null)}><form className="modal-form" onSubmit={e=>{e.preventDefault();void selfDelivery(deliveryConfirmation,true,customerDeliveryCode);}}><Field label="کد ۶ رقمی تحویل"><input className="input" inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="[0-9]{6}" maxLength={6} value={customerDeliveryCode} onChange={e=>setCustomerDeliveryCode(e.target.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g,''))}/></Field><button className="btn primary" disabled={Boolean(deliveryBusy)}>تأیید کد و اتمام ارسال</button></form></Modal>}
       {confirmBox && (
         <Modal
           title="آیا مطمئنید؟"
@@ -1903,12 +1909,13 @@ function OrdersPage({
                 </div>
                 <div className="order-foot">
                   <div>
-                    <small>مبلغ نهایی سفارش</small>
+                    <small>خالص کالای فروشنده — بدون کرایه</small>
                     {order.sellerNetAmount != null && <p>درصد: {money(order.sellerCommissionRate || 0)}٪ · کسر {money(order.sellerCommission || 0)} تومان · خالص کالا {money(order.sellerNetAmount)} تومان</p>}
                     <strong>
-                      {money(order.total)} <small>تومان</small>
+                      {order.sellerNetAmount != null ? `${money(order.sellerNetAmount)} تومان` : 'در حال محاسبه'}
                     </strong>
                   </div>
+                  <p>جمع فاکتور مشتری با هزینه‌های جداگانه: {money(order.total)} تومان</p>
                   <span className="payment-note">
                     {order.payment === "cash" ? "پرداخت در محل" : order.payment}{" "}
                     ·{" "}
@@ -2097,10 +2104,10 @@ function OrdersPage({
                     ) : order.deliveryMode === "seller" ? (
                       <div className="seller-dispatch">
                         <strong>
-                          در حال ارسال توسط فروشگاه — بدون کد تحویل
+                          در حال ارسال توسط فروشگاه — تأیید با کد مشتری
                         </strong>
                         <p>
-                          پس از رسیدن واقعی سفارش به مشتری، تحویل را تأیید کنید.
+                          پس از تحویل واقعی، کد نمایش‌داده‌شده در پنل مشتری را دریافت و ثبت کنید.
                         </p>
                         <button
                           className="btn primary small"

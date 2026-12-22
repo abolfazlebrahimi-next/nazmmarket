@@ -1,3 +1,4 @@
+import {ensureSellerDeliveryProof,verifySellerDeliveryProof} from "../seller-delivery-proof.js";
 import {addressInServiceArea as insideNazarabad} from "../../shared/serviceArea.mjs";
 import {sellerDeliveryFee} from "../seller-delivery-fee.js";
 import {consumePanelSignup} from "../panel-signup.js";
@@ -344,7 +345,7 @@ router.get("/account", async (req, res) => {
   ]);
   const [earnings, ledger] = await Promise.all([
     db.get(
-      "SELECT COALESCE(SUM(amount),0) AS deliveryEarnings, COUNT(*) AS deliveryCount FROM seller_ledger WHERE seller_id=? AND kind='delivery_fee'",
+      "SELECT COALESCE(SUM(l.amount),0) AS deliveryEarnings, COUNT(*) AS deliveryCount FROM seller_ledger l JOIN orders o ON o.id COLLATE utf8mb4_unicode_ci=l.order_id COLLATE utf8mb4_unicode_ci WHERE l.seller_id=? AND l.kind='delivery_fee' AND o.delivery_mode='seller' AND o.status=5 AND o.payment_status='paid'",
       [req.seller.id],
     ),
     db.all(
@@ -431,7 +432,7 @@ router.get("/dashboard", async (req, res) => {
       ),
       db.get("SELECT COUNT(*) AS n FROM orders WHERE store_id = ?", [store.id]),
       db.get(
-        "SELECT COALESCE(SUM(total), 0) AS n FROM orders WHERE store_id = ? AND status = 5",
+        "SELECT COALESCE(SUM(LEAST(seller_net_amount,GREATEST(0,subtotal-COALESCE(seller_discount,0)))), 0) AS n FROM orders WHERE store_id = ? AND status = 5 AND payment_status='paid'",
         [store.id],
       ),
     ]);
@@ -1252,12 +1253,13 @@ router.post("/orders/:id/self-delivery", async (req, res) => {
     if (!o) return false;
     if (o.delivery_mode === "seller" && [4, 5].includes(Number(o.status)))
       return true;
-    if (Number(o.status) !== 3) return false;
+    if (Number(o.status) !== 3 || o.payment_status!=='paid') return false;
     const d = await tx.get(
       "SELECT order_id FROM order_deliveries WHERE order_id=? FOR UPDATE",
       [o.id],
     );
     if (d) return false;
+    await ensureSellerDeliveryProof(tx,o.id);
     await tx.run(
       "UPDATE orders SET delivery_mode='seller',status=4 WHERE id=?",
       [o.id],
@@ -1296,6 +1298,11 @@ router.post("/orders/:id/self-delivery/complete", async (req, res) => {
     if (o.delivery_mode === "pickup") {
       if (![3, 4].includes(Number(o.status))) return false;
     } else if (Number(o.status) !== 4) return false;
+    if(o.delivery_mode==='seller'){
+      if(o.payment_status!=='paid')return {message:'پرداخت سفارش هنوز تأیید نشده است.'};
+      const message=await verifySellerDeliveryProof(tx,o.id,req.body?.code);
+      if(message)return {message};
+    }
     await tx.run("UPDATE orders SET status=5 WHERE id=?", [o.id]);
     // هزینهٔ پیکِ سفارش‌های «خودم ارسال می‌کنم» به حساب فروشنده می‌نشیند.
     const fee = sellerDeliveryFee(o);
@@ -1307,6 +1314,7 @@ router.post("/orders/:id/self-delivery/complete", async (req, res) => {
     await recordOrderEvent(tx, o.id, 5, "seller", req.seller.id);
     return true;
   });
+  if(ok?.message)return fail(res,400,"invalid_delivery_code",ok.message);
   if (!ok)
     return fail(
       res,

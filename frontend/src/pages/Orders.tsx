@@ -214,13 +214,13 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
           );
         })()}
 
-      {o.status === 4 && o.deliveryMode !== "seller" && (
+      {o.status === 4 && (
         <section className="my-4 rounded-2xl border border-mint/20 bg-mint/5 p-4">
           <p className="text-xs font-bold">کد تحویل</p>
           <p className="my-2 text-[10px] text-muted">
             {o.deliveryMode === "pickup"
               ? "این کد را هنگام تحویل گرفتن از فروشگاه بگویید."
-              : "وقتی بسته را گرفتید، این کد را به سفیر بگویید."}
+              : o.deliveryMode === "seller" ? "فقط وقتی بسته را دریافت کردید، این کد را به ارسال‌کنندهٔ فروشگاه بگویید." : "وقتی بسته را گرفتید، این کد را به سفیر بگویید."}
           </p>
           {deliveryCode && (
             <p
