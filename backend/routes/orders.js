@@ -465,7 +465,7 @@ router.post("/orders", requireAuth, async (req, res) => {
             ? storeRow.lng ?? null
             : addressRow?.lng ?? null,
           JSON.stringify(quote),
-          delivery + sellerShipping + giftedShipping,
+          Number(quote.fee || 0),
           0, // The actual courier rate is fixed when that courier claims the trip.
           sellerFee.amount,
           firstOrderDiscount,

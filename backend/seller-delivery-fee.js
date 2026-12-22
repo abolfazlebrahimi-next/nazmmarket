@@ -1,9 +1,15 @@
 import {collectAtDoor} from './delivery-collection.js';
-// Seller self-delivery is paid only from customer-funded shipping, never from
-// platform gifts, first-order subsidies or seller-funded free shipping.
+// Self-delivery earns the platform's quoted fare even when the customer pays
+// zero shipping. Goods and delivery stay separate; completion requires proof.
 export function sellerDeliveryFee(order){
  if(order.delivery_mode!=='seller')return 0;
- const paid=Number(order.delivery),fare=Number(order.courier_fee??order.delivery);
- if(!Number.isSafeInteger(paid)||paid<=0||!Number.isSafeInteger(fare)||fare<0)return 0;
- return Math.max(0,Math.min(paid,fare)-collectAtDoor(order));
+ let details;
+ try{details=typeof order.fare_details==='string'?JSON.parse(order.fare_details):order.fare_details;}catch{/* fall back to stored fare */}
+ // The quote also recovers the fare for older first-purchase-free orders whose
+ // courier_fee was incorrectly stored as zero after applying customer benefits.
+ const quoted=details?.fee;
+ const value=quoted!==undefined&&quoted!==null?quoted:order.courier_fee??order.delivery;
+ const fare=typeof value==='number'||typeof value==='string'&&value.trim()?Number(value):NaN;
+ if(!Number.isSafeInteger(fare)||fare<0)return 0;
+ return Math.max(0,fare-collectAtDoor(order));
 }

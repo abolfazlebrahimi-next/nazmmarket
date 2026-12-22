@@ -11,5 +11,5 @@ test('admin gifts reach server pricing and transactionally reserve an order cred
  const s=read('../../backend/routes/orders.js');
  assert.match(s,/freeDeliveryBalance\(tx,req.user.id\)/);
  assert.match(s,/reserveFreeDelivery\(tx,req.user.id,id\)/);
- assert.match(s,/delivery \+ sellerShipping \+ giftedShipping/);
+ assert.match(s,/Number\(quote.fee \|\| 0\)/);
 });

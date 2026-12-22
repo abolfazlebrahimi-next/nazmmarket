@@ -11,7 +11,7 @@ Changes:
 - Seller completion requires the customer's six-digit code and a paid order. Five wrong attempts lock verification until expiry; failed attempts commit without marking completion or crediting a fee. Correct verification, status change, event and delivery credit run in one transaction. Completed retries do not credit twice.
 - Admin cannot bypass customer-code completion for seller delivery; the seller must use the code flow.
 - Courier completion retains its separate courier ledger and existing code workflow. Store pickup behavior is unchanged.
-- Free shipping still yields zero seller delivery credit. Customer-funded prepaid shipping is separately credited on verified completion; cash already collected at the door is not paid twice.
+- Updated business rule: self-delivery earns the full platform-quoted fare even when the customer receives free shipping; platform-funded shipping is separately credited only on code-verified completion. Cash already collected at the door is not paid twice. The stored quote fee recovers the nominal fare for older free-shipping orders with courier_fee=0. New orders store the pre-benefit quoted fare in courier_fee.
 
 Deployment: backend migration creates the proof table. Keep the existing SELLER_PII_KEY securely configured (same key as the established delivery-code mechanism); never rotate it casually. Update/restart backend and publish both customer and seller builds together. Older seller frontends cannot complete self-delivery without this code UI. Live MySQL, concurrent browser use and production payments have not been E2E tested.
 

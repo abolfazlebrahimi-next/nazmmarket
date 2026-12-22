@@ -6,7 +6,7 @@ import {createDeliveryCode} from '../trip-security.js';
 const original={get:db.get,run:db.run,transaction:db.transaction,key:process.env.SELLER_PII_KEY};
 process.env.SELLER_PII_KEY='51'.repeat(32);
 const otp=createDeliveryCode();
-const order={id:'test-order',store_id:11,user_id:5,status:4,delivery_mode:'seller',delivery:50000,courier_fee:50000,payment_status:'paid',items:'[]'};
+const order={id:'test-order',store_id:11,user_id:5,status:4,delivery_mode:'seller',delivery:0,courier_fee:50000,payment_status:'paid',items:'[]'};
 const proof={code_encrypted:otp.encrypted,expires_at:new Date(Date.now()+3600000).toISOString(),attempts:0};
 let credits=0;
 db.get=async sql=>{
@@ -27,7 +27,7 @@ db.run=async(sql,args)=>{
 db.transaction=async work=>work(db);
 const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
 const post=code=>fetch(`http://127.0.0.1:${server.address().port}/api/seller/orders/test-order/self-delivery/complete`,{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({code})});
-test('no seller payment before customer code and completion retry cannot double-credit',async()=>{
+test('free shipping credits seller only after customer code and cannot double-credit',async()=>{
  for(const code of [undefined,'000000']){const r=await post(code);assert.equal(r.status,400);assert.equal(order.status,4);assert.equal(credits,0);}
  assert.equal(proof.attempts,2);
  assert.equal((await post(otp.code)).status,200);assert.equal(order.status,5);assert.equal(credits,1);
