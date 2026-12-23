@@ -1,5 +1,5 @@
-// Main production API shared by all four frontend panels.
-export const DEFAULT_API_BASE = "https://37.152.188.177/api";
+// Same-origin API; development proxies forward to the local backend on port 4000.
+export const DEFAULT_API_BASE = "/api";
 export function normalizeApiBase(value) {
   const base = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
   return base || DEFAULT_API_BASE;
