@@ -99,8 +99,8 @@ export default function DispatchMap({
     );
     map.current = m;
     L.control.zoom({ position: "bottomleft" }).addTo(m);
-    // Keep a truthful coordinate base visible during slow tile loads/provider changes.
-    coordinateGrid().addTo(m);
+    // Do not mount a raster grid over the MapLibre canvas: its positive
+    // Leaflet tile z-index would permanently cover the vector basemap.
     markers.current = L.layerGroup().addTo(m);
     const observer = new ResizeObserver(() =>
       m.invalidateSize({ pan: false, debounceMoveend: true }),
@@ -130,15 +130,16 @@ export default function DispatchMap({
     const fail = () => {
       if (disposed || loaded) return;
       if (!fallback) {
-        m.removeLayer(tiles);
+        // Keep the provider alive so a slow connection can still recover.
         fallback = coordinateGrid().addTo(m);
         setState("coordinates");
       }
     };
-    const timer = setTimeout(fail, 10000);
+    const timer = setTimeout(fail, 20000);
     tiles.on("tileload", () => {
       if (!disposed) {
         loaded = true;
+        if(fallback){m.removeLayer(fallback);fallback=null;}
         clearTimeout(timer);
         setState("ready");
       }

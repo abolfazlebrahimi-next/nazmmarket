@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(new URL('../frontend/package.json',import.meta.url));
+const {chromium}=require('playwright-core');
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--no-zygote','--disable-dev-shm-usage','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const style={version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#abcdef'}}]};
+const response={contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(style)};
+try{
+ const context=await browser.newContext({permissions:['geolocation'],geolocation:{latitude:35.967,longitude:50.65},viewport:{width:390,height:760}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://api.parsimap.ir/**',r=>r.fulfill(response));
+ await page.goto(`${process.env.MAP_TEST_BASE_URL||'http://127.0.0.1:5173'}/test/fixtures/location.html`);
+ await page.waitForFunction(()=>window.locationMap?.getZoom()===16&&Math.abs(window.locationMap.getCenter().lng-50.65)<0.0001);
+ assert.equal(await page.evaluate(()=>window.pickCount),0,'Initial GPS preview must not select or save an address');
+ assert.equal(await page.locator('.nz-pin').count(),0);
+ await page.evaluate(()=>window.locationMap.fire('click',{latlng:{lat:35.968,lng:50.651}}));
+ await page.waitForFunction(()=>window.pickCount===1);
+ assert.equal(await page.locator('.nz-pin').count(),1);
+ await page.close();
+ const courier=await context.newPage();courier.on('pageerror',e=>errors.push(e.message));
+ await courier.addInitScript(()=>{const original=window.setTimeout;window.setTimeout=function(fn,ms,...args){return original(fn,ms===20000?250:ms,...args);};});
+ let release;const gate=new Promise(resolve=>{release=resolve;});
+ await courier.route('https://api.parsimap.ir/**',async route=>{await gate;await route.fulfill(response);});
+ await courier.goto(`${process.env.COURIER_MAP_TEST_BASE_URL||'http://127.0.0.1:5175'}/test/fixtures/dispatch.html`);
+ await courier.locator('.map-coordinates').waitFor({timeout:15000});
+ release();
+ await courier.locator('.map-ready').waitFor({timeout:15000});
+ assert.equal(await courier.locator('canvas.maplibregl-canvas').count(),1);
+ assert.equal(await courier.locator('.leaflet-tile-container canvas').count(),0,'Coordinate grid must not cover a recovered provider map');
+ assert.deepEqual(errors,[]);
+ console.log('PASS: customer map centers/zooms to GPS without selecting address; courier dispatch recovers from delayed style load and removes its covering coordinate grid. Provider responses were mocked.');
+}finally{await browser.close();}

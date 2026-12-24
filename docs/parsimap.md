@@ -35,3 +35,11 @@ MapLibre 5 also needs an RTL text plugin for Persian street/place labels. Each m
 The plugin supplies Arabic joining/shaping and bidirectional layout; application code does not reverse geographic names or change stored address text. A plugin failure shows a separate Persian-label warning without replacing a loaded street map with a coordinate grid. Upload all dist files, including the mapbox-gl-rtl-text asset.
 
 The Chromium smoke test now waits for MapLibre's RTL status to reach loaded and executes the plugin in a real classic worker with a Persian place name, checking joined glyph forms and visual bidi order. GeoJSON rendering, zoom/resize and cleanup tests continue to pass. Live provider glyph/font delivery and mobile-device visual rendering have not been verified here.
+
+## Initial framing and courier grid visibility
+
+Customer MapPicker starts at zoom 15 rather than fitting the entire service circle. When no draft pin exists, an initial GPS lookup recenters at zoom 16 and adds an approximate-position dot; it never selects/saves an address. Denied/unavailable GPS retains the default local view. Interaction, a selected pin or unmount prevents a late GPS response from overriding the user's view.
+
+Courier DispatchMap no longer mounts a permanent coordinate-grid tile layer above the MapLibre canvas. Only failure creates a fallback grid. The MapLibre layer stays mounted after the 20-second timeout; late successful load removes the grid and restores the street map without requiring another retry.
+
+With both customer and courier Vite servers running, `CHROMIUM_PATH=/path/to/chromium node scripts/test-map-views-browser.mjs` checks actual React map views with mocked provider data and a simulated GPS fix. It asserts that no address is selected on initial GPS, and that the courier view recovers from delayed style loading without any covering coordinate-grid tiles. Test fixtures are not part of production builds.

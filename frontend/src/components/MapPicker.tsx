@@ -47,15 +47,28 @@ export default function MapPicker({
     if (!boxRef.current || mapRef.current) return;
     const map = L.map(boxRef.current, { zoomControl: false }).setView(
       [NAZARBAD.lat, NAZARBAD.lng],
-      14,
+      15,
     );
     const tiles = parsimapLayer().addTo(map);
-    const coverage = L.circle([COVERAGE_CENTER.lat, COVERAGE_CENTER.lng], {
+    L.circle([COVERAGE_CENTER.lat, COVERAGE_CENTER.lng], {
       radius: COVERAGE_RADIUS_METERS,
       color: "#0076c8", weight: 2, fillColor: "#0076c8", fillOpacity: 0.06,
       interactive: false,
     }).addTo(map);
-    map.fitBounds(coverage.getBounds(), { padding: [24, 72] });
+    // Initial framing is local, not the entire 10km delivery circle.
+    let disposed=false,interacted=false;
+    map.on('dragstart zoomstart click',()=>{interacted=true;});
+    if(!marker&&navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(position=>{
+        if(disposed||interacted||mRef.current)return;
+        const point:L.LatLngExpression=[position.coords.latitude,position.coords.longitude];
+        L.circleMarker(point,{radius:7,color:'#fff',weight:3,fillColor:'#0076c8',fillOpacity:1})
+          .bindTooltip('موقعیت تقریبی شما؛ برای انتخاب آدرس روی نقشه بزنید').addTo(map);
+        map.setView(point,16);
+        // Preview only: do not call onPick or save an address automatically.
+      },()=>{/* Denied/unavailable GPS keeps the local default view. */},
+      {enableHighAccuracy:true,timeout:10000,maximumAge:30000});
+    }
     tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     tiles.on('tileload',()=>setTileError(''));
     tiles.on('tileerror',event=>setTileError((event as L.LeafletEvent & {reason?:string}).reason||'نقشهٔ پارسی‌مپ بارگذاری نشد.'));
@@ -68,6 +81,7 @@ export default function MapPicker({
     );
     mapRef.current = map;
     return () => {
+      disposed=true;
       observer.disconnect();
       map.remove();
       mapRef.current = null;

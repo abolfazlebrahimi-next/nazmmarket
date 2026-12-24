@@ -75,6 +75,7 @@ const pageHints: Record<string, string> = {
   dashboard: "نمای کلی عملکرد امروز",
   orders: "پیگیری و مداخله در چرخهٔ سفارش",
   users: "مشتریان، شماره تماس و سابقهٔ خرید",
+  wallets: "افزایش و کاهش موجودی کیف پول مشتریان و مشاهده گردش حساب",
   waitlist: "مدیریت ثبت‌نام‌های در انتظار از API هاست",
   promotions: "کدهای تخفیف سراسری و اختصاصی",
   products: "بانک مرکزی کالاها",
@@ -397,6 +398,7 @@ export default function AdminApp() {
         ["dashboard", "نمای کلی", LayoutDashboard],
         ["orders", "سفارش‌ها", ShoppingBag],
         ["users", "کاربران", Users],
+        ["wallets", "مدیریت کیف پول مشتریان", Wallet],
         ["waitlist", "لیست انتظار", ClipboardList],
       ],
     },
@@ -980,7 +982,7 @@ export default function AdminApp() {
                 </p>
               </section>
             )}
-            {page === "users" && <Customers api={api} />}
+            {(page === "users" || page === "wallets") && <Customers api={api} walletMode={page=== "wallets"} />}
             {page === "stores" && (
               <section className="panel">
                 <Table

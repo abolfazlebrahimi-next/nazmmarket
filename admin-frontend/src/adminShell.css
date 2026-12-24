@@ -749,3 +749,5 @@ table tbody tr.is-open > td {
  .admin-shell .modal{width:min(100%,620px);max-height:calc(100dvh - 128px - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;scroll-padding-bottom:24px;padding-bottom:28px}
  .admin-shell .modal>header{position:sticky;top:-24px;z-index:2;background:white;padding-block:12px}
 }
+
+.wallet-customer-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}.wallet-customer-cards .panel{display:grid;gap:12px;padding:20px}.wallet-customer-cards button{min-height:44px}.modal[aria-label="مدیریت کیف پول"] label{display:grid;gap:8px;margin:16px 0}.modal[aria-label="مدیریت کیف پول"] h2{margin:12px 0}.modal[aria-label="مدیریت کیف پول"]>p{line-height:1.9}

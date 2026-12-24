@@ -33,3 +33,9 @@ Shared Goftino launcher is initially hidden, animates in on downward scrolling (
 Backend and all four frontend builds must be updated together. The backend migration must run before new topup UI is used. API routing remains local, so a hosted build needs an explicit `/api` reverse proxy if used on a server.
 
 Automated coverage includes mocked order placement, 700k/300k payment split, owner/auth checks, provider validation, pending/success/replay topups, admin changes and overdraft prevention, cancellation/late external refunds, local routing, support scroll state and existing delivery accounting. TypeScript and Vite production builds pass for all four panels. Real MySQL transaction concurrency, real provider payments/webhooks, browser rendering and production deployment have not been E2E verified.
+
+## Dedicated admin wallet entry
+
+Admin navigation now includes «مدیریت کیف پول مشتریان». That view uses searchable, paginated customer cards with balance and an explicit management action, instead of hiding the action inside the free-delivery column of a wide table. The normal customer directory also has a management button in its wallet column. The dialog offers separately labelled increase/decrease choices and a positive toman amount, requires a reason, and uses the existing authenticated customer-wallet endpoints. These endpoints must be present in the running backend from the earlier wallet release; a frontend update alone cannot add missing server routes.
+
+`CHROMIUM_PATH=/path/to/chromium node scripts/test-admin-wallet-browser.mjs` checks opening the mobile wallet directory, choosing a decrease, submitting a reason, and seeing the refreshed balance/ledger. Run the admin Vite server first. This uses a mocked financial API, not a real balance adjustment.

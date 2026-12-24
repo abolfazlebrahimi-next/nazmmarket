@@ -57,7 +57,7 @@ const query = ({
  * they spent and when they last bought. Search, filter and sort run on the
  * server so the list stays complete rather than only the first page.
  */
-export default function Customers({ api }: { api: Api }) {
+export default function Customers({ api, walletMode=false }: { api: Api; walletMode?:boolean }) {
   const [walletUser,setWalletUser]=useState<{id:number;name:string}|null>(null);
   const [giftUser,setGiftUser]=useState<{id:number;name:string}|null>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -160,6 +160,7 @@ export default function Customers({ api }: { api: Api }) {
 
   return (
     <section className="panel directory">
+      <section className="panel"><h2>{walletMode?'مدیریت کیف پول مشتریان':'کیف پول مشتریان'}</h2><p>مشتری را با نام یا شماره پیدا کنید و «مدیریت موجودی» را بزنید؛ افزایش، کاهش و مشاهدهٔ گردش با ثبت دلیل انجام می‌شود.</p></section>
       <header className="panel-head">
         <h2>
           <Users size={17} /> فهرست مشتریان
@@ -253,7 +254,8 @@ export default function Customers({ api }: { api: Api }) {
         </p>
       )}
 
-      <div className="table-scroll">
+      {walletMode&&<div className="wallet-customer-cards">{rows.map(u=><article className="panel" key={u.id}><h3>{label(u)}</h3><p dir="ltr">{u.phone}</p><p>موجودی: <strong>{money(u.wallet)} تومان</strong></p><button type="button" className="primary" onClick={()=>setWalletUser({id:u.id,name:label(u)})}>افزایش / کاهش موجودی و گردش حساب</button></article>)}{!rows.length&&<p>{loading?'در حال دریافت مشتریان…':'مشتری‌ای با این مشخصات پیدا نشد.'}</p>}</div>}
+      {!walletMode&&<div className="table-scroll">
         <table>
           <thead>
             <tr>
@@ -275,7 +277,7 @@ export default function Customers({ api }: { api: Api }) {
                   <b>{label(u)}</b>
                   <small>شناسه {toPersianDigits(u.id)}</small>
                 </td>
-                <td><button type="button" onClick={()=>setWalletUser({id:u.id,name:label(u)})}>کیف پول: {money(u.wallet)} تومان</button><button type="button" onClick={()=>setGiftUser({id:u.id,name:label(u)})}>هدیهٔ ارسال رایگان</button></td>
+                <td><button type="button" onClick={()=>setGiftUser({id:u.id,name:label(u)})}>هدیهٔ ارسال رایگان</button></td>
                 <td dir="ltr" className="mono">
                   {u.phone}
                 </td>
@@ -305,7 +307,7 @@ export default function Customers({ api }: { api: Api }) {
                   )}
                 </td>
                 <td className="date-cell">{formatJalaliDay(u.created_at)}</td>
-                <td>{Number(u.wallet ?? 0) > 0 ? `${money(u.wallet)} تومان` : "—"}</td>
+                <td><strong>{money(u.wallet)} تومان</strong><button className="primary" type="button" onClick={()=>setWalletUser({id:u.id,name:label(u)})}>مدیریت موجودی</button></td>
                 <td>
                   <span className={`badge ${u.active ? "approved" : "pending"}`}>
                     {u.active ? "آنلاین" : "آفلاین"}
@@ -325,7 +327,7 @@ export default function Customers({ api }: { api: Api }) {
           </div>
         )}
         {loading && !rows.length && <p className="loading">در حال بارگذاری…</p>}
-      </div>
+      </div>}
 
       {pages > 1 && (
         <footer className="pager">
