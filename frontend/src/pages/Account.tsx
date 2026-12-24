@@ -1,3 +1,4 @@
+import {rawNumber,formatNumber} from "../../../shared/numberFormat.mjs";
 import {requestId as newRequestId} from "../../../shared/financialRequestId";
 import { openOnlineSupport } from "../../../shared/goftino";
 import { SUPPORT_PHONES } from "../support";
@@ -204,6 +205,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
   const sheet = c.sheet;
   if (!sheet) return null;
   const close = () => c.setSheet(null);
+  if(/^wallet:\d+$/.test(sheet))return <WalletSheet key={sheet} c={c} close={close} initialAmount={Number(sheet.split(':')[1])} checkout />;
   switch (sheet) {
     case "wallet":
       return <WalletSheet c={c} close={close} />;
@@ -493,13 +495,13 @@ export function AccountDetailPage({
 }
 
 /* ---------------- wallet ---------------- */
-function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
+function WalletSheet({ c, close, initialAmount=0,checkout=false }: { c: AppCtx; close: () => void; initialAmount?:number; checkout?:boolean }) {
   const [tx, setTx] = useState<WalletTx[] | null>(null);
-  const [amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const [amount,setAmount]=useState(initialAmount?String(Math.max(1000,initialAmount)):''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   const [requestId,setRequestId]=useState(()=>newRequestId('WT'));
   const [topups,setTopups]=useState<{id:string;amount_rial:number;settled_at:string|null;created_at:string}[]>([]);
   useEffect(()=>{void api.wallet.topUps().then(r=>setTopups(r.rows)).catch(()=>setMessage('دریافت سوابق شارژ انجام نشد.'));},[]);
-  const start=async(resumeAmount=Number(amount),resumeId=requestId)=>{setBusy(true);setMessage('');try{const r=await api.wallet.topUp(resumeAmount,resumeId);window.location.assign(r.checkoutUrl);}catch(e){setMessage(e instanceof Error?e.message:'شروع پرداخت انجام نشد.');}finally{setBusy(false);}};
+  const start=async(resumeAmount=Number(amount),resumeId=requestId)=>{setBusy(true);setMessage('');try{const r=await api.wallet.topUp(resumeAmount,resumeId);if(checkout){try{sessionStorage.setItem('naz-wallet-return',r.id);sessionStorage.setItem('naz-wallet-delivery',c.orderDeliveryMode);sessionStorage.setItem('naz-wallet-door',String(c.deliveryPayAtDoor));}catch{/* checkout can still be resumed manually */}}window.location.assign(r.checkoutUrl);}catch(e){setMessage(e instanceof Error?e.message:'شروع پرداخت انجام نشد.');}finally{setBusy(false);}};
 
   useEffect(() => {
     let alive = true;
@@ -530,8 +532,12 @@ function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
         هنگام ثبت سفارش استفاده کنید. شارژ فقط پس از تأیید بزن‌به‌کارت به موجودی اضافه می‌شود.
       </p>
       <div className="mt-4 space-y-3">
-        <label className="block text-sm">مبلغ شارژ (تومان)<input type="number" min="1000" max="200000000" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setRequestId(newRequestId('WT'));}} className="block w-full rounded-xl border p-3"/></label>
-        <button disabled={busy||Number(amount)<1000} onClick={()=>void start()} className="rounded-xl bg-brand p-3 text-white">{busy?'در حال اتصال…':'افزایش موجودی با بزن‌به‌کارت'}</button>
+        {checkout&&<p className="text-sm">کسری موجودی برای این خرید: {faNum(initialAmount)} تومان. ابتدا کیف پول را شارژ کنید؛ سپس به تکمیل خرید برگردید و سفارش را تأیید کنید. هنوز سفارشی ساخته نشده است.</p>}
+        <label className="block text-sm">مبلغ شارژ — تومان<input type="text" inputMode="numeric" dir="ltr" value={amount?formatNumber(amount):''} disabled={busy} onChange={e=>{const digits=rawNumber(e.target.value).replace(/[^0-9]/g,'').slice(0,9);setAmount(digits);setRequestId(newRequestId('WT'));}} className="block w-full rounded-xl border p-3" placeholder="مثلاً ۴۰۰٬۰۰۰"/></label>
+        <p className="text-xs text-muted">تمام مبالغ این بخش به تومان است. حداقل شارژ ۱٬۰۰۰ و حداکثر ۲۰۰٬۰۰۰٬۰۰۰ تومان است.</p>
+        <div className="flex flex-wrap gap-2">{[100000,200000,500000].map(value=><button key={value} disabled={busy} className="rounded-full border px-3 py-2 text-sm" onClick={()=>{setAmount(String(Math.min(200000000,(Number(amount)||0)+value)));setRequestId(newRequestId('WT'));}}>+ {faNum(value)} تومان</button>)}</div>
+        {checkout&&c.wallet>=c.payable&&<button className="rounded-xl border p-3" onClick={()=>{close();}}>بازگشت به تأیید خرید با کیف پول</button>}
+        <button disabled={busy||Number(amount)<1000||Number(amount)>200000000} onClick={()=>void start()} className="rounded-xl bg-brand p-3 text-white">{busy?'در حال اتصال…':'افزایش موجودی با بزن‌به‌کارت'}</button>
         {message&&<p role="status" className="text-sm">{message}</p>}
         {topups.map(t=><div key={t.id} className="rounded-xl border p-3 text-xs">شارژ {faNum(Number(t.amount_rial)/10)} تومان · {new Date(t.created_at).toLocaleString('fa-IR')} · {!t.settled_at&&<button disabled={busy} onClick={()=>void start(Number(t.amount_rial)/10,t.id)}>ادامه پرداخت · </button>}{t.settled_at?'تأیید شده':<button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await api.wallet.verifyTopUp(t.id);c.setWallet(r.wallet);setMessage(r.paid?'شارژ تأیید شد.':'هنوز پرداخت تأیید نشده است.');const updated=await api.wallet.topUps();setTopups(updated.rows);const movements=await api.wallet.get();setTx(movements.tx);}catch(e){setMessage(e instanceof Error?e.message:'بررسی انجام نشد.');}finally{setBusy(false);}}}>بررسی وضعیت پرداخت</button>}</div>)}
       </div>

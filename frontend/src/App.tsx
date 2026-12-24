@@ -697,7 +697,7 @@ export default function App() {
     if(!token)return;
     const url=new URL(window.location.href),id=url.searchParams.get('wallet_topup');
     if(!id||!/^WT-[a-f0-9-]{36}$/.test(id))return;
-    void api.wallet.verifyTopUp(id).then(r=>{setWallet(r.wallet);showToast(r.paid?'شارژ کیف پول تأیید شد.':'پرداخت هنوز تأیید نشده؛ از کیف پول دوباره بررسی کنید.');url.searchParams.delete('wallet_topup');window.history.replaceState({},'',url.pathname+url.search+url.hash);}).catch(()=>showToast('بررسی شارژ انجام نشد؛ از کیف پول دوباره بررسی کنید.'));
+    void api.wallet.verifyTopUp(id).then(r=>{setWallet(r.wallet);try{if(sessionStorage.getItem('naz-wallet-return')===id){if(r.paid){sessionStorage.removeItem('naz-wallet-return');sessionStorage.setItem('naz-checkout-payment','wallet');setOrderDeliveryMode(sessionStorage.getItem('naz-wallet-delivery')==='pickup'?'pickup':'courier');setDeliveryPayAtDoor(sessionStorage.getItem('naz-wallet-door')==='true');sessionStorage.removeItem('naz-wallet-delivery');sessionStorage.removeItem('naz-wallet-door');setSheet(null);setSub({name:'checkout'});}else setSheet('wallet');}}catch{/* navigation hint only */}showToast(r.paid?'شارژ کیف پول تأیید شد؛ برای خرید، سفارش را تأیید کنید.':'پرداخت هنوز تأیید نشده؛ از کیف پول دوباره بررسی کنید.');url.searchParams.delete('wallet_topup');window.history.replaceState({},'',url.pathname+url.search+url.hash);}).catch(()=>showToast('بررسی شارژ انجام نشد؛ از کیف پول دوباره بررسی کنید.'));
   },[token]);
   useEffect(()=>{
     if(!token)return;

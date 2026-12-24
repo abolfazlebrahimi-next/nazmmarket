@@ -28,7 +28,11 @@ export async function startTopup(userId,body){
  if(row.settled_at)throw invalid('این شارژ قبلاً ثبت شده است.',409);
  if(row.checkout_url)return {id,checkoutUrl:checkoutUrl(row.checkout_url)};
  if(Date.now()-Date.parse(row.created_at)>23*3600000)throw invalid('مهلت این درخواست گذشته است؛ درخواست جدید بسازید.',409);
- const p=await paymentRequest('/payments',{amount:amount*10,reference:id,return_url:`${config.origin}/?wallet_topup=${encodeURIComponent(id)}`,expires_in:1800,allow_partial:false},`naz-wallet-${id}`);
+ const user=await db.get('SELECT first_name,last_name,phone FROM users WHERE id=?',[userId]);
+ if(!user)throw invalid('کاربر یافت نشد.',404);
+ const name=[user.first_name,user.last_name].map(value=>String(value||'').replace(/[\r\n\t]/g,' ').trim()).filter(Boolean).join(' ')||'بدون نام';
+ const description=`اضافه کردن موجودی کیف پول ${name} شماره تماس: ${String(user.phone||'')}`;
+ const p=await paymentRequest('/payments',{amount:amount*10,reference:id,description,return_url:`${config.origin}/?wallet_topup=${encodeURIComponent(id)}`,expires_in:1800,allow_partial:false},`naz-wallet-${id}`);
  validatePayment(p,{...attempt(row),provider_id:p?.id},config.live);
  const url=checkoutUrl(p.checkout_url);
  await db.run('UPDATE wallet_topups SET provider_id=?,checkout_url=? WHERE id=? AND (provider_id IS NULL OR provider_id=?)',[p.id,url,id,p.id]);

@@ -4,13 +4,17 @@ All four panels retain same-origin `/api`; development proxies target local port
 
 ## Checkout
 
-The customer may select the existing Bezanbecard payment method and opt into using their wallet. For a 700,000-toman invoice and 300,000-toman balance, the locked checkout transaction debits 300,000 with `mixed_payment`, keeps the invoice at 700,000, and creates an unpaid order awaiting 400,000 through the existing provider. Fully wallet-funded orders still use the ordinary wallet route. The seller is notified only after payment confirmation, not after the partial wallet debit.
+Updated checkout UX: selecting wallet payment with insufficient balance opens the wallet sheet prefilled with the deficit BEFORE creating an order. For a 700,000-toman invoice and 300,000-toman balance, the customer tops up 400,000, returns to checkout, then explicitly confirms an ordinary full-wallet purchase. No order ID is used for this topup. The amount input groups thousands, labels toman, accepts Persian/Arabic digits, and has additive 100k/200k/500k-toman buttons. The existing provider minimum of 1,000 toman still applies and is disclosed.
+
+The older mixed-payment backend remains compatible for previously created orders and clients; the new checkout no longer offers partial debits. Browser navigation hints return a successful topup to checkout but never automatically place the order. If browser storage is blocked/lost, the credited funds remain available and the user can resume checkout manually.
 
 Payment creation and reconciliation derive the external amount from the immutable wallet ledger, not request amounts or quote metadata. Pending/partial payments and return-URL status do not fulfil orders. Customer/admin cancellation returns the unpaid wallet contribution once (`mixed_refund`); late successful provider payment refunds only the external remainder. Cancellation after full settlement continues to refund the full invoice once. Abandoned unpaid orders retain the wallet contribution until cancelled; no automatic expiration/refund scheduler was added. Remainders below the existing provider minimum of 1,000 toman are rejected with an actionable message; no unannounced split changes.
 
 ## Topups
 
 Customer wallet now starts topups using the existing provider. A new `wallet_topups` table stores the owner, rial amount, provider ID, checkout URL and settled timestamp. Migration creates it on backend startup. The server validates provider ID, reference, currency, live/test mode and exact amount via the existing provider API before adding `topup` credit. The signed existing webhook also reconciles topups. Browser callbacks are only verification triggers. The wallet lists recent topups and allows resuming/checking them; a retry uses the same provider idempotency key. Amount range is 1,000–200,000,000 toman, matching existing provider constraints.
+
+The topup provider payload now includes a description built from the authenticated customer's server-stored name and phone: «اضافه کردن موجودی کیف پول {name} شماره تماس: {phone}». The reference remains an independent WT-prefixed topup ID, not an order code. Actual rendering/support of the description on the external provider page has not been verified with a live payment.
 
 Use the existing server-side BEZANBECARD settings. PAYMENT_RETURN_ORIGIN must point to the frontend used for testing; in local test mode set it to the appropriate local frontend origin. Never publish secret keys. No SMS integration changes were made.
 

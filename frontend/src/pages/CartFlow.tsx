@@ -393,8 +393,8 @@ export function CheckoutView({ c }: { c: AppCtx }) {
   const [step, setStep] = useState<CheckoutStep>(
     needsStore ? "store" : "address",
   );
-  const [useWallet,setUseWallet]=useState(false);
-  const [payment, setPayment] = useState<"online" | "wallet">("online");
+  const [payment, setPayment] = useState<"online" | "wallet">(()=>{try{return sessionStorage.getItem('naz-checkout-payment')==='wallet'?'wallet':'online';}catch{return 'online';}});
+  useEffect(()=>{try{sessionStorage.removeItem('naz-checkout-payment');}catch{/* optional navigation hint */}},[]);
   const [onlineEnabled,setOnlineEnabled]=useState(false);
   useEffect(()=>{let live=true;void api.payments.config().then(r=>{if(live)setOnlineEnabled(r.onlineEnabled)}).catch(()=>{});return()=>{live=false}},[]);
   const [codeInput, setCodeInput] = useState("");
@@ -431,16 +431,15 @@ export function CheckoutView({ c }: { c: AppCtx }) {
       c.openStorePicker();
       return c.toast("ابتدا فروشگاه را انتخاب کنید");
     }
-    if (payment === "wallet" && c.wallet < c.payable)
-      return c.toast(
-        "موجودی کیف پول کافی نیست؛ روش پرداخت دیگری را انتخاب کنید.",
-      );
+    if (payment === 'wallet' && c.wallet < c.payable){
+      c.setSheet(`wallet:${Math.max(0,c.payable-c.wallet)}`);
+      return;
+    }
     if (deliveryBlocked) return c.toast("نشانی خارج از محدوده است؛ موقعیت معتبر روی نقشه انتخاب کنید.");
     setPlacing(true);
     await c.placeOrder({
       slot: pickup ? "دریافت حضوری" : "ارسال فوری",
       payment,
-      useWallet: payment==='online'&&useWallet,
       deliveryMode: c.orderDeliveryMode,
     });
     setPlacing(false);
@@ -737,8 +736,6 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               <p className="flex items-center gap-2 text-[13px] font-black text-ink">
                 <Wallet className="h-4.5 w-4.5 text-brand" /> روش پرداخت
               </p>
-              {payment==='online'&&useWallet&&<p className="mt-2 text-xs text-muted">سهم کیف پول هنگام ثبت سفارش کسر می‌شود. سفارش پس از تأیید مابقی مبلغ ارسال می‌شود؛ در صورت انصراف، سفارش در انتظار پرداخت را لغو کنید تا سهم کیف پول برگردد.</p>}
-              {payment==='online'&&c.wallet>0&&<label className="mt-3 block text-sm"><input type="checkbox" checked={useWallet} onChange={e=>setUseWallet(e.target.checked)}/> استفاده از کیف پول: {fa(Math.min(c.wallet,c.payable))} تومان · مابقی با بزن‌به‌کارت: {fa(Math.max(0,c.payable-(useWallet?c.wallet:0)))} تومان</label>}
               <div className="mt-3 space-y-2">
                 {(
                   [
@@ -749,9 +746,9 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                       desc:
                         c.wallet >= c.payable
                           ? "پرداخت از موجودی کیف پول؛ اگر سفارش لغو شود، مبلغ به کیف پول برمی‌گردد."
-                          : "موجودی کیف پول برای این سفارش کافی نیست.",
+                          : `ابتدا ${fa(Math.max(0,c.payable-c.wallet))} تومان کیف پول را شارژ کنید؛ سپس خرید را تأیید کنید.`,
                       icon: Wallet,
-                      disabled: c.wallet < c.payable,
+                      disabled: false,
                     },
                   ] as const
                 ).map((m) => (
@@ -868,7 +865,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               disabled={placing || deliveryBlocked}
               className="w-full rounded-2xl bg-brand py-4 text-[14px] font-black text-white shadow-lg shadow-brand/40 transition enabled:active:scale-[0.99] disabled:opacity-60"
             >
-              {placing ? "در حال ثبت سفارش..." : "ثبت سفارش"}
+              {placing ? 'در حال ثبت سفارش...' : payment==='wallet'&&c.wallet<c.payable ? 'شارژ کسری کیف پول و ادامه خرید' : 'ثبت سفارش'}
             </button>
             <button
               type="button"
