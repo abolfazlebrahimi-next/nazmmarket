@@ -5,6 +5,8 @@ import { SUPPORT_PHONES } from "../support";
 import { useEffect, useState } from "react";
 import {
   Check,
+  Plus,
+  Minus,
   Headphones,
   Heart,
   Info,
@@ -520,29 +522,25 @@ function WalletSheet({ c, close, initialAmount=0,checkout=false }: { c: AppCtx; 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const updateAmount=(value:number)=>{setAmount(value>0?String(Math.min(200000000,value)):'');setRequestId(newRequestId('WT'));};
   return (
-    <Sheet title="کیف پول نظرآباد شاپ" onClose={close}>
-      <div className="rounded-3xl bg-ink p-5 text-white">
-        <p className="text-[11px] font-bold text-white/55">موجودی ثبت‌شده</p>
-        <p className="mt-1 text-[24px] font-black">{faNum(c.wallet)} تومان</p>
-      </div>
-      <p className="mt-4 rounded-2xl bg-[#f4f3f0] p-3 text-[11px] font-medium leading-5 text-muted">
-        مبلغ سفارش‌هایی که فروشگاه لغو کند به کیف پول شما بازگردانده می‌شود و
-        تا وقتی با آن خرید نکنید، همین‌جا می‌ماند. از موجودی کیف پول می‌توانید
-        هنگام ثبت سفارش استفاده کنید. شارژ فقط پس از تأیید بزن‌به‌کارت به موجودی اضافه می‌شود.
-      </p>
-      <div className="mt-4 space-y-3">
-        {checkout&&<p className="text-sm">کسری موجودی برای این خرید: {faNum(initialAmount)} تومان. ابتدا کیف پول را شارژ کنید؛ سپس به تکمیل خرید برگردید و سفارش را تأیید کنید. هنوز سفارشی ساخته نشده است.</p>}
-        <label className="block text-sm">مبلغ شارژ — تومان<input type="text" inputMode="numeric" dir="ltr" value={amount?formatNumber(amount):''} disabled={busy} onChange={e=>{const digits=rawNumber(e.target.value).replace(/[^0-9]/g,'').slice(0,9);setAmount(digits);setRequestId(newRequestId('WT'));}} className="block w-full rounded-xl border p-3" placeholder="مثلاً ۴۰۰٬۰۰۰"/></label>
-        <p className="text-xs text-muted">تمام مبالغ این بخش به تومان است. حداقل شارژ ۱٬۰۰۰ و حداکثر ۲۰۰٬۰۰۰٬۰۰۰ تومان است.</p>
-        <div className="flex flex-wrap gap-2">{[100000,200000,500000].map(value=><button key={value} disabled={busy} className="rounded-full border px-3 py-2 text-sm" onClick={()=>{setAmount(String(Math.min(200000000,(Number(amount)||0)+value)));setRequestId(newRequestId('WT'));}}>+ {faNum(value)} تومان</button>)}</div>
-        {checkout&&c.wallet>=c.payable&&<button className="rounded-xl border p-3" onClick={()=>{close();}}>بازگشت به تأیید خرید با کیف پول</button>}
-        <button disabled={busy||Number(amount)<1000||Number(amount)>200000000} onClick={()=>void start()} className="rounded-xl bg-brand p-3 text-white">{busy?'در حال اتصال…':'افزایش موجودی با بزن‌به‌کارت'}</button>
-        {message&&<p role="status" className="text-sm">{message}</p>}
+    <Sheet title="افزایش موجودی" onClose={close} className="wallet-sheet">
+      <div className="wallet-balance-row"><span>موجودی فعلی</span><strong>{faNum(c.wallet)} <small>تومان</small></strong></div>
+      <div className="wallet-charge-content">
+        {checkout&&<p className="wallet-deficit">برای تکمیل خرید، <strong>{faNum(initialAmount)} تومان</strong> کسری دارید. پس از شارژ، خرید را تأیید کنید.</p>}
+        <div className="wallet-presets" aria-label="مبالغ پیشنهادی شارژ">{[100000,200000,500000].map(value=><button type="button" key={value} disabled={busy} onClick={()=>updateAmount((Number(amount)||0)+value)}><span>+ {faNum(value)}</span><small>تومان</small></button>)}</div>
+        <div className="wallet-amount-control">
+          <button type="button" className="wallet-step wallet-step-plus" aria-label="افزایش مبلغ به اندازه صد هزار تومان" disabled={busy||Number(amount)>=200000000} onClick={()=>updateAmount((Number(amount)||0)+100000)}><Plus size={26}/></button>
+          <label className="wallet-amount-label"><span className="sr-only">مبلغ شارژ — تومان</span><input aria-label="مبلغ شارژ به تومان" autoComplete="off" type="text" inputMode="numeric" dir="ltr" value={amount?formatNumber(amount):''} disabled={busy} onChange={e=>{const digits=rawNumber(e.target.value).replace(/[^0-9]/g,'').slice(0,9);setAmount(digits);setRequestId(newRequestId('WT'));}} placeholder="سایر مبالغ"/>{amount&&<span className="wallet-amount-unit">تومان</span>}</label>
+          <button type="button" className="wallet-step" aria-label="کاهش مبلغ به اندازه صد هزار تومان" disabled={busy||!Number(amount)} onClick={()=>updateAmount(Math.max(0,Number(amount)-100000))}><Minus size={26}/></button>
+        </div>
+        <p className="wallet-limit">مبالغ به تومان · حداقل ۱٬۰۰۰ و حداکثر ۲۰۰٬۰۰۰٬۰۰۰ تومان</p>
+        {message&&<p role="status" className="wallet-charge-message">{message}</p>}
+        <button type="button" disabled={busy||Number(amount)<1000||Number(amount)>200000000} onClick={()=>void start()} className="wallet-charge-submit">{busy?<><LoaderCircle className="animate-spin" size={20}/>در حال اتصال…</>:'شارژ حساب'}</button>
+        {checkout&&c.wallet>=c.payable&&<button type="button" className="wallet-back-checkout" onClick={close}>بازگشت به تأیید خرید با کیف پول</button>}
+        <details className="wallet-history"><summary><ReceiptText size={16}/>سوابق شارژ و گردش کیف پول</summary><div className="wallet-history-content">
         {topups.map(t=><div key={t.id} className="rounded-xl border p-3 text-xs">شارژ {faNum(Number(t.amount_rial)/10)} تومان · {new Date(t.created_at).toLocaleString('fa-IR')} · {!t.settled_at&&<button disabled={busy} onClick={()=>void start(Number(t.amount_rial)/10,t.id)}>ادامه پرداخت · </button>}{t.settled_at?'تأیید شده':<button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await api.wallet.verifyTopUp(t.id);c.setWallet(r.wallet);setMessage(r.paid?'شارژ تأیید شد.':'هنوز پرداخت تأیید نشده است.');const updated=await api.wallet.topUps();setTopups(updated.rows);const movements=await api.wallet.get();setTx(movements.tx);}catch(e){setMessage(e instanceof Error?e.message:'بررسی انجام نشد.');}finally{setBusy(false);}}}>بررسی وضعیت پرداخت</button>}</div>)}
-      </div>
-      <div className="mt-4">
-        <p className="text-[11px] font-black text-ink">گردش کیف پول</p>
+        <h4 className="mt-4 mb-2 text-xs font-bold">گردش کیف پول</h4>
         {tx === null ? (
           <p className="mt-2 text-[11px] text-muted">در حال دریافت…</p>
         ) : tx.length ? (
@@ -581,6 +579,7 @@ function WalletSheet({ c, close, initialAmount=0,checkout=false }: { c: AppCtx; 
             هنوز گردشی در کیف پول شما ثبت نشده است.
           </p>
         )}
+        </div></details>
       </div>
     </Sheet>
   );

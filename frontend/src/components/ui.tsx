@@ -417,11 +417,11 @@ export function StoreCard({ store, onOpen }: { store: StoreType; onOpen: () => v
   );
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children, className = "" }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center lg:items-center lg:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="بستن" onClick={onClose} className="fade-in absolute inset-0 bg-ink/45 backdrop-blur-[2px]" />
-      <div className="sheet-up relative max-h-[86dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[26px] bg-white px-5 pb-8 pt-3 app-scroll lg:max-w-lg lg:rounded-[24px]">
+      <div className={`sheet-up relative max-h-[86dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[26px] bg-white px-5 pb-8 pt-3 app-scroll lg:max-w-lg lg:rounded-[24px] ${className}`}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line md:hidden" />
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-base font-black text-ink">{title}</h3>
