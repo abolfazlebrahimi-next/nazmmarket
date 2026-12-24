@@ -1,3 +1,4 @@
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -23,18 +24,9 @@ export default function StoreMap({
       14,
     );
     map.current = m;
-    const layer = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { maxZoom: 19, attribution: "&copy; OpenStreetMap" },
-    ).addTo(m);
-    let errors = 0;
-    layer.on("tileload", () => setError(false));
-    layer.on("tileerror", () => {
-      errors++;
-      if (errors === 3)
-        layer.setUrl("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png");
-      if (errors >= 6) setError(true);
-    });
+    const layer = parsimapLayer().addTo(m);
+    layer.on('tileload',()=>setError(false));
+    layer.on('tileerror',()=>setError(true));
     m.on("click", (e) =>
       pick.current(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6)),
     );

@@ -1,3 +1,4 @@
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import {
@@ -17,18 +18,7 @@ const valid = (lat: unknown, lng: unknown) =>
   Number.isFinite(Number(lng)) &&
   Math.abs(Number(lat)) <= 90 &&
   Math.abs(Number(lng)) <= 180;
-const providers = [
-  {
-    name: "OpenStreetMap",
-    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: "&copy; OpenStreetMap",
-  },
-  {
-    name: "CARTO Voyager",
-    url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-  },
-];
+const providers = [{name:'پارسی‌مپ'}];
 // An explicitly labelled coordinate grid, not invented roads, when tile services
 // are unreachable. Leaflet markers/zoom still work at their actual coordinates.
 function coordinateGrid() {
@@ -131,19 +121,10 @@ export default function DispatchMap({
       loaded = false,
       failures = 0;
     setState("loading");
-    const config = providers[provider];
-    const tiles = L.tileLayer(config.url, {
-      maxZoom: 19,
-      attribution: config.attribution,
-      crossOrigin: true,
-    }).addTo(m);
+    const tiles=parsimapLayer().addTo(m);
     let fallback: L.GridLayer | null = null;
     const fail = () => {
       if (disposed || loaded) return;
-      if (provider === 0) {
-        setProvider(1);
-        return;
-      }
       if (!fallback) {
         m.removeLayer(tiles);
         fallback = coordinateGrid().addTo(m);

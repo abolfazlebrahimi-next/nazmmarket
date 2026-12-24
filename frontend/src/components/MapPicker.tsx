@@ -1,3 +1,4 @@
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -47,26 +48,15 @@ export default function MapPicker({
       [NAZARBAD.lat, NAZARBAD.lng],
       14,
     );
-    const tiles = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { attribution: "&copy; OpenStreetMap", maxZoom: 19 },
-    ).addTo(map);
+    const tiles = parsimapLayer().addTo(map);
     const coverage = L.circle([COVERAGE_CENTER.lat, COVERAGE_CENTER.lng], {
       radius: COVERAGE_RADIUS_METERS,
       color: "#0076c8", weight: 2, fillColor: "#0076c8", fillOpacity: 0.06,
       interactive: false,
     }).addTo(map);
     map.fitBounds(coverage.getBounds(), { padding: [24, 72] });
-    let fallback = false,
-      errors = 0;
-    tiles.on("tileload", () => setTileError(false));
-    tiles.on("tileerror", () => {
-      errors++;
-      if (!fallback && errors >= 3) {
-        fallback = true;
-        tiles.setUrl("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png");
-      } else if (fallback && errors >= 6) setTileError(true);
-    });
+    tiles.on('tileload',()=>setTileError(false));
+    tiles.on('tileerror',()=>setTileError(true));
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(boxRef.current);
     requestAnimationFrame(() => map.invalidateSize());

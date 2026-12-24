@@ -1,3 +1,4 @@
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -39,6 +40,7 @@ export default function LocationMapPicker({
   const [busy, setBusy] = useState(false);
   const [openResults, setOpenResults] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [mapError,setMapError]=useState(false);
   const [geoError, setGeoError] = useState("");
 
   useEffect(() => {
@@ -47,20 +49,9 @@ export default function LocationMapPicker({
       [NAZARBAD.lat, NAZARBAD.lng],
       14,
     );
-    const tiles = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { attribution: "&copy; OpenStreetMap", maxZoom: 19 },
-    ).addTo(map);
-    let fallback = false,
-      errors = 0;
-    tiles.on("tileload", () => {});
-    tiles.on("tileerror", () => {
-      errors++;
-      if (!fallback && errors >= 3) {
-        fallback = true;
-        tiles.setUrl("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png");
-      }
-    });
+    const tiles = parsimapLayer().addTo(map);
+    tiles.on("tileload",()=>setMapError(false));
+    tiles.on("tileerror",()=>setMapError(true));
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(boxRef.current);
     requestAnimationFrame(() => map.invalidateSize());
@@ -162,6 +153,7 @@ export default function LocationMapPicker({
 
   return (
     <div style={{ position: "relative", width: "100%", height }}>
+      {mapError&&<p role="alert" className="map-error">نقشهٔ پارسی‌مپ بارگذاری نشد؛ اتصال اینترنت یا مجوز دامنهٔ نقشه را بررسی کنید. انتخاب موقعیت فعلی همچنان در دسترس است.</p>}
       <div
         ref={boxRef}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
