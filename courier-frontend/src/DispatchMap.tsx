@@ -70,6 +70,7 @@ export default function DispatchMap({
     map = useRef<L.Map | null>(null),
     markers = useRef<L.LayerGroup | null>(null),
     fitKey = useRef("");
+  const [failureReason,setFailureReason]=useState('');
   const [provider, setProvider] = useState(0),
     [retry, setRetry] = useState(0),
     [state, setState] = useState<"loading" | "ready" | "coordinates">(
@@ -121,6 +122,7 @@ export default function DispatchMap({
       loaded = false,
       failures = 0;
     setState("loading");
+    setFailureReason('');
     const tiles=parsimapLayer().addTo(m);
     let fallback: L.GridLayer | null = null;
     const fail = () => {
@@ -139,7 +141,8 @@ export default function DispatchMap({
         setState("ready");
       }
     });
-    tiles.on("tileerror", () => {
+    tiles.on("tileerror", (event) => {
+      setFailureReason((event as L.LeafletEvent & {reason?:string}).reason||'');
       if (++failures >= 3) fail();
     });
     return () => {
@@ -275,8 +278,7 @@ export default function DispatchMap({
         <div className="map-warning" role="status">
           <WifiOff size={16} />
           <span>
-            سرویس خیابان‌ها در دسترس نیست؛ فقط شبکهٔ مختصات و نقاط واقعی نمایش
-            داده می‌شود.
+            {failureReason||'سرویس خیابان‌ها در دسترس نیست.'} فقط شبکهٔ مختصات و نقاط واقعی نمایش داده می‌شود.
           </span>
           <button
             onClick={() => {

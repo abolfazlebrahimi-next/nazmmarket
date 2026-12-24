@@ -40,7 +40,7 @@ export default function LocationMapPicker({
   const [busy, setBusy] = useState(false);
   const [openResults, setOpenResults] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [mapError,setMapError]=useState(false);
+  const [mapError,setMapError]=useState('');
   const [geoError, setGeoError] = useState("");
 
   useEffect(() => {
@@ -50,8 +50,8 @@ export default function LocationMapPicker({
       14,
     );
     const tiles = parsimapLayer().addTo(map);
-    tiles.on("tileload",()=>setMapError(false));
-    tiles.on("tileerror",()=>setMapError(true));
+    tiles.on("tileload",()=>setMapError(''));
+    tiles.on("tileerror",event=>setMapError((event as L.LeafletEvent & {reason?:string}).reason||'نقشه بارگذاری نشد.'));
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(boxRef.current);
     requestAnimationFrame(() => map.invalidateSize());
@@ -153,7 +153,7 @@ export default function LocationMapPicker({
 
   return (
     <div style={{ position: "relative", width: "100%", height }}>
-      {mapError&&<p role="alert" className="map-error">نقشهٔ پارسی‌مپ بارگذاری نشد؛ اتصال اینترنت یا مجوز دامنهٔ نقشه را بررسی کنید. انتخاب موقعیت فعلی همچنان در دسترس است.</p>}
+      {mapError&&<p role="alert" className="map-error">{mapError}</p>}
       <div
         ref={boxRef}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}

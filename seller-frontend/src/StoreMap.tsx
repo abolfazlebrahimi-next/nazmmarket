@@ -16,7 +16,7 @@ export default function StoreMap({
     marker = useRef<L.CircleMarker | null>(null),
     pick = useRef(onPick);
   pick.current = onPick;
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   useEffect(() => {
     if (!host.current) return;
     const m = L.map(host.current).setView(
@@ -25,8 +25,8 @@ export default function StoreMap({
     );
     map.current = m;
     const layer = parsimapLayer().addTo(m);
-    layer.on('tileload',()=>setError(false));
-    layer.on('tileerror',()=>setError(true));
+    layer.on('tileload',()=>setError(''));
+    layer.on('tileerror',event=>setError((event as L.LeafletEvent & {reason?:string}).reason||'نقشه بارگذاری نشد.'));
     m.on("click", (e) =>
       pick.current(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6)),
     );
@@ -67,8 +67,7 @@ export default function StoreMap({
       />
       {error && (
         <p className="map-error">
-          سرویس نقشه در شبکه شما در دسترس نیست. مختصات را دستی وارد کنید یا از
-          دکمه موقعیت من استفاده کنید.
+          {error}
         </p>
       )}
     </div>

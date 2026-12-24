@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:map-browser": "node ../scripts/test-parsimap-browser.mjs"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
@@ -28,6 +29,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
     "esbuild": "^0.28.1",
+    "playwright-core": "1.66.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "^7.3.8",

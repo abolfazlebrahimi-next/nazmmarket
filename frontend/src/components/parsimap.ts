@@ -1,9 +1,12 @@
 /// <reference types="vite/client" />
 import {maplibreGL} from '@maplibre/maplibre-gl-leaflet';
 import {setWorkerUrl} from 'maplibre-gl';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?worker&url';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?no-inline&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {parsimapStyle} from '../../../shared/parsimap.mjs';
+import {parsimapStyle,parsimapErrorMessage} from '../../../shared/parsimap.mjs';
+// MapLibre 5 creates CLASSIC workers. ?worker&url is a module in Vite dev
+// and fails with "Cannot use import statement outside a module". Serve the
+// self-contained classic worker verbatim instead, in both dev and builds.
 setWorkerUrl(workerUrl);
 // Retain the existing Leaflet picking, markers and coverage overlays while
 // rendering the Parsimap vector basemap with MapLibre GL JS.
@@ -17,14 +20,14 @@ export function parsimapLayer(){
   for(const [name,handler] of Object.entries(getEvents?.()||{}))guarded[name]=(event)=>{if(!failed)handler.call(layer,event as never);};
   return guarded;
  };
- layer.onAdd=function(map){try{return onAdd(map);}catch{failed=true;queueMicrotask(()=>layer.fire('tileerror'));return this;}};
+ layer.onAdd=function(map){try{return onAdd(map);}catch(error){failed=true;queueMicrotask(()=>layer.fire('tileerror',{reason:parsimapErrorMessage(error)}));return this;}};
  layer.onRemove=function(map){if(failed){layer.getContainer()?.remove();return this;}return onRemove(map);};
  layer.on('add',()=>{
   if(failed)return;
   const gl=layer.getMaplibreMap();
   gl.on('load',()=>layer.fire('tileload'));
   gl.on('idle',()=>layer.fire('tileload'));
-  gl.on('error',()=>layer.fire('tileerror'));
+  gl.on('error',(event)=>layer.fire('tileerror',{reason:parsimapErrorMessage(event)}));
  });
  return layer;
 }
