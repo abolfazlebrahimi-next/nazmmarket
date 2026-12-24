@@ -27,3 +27,11 @@ CHROMIUM_PATH=/path/to/chromium npm --prefix frontend run test:map-browser
 The frontend's playwright-core dev dependency does not download a browser; select an installed Chromium executable. The test route is /test/fixtures/parsimap.html, which is a development fixture and is not emitted by the production build.
 
 Map errors now expose only safe categories for authorization, WebGL, worker or network failure; raw provider URLs and tokens are not shown. Restart each frontend dev server and hard-refresh after updating. If the real map still fails, inspect the displayed category and the HTTP status of the Parsimap style request; do not share token-bearing URLs.
+
+## Persian/Arabic label shaping
+
+MapLibre 5 also needs an RTL text plugin for Persian street/place labels. Each map renderer now registers the BSD-licensed @mapbox/mapbox-gl-rtl-text 0.3.0 plugin eagerly, once per application, after the classic worker URL is configured. Both the worker and the RTL plugin are emitted as local assets: no external script CDN or service token is used. The pinned plugin's package exports omit the prebuilt classic distribution, so its dist asset is imported by app-relative path from node_modules with `?no-inline&url`. Install using the updated lockfiles before building.
+
+The plugin supplies Arabic joining/shaping and bidirectional layout; application code does not reverse geographic names or change stored address text. A plugin failure shows a separate Persian-label warning without replacing a loaded street map with a coordinate grid. Upload all dist files, including the mapbox-gl-rtl-text asset.
+
+The Chromium smoke test now waits for MapLibre's RTL status to reach loaded and executes the plugin in a real classic worker with a Persian place name, checking joined glyph forms and visual bidi order. GeoJSON rendering, zoom/resize and cleanup tests continue to pass. Live provider glyph/font delivery and mobile-device visual rendering have not been verified here.

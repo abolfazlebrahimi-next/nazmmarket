@@ -22,3 +22,13 @@ test('map failure messages classify authorization and worker errors without leak
  assert.match(parsimapErrorMessage(new Error('WebGL not available')),/گرافیکی/);
  for(const error of [{status:403},{message:'https://example.invalid/?key=private'}])assert.doesNotMatch(parsimapErrorMessage(error),/private|https:/);
 });
+test('all map renderers self-host the RTL plugin eagerly and guard duplicate registration',()=>{
+ for(const file of ['../src/components/parsimap.ts','../../seller-frontend/src/parsimap.ts','../../courier-frontend/src/parsimap.ts']){
+  const source=read(file);
+  assert.match(source,/setRTLTextPlugin\(rtlPluginUrl,false\)/);
+  assert.match(source,/getRTLTextPluginStatus\(\)==='unavailable'/);
+  assert.match(source,/mapbox-gl-rtl-text\.js\?no-inline&url/);
+  assert.match(source,/layer.fire\('rtlerror'/);
+  assert.doesNotMatch(source,/unpkg\.com|jsdelivr/);
+ }
+});

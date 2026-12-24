@@ -70,6 +70,7 @@ export default function DispatchMap({
     map = useRef<L.Map | null>(null),
     markers = useRef<L.LayerGroup | null>(null),
     fitKey = useRef("");
+  const [rtlError,setRtlError]=useState('');
   const [failureReason,setFailureReason]=useState('');
   const [provider, setProvider] = useState(0),
     [retry, setRetry] = useState(0),
@@ -124,6 +125,7 @@ export default function DispatchMap({
     setState("loading");
     setFailureReason('');
     const tiles=parsimapLayer().addTo(m);
+    tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     let fallback: L.GridLayer | null = null;
     const fail = () => {
       if (disposed || loaded) return;
@@ -269,6 +271,7 @@ export default function DispatchMap({
       >
         <Navigation size={20} />
       </button>
+      {state === "ready" && rtlError && <div className="map-warning" role="status">{rtlError}</div>}
       {state === "loading" && (
         <span className="map-loading" role="status">
           در حال دریافت نقشه…

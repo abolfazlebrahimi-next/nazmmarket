@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import {maplibreGL} from '@maplibre/maplibre-gl-leaflet';
-import {setWorkerUrl} from 'maplibre-gl';
+import {setWorkerUrl,setRTLTextPlugin,getRTLTextPluginStatus} from 'maplibre-gl';
+import rtlPluginUrl from '../node_modules/@mapbox/mapbox-gl-rtl-text/dist/mapbox-gl-rtl-text.js?no-inline&url';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?no-inline&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {parsimapStyle,parsimapErrorMessage} from '../../shared/parsimap.mjs';
@@ -8,6 +9,12 @@ import {parsimapStyle,parsimapErrorMessage} from '../../shared/parsimap.mjs';
 // and fails with "Cannot use import statement outside a module". Serve the
 // self-contained classic worker verbatim instead, in both dev and builds.
 setWorkerUrl(workerUrl);
+// MapLibre 5 needs explicit Arabic/Persian shaping + bidi support. Self-host
+// the classic plugin instead of depending on a CDN or reversing text manually.
+const rtlReady=(getRTLTextPluginStatus()==='unavailable'
+ ? setRTLTextPlugin(rtlPluginUrl,false)
+ : getRTLTextPluginStatus()==='error'?Promise.reject():Promise.resolve()
+).then(()=>true,()=>false);
 // Retain the existing Leaflet picking, markers and coverage overlays while
 // rendering the Parsimap vector basemap with MapLibre GL JS.
 export function parsimapLayer(){
@@ -24,6 +31,7 @@ export function parsimapLayer(){
  layer.onRemove=function(map){if(failed){layer.getContainer()?.remove();return this;}return onRemove(map);};
  layer.on('add',()=>{
   if(failed)return;
+  void rtlReady.then(ok=>{if(!ok)layer.fire('rtlerror',{reason:'پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'});});
   const gl=layer.getMaplibreMap();
   gl.on('load',()=>layer.fire('tileload'));
   gl.on('idle',()=>layer.fire('tileload'));

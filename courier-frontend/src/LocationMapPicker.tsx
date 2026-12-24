@@ -41,6 +41,7 @@ export default function LocationMapPicker({
   const [openResults, setOpenResults] = useState(false);
   const [locating, setLocating] = useState(false);
   const [mapError,setMapError]=useState('');
+  const [rtlError,setRtlError]=useState('');
   const [geoError, setGeoError] = useState("");
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export default function LocationMapPicker({
       14,
     );
     const tiles = parsimapLayer().addTo(map);
+    tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     tiles.on("tileload",()=>setMapError(''));
     tiles.on("tileerror",event=>setMapError((event as L.LeafletEvent & {reason?:string}).reason||'نقشه بارگذاری نشد.'));
     const observer = new ResizeObserver(() => map.invalidateSize());
@@ -153,7 +155,7 @@ export default function LocationMapPicker({
 
   return (
     <div style={{ position: "relative", width: "100%", height }}>
-      {mapError&&<p role="alert" className="map-error">{mapError}</p>}
+      {(mapError||rtlError)&&<p role="alert" className="map-error">{mapError||rtlError}</p>}
       <div
         ref={boxRef}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}

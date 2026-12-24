@@ -13,6 +13,17 @@ try{
  const base=process.env.MAP_TEST_BASE_URL||'http://127.0.0.1:5173';
  await page.goto(`${base}/test/fixtures/parsimap.html`);
  await page.waitForFunction(()=>window.layerUnderTest?.getMaplibreMap()?.queryRenderedFeatures({layers:['fixture-point']}).length>0,{},{timeout:20000});
+ await page.waitForFunction(()=>window.rtlStatus()==='loaded',{},{timeout:20000});
+ const rtlResult=await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const script=`self.registerRTLTextPlugin=plugin=>{try{const logical='نظرآباد';const shaped=plugin.applyArabicShaping(logical);const lines=plugin.processBidirectionalText(shaped,[]);self.postMessage({logical,shaped,visual:lines.join('')});}catch(error){self.postMessage({error:String(error)});}};importScripts(${JSON.stringify(new URL(window.rtlPluginUrl,location.href).href)});`;
+  const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));const worker=new Worker(url);
+  const timer=setTimeout(()=>{worker.terminate();URL.revokeObjectURL(url);reject(new Error('RTL shaping worker timed out'));},15000);
+  worker.onmessage=event=>{clearTimeout(timer);worker.terminate();URL.revokeObjectURL(url);resolve(event.data);};
+  worker.onerror=()=>{clearTimeout(timer);worker.terminate();URL.revokeObjectURL(url);reject(new Error('RTL shaping worker failed'));};
+ }));
+ assert(!rtlResult.error,'RTL plugin must successfully shape Persian');
+ assert.notEqual(rtlResult.shaped,rtlResult.logical,'Arabic letters must use joined glyph forms');
+ assert.equal(rtlResult.visual.normalize('NFKC'),Array.from(rtlResult.logical).reverse().join(''),'Bidi output must use visual RTL order for the map glyph renderer');
  assert.deepEqual(errors,[],'Worker must run without classic/module parse errors');
  assert.equal(await page.locator('canvas.maplibregl-canvas').count(),1);
  await page.evaluate(()=>window.mapUnderTest.setZoom(15));
@@ -21,5 +32,5 @@ try{
  assert.deepEqual(errors,[]);
  await page.evaluate(()=>window.mapUnderTest.remove());
  assert.equal(await page.locator('canvas.maplibregl-canvas').count(),0);
- console.log('PASS: classic worker processes GeoJSON, renders a feature, survives zoom/mobile resize, and cleans up without browser errors. Provider responses were mocked.');
+ console.log('PASS: classic worker renders GeoJSON; RTL plugin loads and shapes/reorders Persian text; zoom/mobile resize and cleanup succeed without browser errors. Provider responses were mocked.');
 }finally{await browser.close();}

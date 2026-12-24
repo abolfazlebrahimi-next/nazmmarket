@@ -12,6 +12,7 @@
     "test:map-browser": "node ../scripts/test-parsimap-browser.mjs"
   },
   "dependencies": {
+    "@mapbox/mapbox-gl-rtl-text": "0.3.0",
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "clsx": "2.1.1",
     "leaflet": "^1.9.4",

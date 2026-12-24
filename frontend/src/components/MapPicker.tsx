@@ -35,6 +35,7 @@ export default function MapPicker({
   onPickRef.current = onPick;
 
   const [tileError, setTileError] = useState("");
+  const [rtlError,setRtlError]=useState('');
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [busy, setBusy] = useState(false);
@@ -55,6 +56,7 @@ export default function MapPicker({
       interactive: false,
     }).addTo(map);
     map.fitBounds(coverage.getBounds(), { padding: [24, 72] });
+    tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     tiles.on('tileload',()=>setTileError(''));
     tiles.on('tileerror',event=>setTileError((event as L.LeafletEvent & {reason?:string}).reason||'نقشهٔ پارسی‌مپ بارگذاری نشد.'));
     const observer = new ResizeObserver(() => map.invalidateSize());
@@ -169,9 +171,9 @@ export default function MapPicker({
         </div>
       )}
 
-      {tileError && (
+      {(tileError||rtlError) && (
         <div className="absolute inset-x-3 bottom-3 z-[1000] rounded-2xl border border-amber-200 bg-white p-3 text-[10px] leading-5 text-amber-800">
-          {tileError}{" "}
+          {tileError||rtlError}{" "}
           <a
             className="font-bold underline"
             target="_blank"

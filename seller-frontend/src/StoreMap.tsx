@@ -17,6 +17,7 @@ export default function StoreMap({
     pick = useRef(onPick);
   pick.current = onPick;
   const [error, setError] = useState('');
+  const [rtlError,setRtlError]=useState('');
   useEffect(() => {
     if (!host.current) return;
     const m = L.map(host.current).setView(
@@ -25,6 +26,7 @@ export default function StoreMap({
     );
     map.current = m;
     const layer = parsimapLayer().addTo(m);
+    layer.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     layer.on('tileload',()=>setError(''));
     layer.on('tileerror',event=>setError((event as L.LeafletEvent & {reason?:string}).reason||'نقشه بارگذاری نشد.'));
     m.on("click", (e) =>
@@ -65,9 +67,9 @@ export default function StoreMap({
           zIndex: 0,
         }}
       />
-      {error && (
+      {(error||rtlError) && (
         <p className="map-error">
-          {error}
+          {error||rtlError}
         </p>
       )}
     </div>
