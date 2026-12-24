@@ -393,6 +393,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
   const [step, setStep] = useState<CheckoutStep>(
     needsStore ? "store" : "address",
   );
+  const [useWallet,setUseWallet]=useState(false);
   const [payment, setPayment] = useState<"online" | "wallet">("online");
   const [onlineEnabled,setOnlineEnabled]=useState(false);
   useEffect(()=>{let live=true;void api.payments.config().then(r=>{if(live)setOnlineEnabled(r.onlineEnabled)}).catch(()=>{});return()=>{live=false}},[]);
@@ -439,6 +440,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
     await c.placeOrder({
       slot: pickup ? "دریافت حضوری" : "ارسال فوری",
       payment,
+      useWallet: payment==='online'&&useWallet,
       deliveryMode: c.orderDeliveryMode,
     });
     setPlacing(false);
@@ -735,6 +737,8 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               <p className="flex items-center gap-2 text-[13px] font-black text-ink">
                 <Wallet className="h-4.5 w-4.5 text-brand" /> روش پرداخت
               </p>
+              {payment==='online'&&useWallet&&<p className="mt-2 text-xs text-muted">سهم کیف پول هنگام ثبت سفارش کسر می‌شود. سفارش پس از تأیید مابقی مبلغ ارسال می‌شود؛ در صورت انصراف، سفارش در انتظار پرداخت را لغو کنید تا سهم کیف پول برگردد.</p>}
+              {payment==='online'&&c.wallet>0&&<label className="mt-3 block text-sm"><input type="checkbox" checked={useWallet} onChange={e=>setUseWallet(e.target.checked)}/> استفاده از کیف پول: {fa(Math.min(c.wallet,c.payable))} تومان · مابقی با بزن‌به‌کارت: {fa(Math.max(0,c.payable-(useWallet?c.wallet:0)))} تومان</label>}
               <div className="mt-3 space-y-2">
                 {(
                   [

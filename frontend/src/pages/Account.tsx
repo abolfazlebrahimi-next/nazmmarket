@@ -1,3 +1,4 @@
+import {requestId as newRequestId} from "../../../shared/financialRequestId";
 import { openOnlineSupport } from "../../../shared/goftino";
 import { SUPPORT_PHONES } from "../support";
 import { useEffect, useState } from "react";
@@ -494,6 +495,12 @@ export function AccountDetailPage({
 /* ---------------- wallet ---------------- */
 function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
   const [tx, setTx] = useState<WalletTx[] | null>(null);
+  const [amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const [requestId,setRequestId]=useState(()=>newRequestId('WT'));
+  const [topups,setTopups]=useState<{id:string;amount_rial:number;settled_at:string|null;created_at:string}[]>([]);
+  useEffect(()=>{void api.wallet.topUps().then(r=>setTopups(r.rows)).catch(()=>setMessage('دریافت سوابق شارژ انجام نشد.'));},[]);
+  const start=async(resumeAmount=Number(amount),resumeId=requestId)=>{setBusy(true);setMessage('');try{const r=await api.wallet.topUp(resumeAmount,resumeId);window.location.assign(r.checkoutUrl);}catch(e){setMessage(e instanceof Error?e.message:'شروع پرداخت انجام نشد.');}finally{setBusy(false);}};
+
   useEffect(() => {
     let alive = true;
     api.wallet
@@ -504,7 +511,7 @@ function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
         c.setWallet(res.wallet);
       })
       .catch(() => {
-        if (alive) setTx([]);
+        if (alive) {setTx([]);setMessage("دریافت گردش کیف پول انجام نشد؛ دوباره باز کنید.");}
       });
     return () => {
       alive = false;
@@ -520,9 +527,14 @@ function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
       <p className="mt-4 rounded-2xl bg-[#f4f3f0] p-3 text-[11px] font-medium leading-5 text-muted">
         مبلغ سفارش‌هایی که فروشگاه لغو کند به کیف پول شما بازگردانده می‌شود و
         تا وقتی با آن خرید نکنید، همین‌جا می‌ماند. از موجودی کیف پول می‌توانید
-        هنگام ثبت سفارش استفاده کنید. افزایش اعتبار تا زمان اتصال درگاه پرداخت
-        غیرفعال است.
+        هنگام ثبت سفارش استفاده کنید. شارژ فقط پس از تأیید بزن‌به‌کارت به موجودی اضافه می‌شود.
       </p>
+      <div className="mt-4 space-y-3">
+        <label className="block text-sm">مبلغ شارژ (تومان)<input type="number" min="1000" max="200000000" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setRequestId(newRequestId('WT'));}} className="block w-full rounded-xl border p-3"/></label>
+        <button disabled={busy||Number(amount)<1000} onClick={()=>void start()} className="rounded-xl bg-brand p-3 text-white">{busy?'در حال اتصال…':'افزایش موجودی با بزن‌به‌کارت'}</button>
+        {message&&<p role="status" className="text-sm">{message}</p>}
+        {topups.map(t=><div key={t.id} className="rounded-xl border p-3 text-xs">شارژ {faNum(Number(t.amount_rial)/10)} تومان · {new Date(t.created_at).toLocaleString('fa-IR')} · {!t.settled_at&&<button disabled={busy} onClick={()=>void start(Number(t.amount_rial)/10,t.id)}>ادامه پرداخت · </button>}{t.settled_at?'تأیید شده':<button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await api.wallet.verifyTopUp(t.id);c.setWallet(r.wallet);setMessage(r.paid?'شارژ تأیید شد.':'هنوز پرداخت تأیید نشده است.');const updated=await api.wallet.topUps();setTopups(updated.rows);const movements=await api.wallet.get();setTx(movements.tx);}catch(e){setMessage(e instanceof Error?e.message:'بررسی انجام نشد.');}finally{setBusy(false);}}}>بررسی وضعیت پرداخت</button>}</div>)}
+      </div>
       <div className="mt-4">
         <p className="text-[11px] font-black text-ink">گردش کیف پول</p>
         {tx === null ? (

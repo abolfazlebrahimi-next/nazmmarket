@@ -1199,11 +1199,12 @@ export default function AdminApp() {
                         seller: "فروشنده",
                         courier: "سفیر",
                         migration: "انتقال اطلاعات",
+                        payment: "تأیید سرویس پرداخت",
                         admin: "مدیر",
                       } as Row
                     )[e.actor_role]
                   }{" "}
-                  · {new Date(e.created_at).toLocaleString("fa-IR")}
+                  {e.actor_name?.trim() ? ` · ${e.actor_name}` : ""}{e.actor_id ? ` · شناسه ${e.actor_id}` : ""} · {new Date(e.created_at).toLocaleString("fa-IR")}
                 </span>
               </li>
             ))}

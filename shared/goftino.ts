@@ -1,3 +1,4 @@
+import {supportLauncherState} from "./supportScroll.mjs";
 import { chatViewport } from "./goftinoLayout.mjs";
 // One shared loader for the floating support widget in all panels.
 const widgetId = "ttEbyu";
@@ -48,7 +49,29 @@ function restoreWidgetStyles(){
   }
   savedStyles.clear();
 }
+let launcherVisible=false;
+const scrollPositions=new WeakMap<EventTarget,number>();
+const launcherStyle=document.createElement('style');
+launcherStyle.textContent=`iframe.naz-support-launcher{transition:opacity .25s ease,transform .25s ease!important}iframe.naz-support-launcher-hidden{opacity:0!important;pointer-events:none!important;visibility:hidden!important;transform:translateY(18px)!important}@media(prefers-reduced-motion:reduce){iframe.naz-support-launcher{transition:none!important}}`;
+document.head.appendChild(launcherStyle);
+document.addEventListener('scroll',event=>{
+ const target=event.target||document;
+ const current=target===document?window.scrollY:(target as HTMLElement).scrollTop||0;
+ launcherVisible=supportLauncherState(scrollPositions.get(target)||0,current,launcherVisible);
+ scrollPositions.set(target,current);
+ scheduleWidgetLayout();
+},{passive:true,capture:true});
+function updateLauncherVisibility(){
+ document.querySelectorAll<HTMLIFrameElement>('iframe').forEach(frame=>{
+  if(!/goftino/i.test(`${frame.src} ${frame.id}`))return;
+  const rect=frame.getBoundingClientRect();
+  const compact=rect.width>0&&rect.width<=180&&rect.height<=200;
+  frame.classList.toggle('naz-support-launcher',compact);
+  frame.classList.toggle('naz-support-launcher-hidden',compact&&!launcherVisible);
+ });
+}
 function fitNativeWidget(){
+  updateLauncherVisibility();
   if(!window.matchMedia('(max-width: 767px)').matches){restoreWidgetStyles();return;}
   const viewport=chatViewport(window.innerWidth,window.innerHeight,window.visualViewport);
   document.querySelectorAll<HTMLIFrameElement>('iframe').forEach(frame=>{

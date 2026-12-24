@@ -695,6 +695,12 @@ export default function App() {
 
   useEffect(()=>{
     if(!token)return;
+    const url=new URL(window.location.href),id=url.searchParams.get('wallet_topup');
+    if(!id||!/^WT-[a-f0-9-]{36}$/.test(id))return;
+    void api.wallet.verifyTopUp(id).then(r=>{setWallet(r.wallet);showToast(r.paid?'شارژ کیف پول تأیید شد.':'پرداخت هنوز تأیید نشده؛ از کیف پول دوباره بررسی کنید.');url.searchParams.delete('wallet_topup');window.history.replaceState({},'',url.pathname+url.search+url.hash);}).catch(()=>showToast('بررسی شارژ انجام نشد؛ از کیف پول دوباره بررسی کنید.'));
+  },[token]);
+  useEffect(()=>{
+    if(!token)return;
     const url=new URL(window.location.href),orderId=url.searchParams.get("payment_order");
     if(!orderId||!/^NM-[A-Z0-9-]+$/.test(orderId))return;
     let live=true;
@@ -713,6 +719,7 @@ export default function App() {
   const placeOrder = async (extra?: {
     slot?: string;
     payment?: "online" | "cash" | "wallet";
+    useWallet?:boolean;
     deliveryMode?: "courier" | "pickup";
   }) => {
     if (!token) return showToast("برای ثبت واقعی سفارش، ابتدا وارد حساب شوید.");
@@ -743,6 +750,7 @@ export default function App() {
             }),
         slot: extra?.slot ?? "ارسال فوری",
         payment: extra?.payment ?? "online",
+        useWallet: extra?.useWallet,
         deliveryPayment: deliveryPayAtDoor && mode === "courier" ? "door" : "prepaid",
         deliveryMode: mode,
         promoCode: appliedCode,
@@ -750,8 +758,7 @@ export default function App() {
       });
       if(order.giftedShipping)setFreeDeliveryCredits(count=>Math.max(0,count-1));
       setOrders((o) => [order, ...o]);
-      if ((extra?.payment ?? "online") === "wallet")
-        setWallet((w) => Math.max(0, w - (order.total ?? 0)));
+      void api.wallet.get().then(r=>setWallet(r.wallet)).catch(()=>{});
       setFirstOrderEligible(false);
       setFirstPurchaseEligible(false);
       setFirstOrderProductId(null);

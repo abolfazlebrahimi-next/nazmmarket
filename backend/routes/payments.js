@@ -1,3 +1,5 @@
+import {walletContribution} from "../wallet-funding.js";
+import {reconcileTopup} from "../wallet-topups.js";
 import {activityStart} from "../activity-fees.js";
 import {commissionBreakdown} from "../../shared/commission.mjs";
 import { Router } from "express";
@@ -34,7 +36,7 @@ export async function reconcilePayment(attempt) {
       !a ||
       a.provider_id !== p.id ||
       o.payment !== "online" ||
-      Number(o.total) * 10 !== Number(a.amount_rial)
+      (Number(o.total)-await walletContribution(tx,o.id)) * 10 !== Number(a.amount_rial)
     )
       throw Object.assign(new Error("سفارش پرداخت معتبر نیست."), {
         status: 409,
@@ -76,7 +78,7 @@ export async function reconcilePayment(attempt) {
         userId: Number(o.user_id),
         orderId: o.id,
         kind: "late_payment_refund",
-        amount: Number(o.total),
+        amount: Number(a.amount_rial)/10,
         note: "اعتبار پرداخت آنلاین پس از لغو سفارش",
       });
       await tx.run("UPDATE orders SET payment_status='refunded' WHERE id=?", [
@@ -121,7 +123,11 @@ export async function bezanWebhook(req, res) {
     "SELECT * FROM online_payments WHERE provider_id=?",
     [id],
   );
-  if (!attempt) return res.json({ received: true });
+  if (!attempt) {
+    const topup=await db.get('SELECT * FROM wallet_topups WHERE provider_id=?',[id]);
+    if(topup)await reconcileTopup(topup);
+    return res.json({received:true});
+  }
   // Never fulfil from event data or URL status. Re-read the authoritative resource.
   await reconcilePayment(attempt);
   res.json({ received: true });
@@ -154,7 +160,7 @@ router.post("/orders/:id/payment", requireAuth, async (req, res) => {
       [id],
     );
     if (existing) return existing;
-    const amount = Number(o.total) * 10;
+    const amount = (Number(o.total)-await walletContribution(tx,o.id)) * 10;
     if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 2000000000)
       throw Object.assign(new Error("مبلغ سفارش خارج از بازهٔ پرداخت است."), {
         status: 400,

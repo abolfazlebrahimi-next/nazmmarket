@@ -135,6 +135,7 @@ export async function migrate() {
       CONSTRAINT fk_fop_offer FOREIGN KEY (offer_id) REFERENCES store_first_offers(id) ON DELETE CASCADE,
       CONSTRAINT fk_fop_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS wallet_topups (id VARCHAR(40) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,amount_rial BIGINT NOT NULL,provider_id VARCHAR(80) NULL UNIQUE,checkout_url VARCHAR(512) NULL,settled_at VARCHAR(32) NULL,created_at VARCHAR(32) NOT NULL,KEY(user_id,created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     `CREATE TABLE IF NOT EXISTS wallet_transactions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, order_id VARCHAR(40) NULL, kind VARCHAR(32) NOT NULL, amount BIGINT NOT NULL, note VARCHAR(255) NOT NULL DEFAULT '', created_at VARCHAR(32) NOT NULL, KEY idx_wallet_tx_user (user_id,id), UNIQUE KEY uq_wallet_tx_order_kind (order_id,kind)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS admin_sessions (token CHAR(64) PRIMARY KEY, expires_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS master_products (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(180) NOT NULL, category VARCHAR(80) NOT NULL, unit VARCHAR(120) NOT NULL DEFAULT '', image_url VARCHAR(512) NOT NULL, active TINYINT NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -751,6 +752,7 @@ export const mapOrder = (r) => ({
   collectAtDoor: collectAtDoor(r),
   giftedShipping: Number(parseJson(r.fare_details, {})?.giftedShipping || 0),
   total: Number(r.total),
+  walletContribution: Number(parseJson(r.fare_details, {})?.walletContribution || 0),
   customerVat: Number(r.customer_vat || 0),
   customerCommissionRate: Number(r.customer_commission_rate || 0),
   sellerCommissionRate: Number(r.seller_commission_rate || 0),

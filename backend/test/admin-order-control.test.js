@@ -23,6 +23,7 @@ function fixture(overrides = {}) {
   const tx = {
     get: async (sql, v) => {
       if (sql.includes("FROM orders")) return order;
+      if (sql.includes("FROM wallet_transactions")) return null;
       if (sql.includes("FROM order_deliveries WHERE order_id=?"))
         return delivery;
       if (sql.includes("FROM courier_accounts"))
@@ -189,6 +190,10 @@ test("seller delivery and pickup completion do not pay a platform courier", asyn
       status: mode === "seller" ? 4 : 3,
       delivery_mode: mode,
     });
+    if(mode==='seller'){
+      await assert.rejects(()=>controlOrder(f.tx,'O1',input('complete',4,{confirmDelivered:true}),'s'),e=>e.status===409);
+      assert.equal(f.queries.some(q=>q.sql.includes('ledger')),false);continue;
+    }
     assert.equal(
       (
         await controlOrder(

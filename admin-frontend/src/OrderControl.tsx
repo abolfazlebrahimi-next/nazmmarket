@@ -97,6 +97,7 @@ export default function OrderControl({
           <button onClick={() => void load()}>تلاش دوباره</button>
         ) : (
           <>
+            <section className="panel"><h3>جزئیات مالی (تومان)</h3><p>جمع کالا: {Number(data.order.subtotal).toLocaleString('fa-IR')} · تخفیف کل: {Number(data.order.discount).toLocaleString('fa-IR')}</p><p>تخفیف سهم فروشنده: {Number(data.order.sellerDiscount||0).toLocaleString('fa-IR')} · سهم پلتفرم: {Number(data.order.platformDiscount||0).toLocaleString('fa-IR')}</p><p>کرایه مشتری: {Number(data.order.delivery||0).toLocaleString('fa-IR')} · هزینه مشتری: {Number(data.order.customerVat||0).toLocaleString('fa-IR')} · کل فاکتور: {Number(data.order.total).toLocaleString('fa-IR')}</p><p>سهم کیف پول: {Number(data.order.walletContribution||0).toLocaleString('fa-IR')} · سهم پرداخت بیرونی: {Math.max(0,Number(data.order.total)-Number(data.order.walletContribution||0)).toLocaleString('fa-IR')}</p><p>خالص کالای فروشنده: {Number(data.order.sellerNetAmount||0).toLocaleString('fa-IR')} · کسر درصد: {Number(data.order.sellerCommission||0).toLocaleString('fa-IR')} · وضعیت پرداخت: {({paid:'پرداخت شده',unpaid:'پرداخت نشده',refunded:'بازگشت به کیف پول'} as Record<string,string>)[data.order.paymentStatus]||'نامشخص'}</p></section>
             <p>
               مرحلهٔ فعلی: {status} · روش ارسال:{" "}
               {mode === "courier"

@@ -12,7 +12,7 @@ import { notifyCourier } from "../courier-notifications.js";
 import { readDocument, decryptPrivateJSON } from "../private-documents.js";
 import multer from "multer";
 import { uploadDir } from "../storage-paths.js";
-import { db, mapOrder } from "../db.js";
+import { db, mapOrder, walletMovement } from "../db.js";
 import { bearerToken, loginThrottle, normalizePhone, isValidPhone } from "../auth.js";
 import { normalizeImage } from "../images.js";
 export const ADMIN_SESSION_TTL_MS = 8 * 3600 * 1000;
@@ -215,6 +215,25 @@ router.get("/users", async (req, res) => {
     page,
     size,
   });
+});
+router.get('/users/:id/wallet',async(req,res)=>{
+ const user=await db.get('SELECT id,wallet FROM users WHERE id=?',[req.params.id]);
+ if(!user)return res.status(404).json({error:{message:'کاربر یافت نشد.'}});
+ res.json({wallet:Number(user.wallet),tx:await db.all('SELECT * FROM wallet_transactions WHERE user_id=? ORDER BY id DESC LIMIT 50',[user.id])});
+});
+router.post('/users/:id/wallet',async(req,res)=>{
+ const amount=Number(req.body.amount),reason=String(req.body.reason||'').trim(),requestId=String(req.body.requestId||'');
+ if(!Number.isSafeInteger(amount)||!amount||Math.abs(amount)>200000000||reason.length<3||reason.length>180||!/^WA-[a-f0-9-]{36}$/.test(requestId))return res.status(400).json({error:{message:'مبلغ معتبر، دلیل و شناسهٔ درخواست لازم است.'}});
+ const result=await db.transaction(async tx=>{
+  const user=await tx.get('SELECT id,wallet FROM users WHERE id=? FOR UPDATE',[req.params.id]);
+  if(!user)throw Object.assign(new Error('کاربر یافت نشد.'),{status:404});
+  const previous=await tx.get("SELECT user_id,amount FROM wallet_transactions WHERE order_id=? AND kind='admin_adjustment'",[requestId]);
+  if(previous){if(Number(previous.user_id)!==Number(user.id)||Number(previous.amount)!==amount)throw Object.assign(new Error('شناسهٔ درخواست تکراری است.'),{status:409});return {wallet:Number(user.wallet)};}
+  if(Number(user.wallet)+amount<0)throw Object.assign(new Error('موجودی کیف پول نمی‌تواند منفی شود.'),{status:409});
+  const changed=await walletMovement(tx,{userId:Number(user.id),orderId:requestId,kind:'admin_adjustment',amount,note:`اصلاح توسط مدیر: ${reason}`});
+  if(!changed)throw Object.assign(new Error('شناسهٔ درخواست قبلاً استفاده شده است.'),{status:409});
+  return {wallet:Number(user.wallet)+amount};
+ });res.json(result);
 });
 router.get("/dashboard", async (_req, res) => {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -614,7 +633,7 @@ router.post("/orders/:id/reset-delivery-code", async (req,res)=>{
 router.get("/orders/:id/events", async (req, res) =>
   res.json({
     events: await db.all(
-      "SELECT * FROM order_events WHERE order_id=? ORDER BY id",
+      `SELECT e.*,CASE e.actor_role WHEN 'customer' THEN (SELECT CONCAT(first_name,' ',last_name) FROM users WHERE id=e.actor_id) WHEN 'seller' THEN (SELECT owner_name FROM seller_accounts WHERE id=e.actor_id) WHEN 'courier' THEN (SELECT full_name FROM courier_accounts WHERE id=e.actor_id) WHEN 'admin' THEN 'مدیریت' END AS actor_name FROM order_events e WHERE e.order_id=? ORDER BY e.id`,
       [req.params.id],
     ),
   }),

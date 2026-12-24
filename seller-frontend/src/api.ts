@@ -70,6 +70,7 @@ export type SellerAccount = {
 export type SellerOrder = {
   sellerCommissionRate?: number;
   sellerCommission?: number;
+  sellerDiscount?:number; platformDiscount?:number; firstOrderDiscount?:number; discount?:number; customerVat?:number; delivery?:number;
   sellerNetAmount?: number | null;
   id: string;
   storeName: string;

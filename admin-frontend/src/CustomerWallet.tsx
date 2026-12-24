@@ -1,0 +1,11 @@
+import {requestId as newRequestId} from "../../shared/financialRequestId";
+import {useEffect,useState} from 'react';
+type Api=(path:string,init?:RequestInit)=>Promise<any>;
+export default function CustomerWallet({api,user,onClose,onUpdated}:{api:Api;user:{id:number;name:string};onClose:()=>void;onUpdated:(wallet:number)=>void}){
+ const [wallet,setWallet]=useState<number|null>(null),[rows,setRows]=useState<any[]>([]),[amount,setAmount]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [key,setKey]=useState(()=>newRequestId('WA'));
+ const load=async()=>{const r=await api(`/users/${user.id}/wallet`);setWallet(r.wallet);setRows(r.tx);};
+ useEffect(()=>{void load().catch(e=>setError(e.message));},[user.id]);
+ const save=async()=>{setBusy(true);setError('');try{const r=await api(`/users/${user.id}/wallet`,{method:'POST',body:JSON.stringify({amount:Number(amount),reason,requestId:key})});setWallet(r.wallet);onUpdated(r.wallet);setAmount('');setReason('');setKey(newRequestId('WA'));await load();}catch(e){setError(e instanceof Error?e.message:'ثبت انجام نشد.');}finally{setBusy(false);}};
+ return <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-label="مدیریت کیف پول" style={{maxHeight:'85dvh',overflowY:'auto',padding:24,background:'white'}}><button onClick={onClose} disabled={busy}>بستن</button><h2>کیف پول {user.name}</h2><p>موجودی: {wallet===null?'…':wallet.toLocaleString('fa-IR')} تومان</p><p>برای افزایش عدد مثبت و برای کاهش عدد منفی وارد کنید. این اصلاح فقط مربوط به کیف پول خرید مشتری است، نه درآمد فروشنده یا سفیر.</p><label>تغییر موجودی (تومان)<input type="number" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setKey(newRequestId('WA'));}}/></label><label>دلیل اصلاح<input value={reason} maxLength={180} disabled={busy} onChange={e=>{setReason(e.target.value);setKey(newRequestId('WA'));}}/></label><button disabled={busy||!Number(amount)||reason.trim().length<3||wallet===null} onClick={()=>void save()}>{busy?'در حال ثبت…':'ثبت اصلاح موجودی'}</button>{error&&<p role="alert">{error}</p>}<h3>گردش موجودی</h3>{rows.map(r=><p key={r.id}>{Number(r.amount).toLocaleString('fa-IR')} تومان · {r.note||r.kind} · {new Date(r.created_at).toLocaleString('fa-IR')} · شناسه {r.id}</p>)}</section></div>;
+}

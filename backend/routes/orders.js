@@ -1,3 +1,4 @@
+import {splitOrderPayment,refundUnpaidWallet} from "../wallet-funding.js";
 import {ensureSellerDeliveryProof} from "../seller-delivery-proof.js";
 import { freeDeliveryBalance, reserveFreeDelivery } from "../free-deliveries.js";
 import { sellerShippingDiscount } from "../shipping-promotion.js";
@@ -293,7 +294,7 @@ router.post("/orders", requireAuth, async (req, res) => {
     if((body.payment ?? "online") === "online"){
       try{paymentConfig();}catch{return res.status(503).json({error:{code:"payment_gateway_unavailable",message:"پرداخت بزن‌به‌کارت هنوز در تنظیمات سرور فعال نشده است."}});}
     }
-    const payment = body.payment === "wallet" ? "wallet" : "online",
+    let payment = body.payment === "wallet" ? "wallet" : "online",
       id = `NM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const createdAt = new Date().toISOString(),
       slot = deliveryMode === "pickup" ? "دریافت حضوری" : "ارسال فوری";
@@ -389,13 +390,16 @@ router.post("/orders", requireAuth, async (req, res) => {
       quote.giftedShipping=giftedShipping;
       const sellerStart = payment === "wallet" ? await activityStart(tx,"seller",storeRow.seller_id) : null;
       // Platform-funded promotions do not reduce the seller's entitlement.
-      const sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
+      let sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
       const payDeliveryAtDoor = deliveryMode === "courier" && body.deliveryPayment === "door" && delivery > 0;
       quote.deliveryPayment = payDeliveryAtDoor ? "door" : "prepaid";
       quote.collectAtDoor = payDeliveryAtDoor ? delivery : 0;
       const prepaidDelivery = payDeliveryAtDoor ? 0 : delivery;
       const total = Math.max(0, subtotal - discount + prepaidDelivery + customerFee.amount);
-      if(payment==="online"&&(!Number.isSafeInteger(total*10)||total*10<10000||total*10>2000000000))throw error(400,"invalid_payment_amount","مبلغ سفارش خارج از بازهٔ پرداخت آنلاین است؛ روش دیگری انتخاب کنید.");
+      const split=payment==='online'?splitOrderPayment(total,account?.wallet,body.useWallet===true):{contribution:0,remaining:0};
+      if(payment==='online'&&split.remaining===0){payment='wallet';sellerFee=commissionBreakdown(Math.max(0,subtotal-sellerDiscount),await activityStart(tx,'seller',storeRow.seller_id));}
+      quote.walletContribution=payment==='wallet'?total:split.contribution;
+      if(payment==='online'&&(!Number.isSafeInteger(split.remaining*10)||split.remaining*10<10000||split.remaining*10>2000000000))throw error(400,'invalid_payment_amount','مبلغ باقی‌مانده خارج از بازهٔ پرداخت است.');
       // Wallet payment settles the order up-front: the balance is debited in
       // this same transaction (the account row is already locked above) and the
       // order is marked paid. If the store later cancels, the money is credited
@@ -415,6 +419,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           note: `پرداخت سفارش ${id} از کیف پول`,
         });
       }
+      if(payment==='online'&&split.contribution>0)await walletMovement(tx,{userId:req.user.id,orderId:id,kind:'mixed_payment',amount:-split.contribution,note:`سهم کیف پول سفارش ${id}`});
       for (const item of items) {
         const changed = await tx.run(
           "UPDATE products SET stock=stock-? WHERE id=? AND seller_id=? AND stock>=?",
@@ -610,6 +615,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
       ]);
     // Money already captured for this order (wallet payment) is credited back
     // to the wallet and stays there until the customer spends it again.
+    await refundUnpaidWallet(tx,row);
     if (row.payment_status === "paid") {
       await walletMovement(tx, {
         userId: req.user.id,

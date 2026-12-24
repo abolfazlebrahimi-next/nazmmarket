@@ -115,6 +115,7 @@ export interface AppCtx {
   placeOrder(extra?: {
     slot?: string;
     payment?: "online" | "cash" | "wallet";
+    useWallet?: boolean;
     deliveryMode?: "courier" | "pickup";
   }): Promise<void>;
   /** «ارسال با پیک» یا «دریافت حضوری» — در همهٔ مراحل خرید اعمال می‌شود. */

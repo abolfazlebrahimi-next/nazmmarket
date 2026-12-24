@@ -1,3 +1,4 @@
+import {startTopup,reconcileTopup} from "../wallet-topups.js";
 import { freeDeliveryBalance } from "../free-deliveries.js";
 import { Router } from "express";
 import { db, mapAddress, mapOrder, mapUser, mapWalletTx } from "../db.js";
@@ -165,14 +166,13 @@ router.get("/wallet", async (req, res) =>
     ).map(mapWalletTx),
   }),
 );
-router.post("/wallet/topup", (_req, res) =>
-  res.status(501).json({
-    error: {
-      code: "payment_gateway_unavailable",
-      message: "شارژ کیف پول تا زمان اتصال درگاه پرداخت غیرفعال است.",
-    },
-  }),
-);
+router.post('/wallet/topup',async(req,res)=>res.json(await startTopup(req.user.id,req.body||{})));
+router.get('/wallet/topups',async(req,res)=>res.json({rows:await db.all('SELECT id,amount_rial,settled_at,created_at FROM wallet_topups WHERE user_id=? ORDER BY created_at DESC LIMIT 20',[req.user.id])}));
+router.post('/wallet/topups/:id/verify',async(req,res)=>{
+ const row=await db.get('SELECT * FROM wallet_topups WHERE id=? AND user_id=?',[req.params.id,req.user.id]);
+ if(!row?.provider_id)return res.status(409).json({error:{message:'پرداخت هنوز آمادهٔ بررسی نیست؛ درخواست شارژ را دوباره ادامه دهید.'}});
+ res.json(await reconcileTopup(row));
+});
 router.patch("/pro", (_req, res) =>
   res.status(501).json({
     error: {

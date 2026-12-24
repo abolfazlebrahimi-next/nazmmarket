@@ -290,6 +290,7 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
         <div className="flex min-w-0 flex-col items-end">
           <p className="text-[14.5px] font-black text-ink sm:text-[15.5px]">
             {faNum(o.total)} تومان
+            {!!o.walletContribution&&<span className="block text-xs">سهم کیف پول: {faNum(o.walletContribution)} تومان · سهم پرداخت بیرونی: {faNum(Math.max(0,o.total-o.walletContribution))} تومان</span>}
           </p>
           {Number(o.discount ?? 0) > 0 && (
             <p className="mt-0.5 text-[9.5px] font-bold text-mint">

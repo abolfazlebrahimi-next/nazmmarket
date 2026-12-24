@@ -1,3 +1,4 @@
+import {refundUnpaidWallet} from "./wallet-funding.js";
 import { courierLedgerAmount } from "./delivery-collection.js";
 import {activityStart} from "./activity-fees.js";
 import { addressInServiceArea } from "./service-area.js";
@@ -236,6 +237,7 @@ export async function controlOrder(tx, id, input, session) {
     }
     await releasePromo(tx, id);
     if(from===-1)await tx.run("DELETE FROM first_offer_redemptions WHERE order_id=?",[id]);
+    await refundUnpaidWallet(tx,o);
     if (o.payment_status === "paid") {
       await walletMovement(tx, {
         userId: Number(o.user_id),

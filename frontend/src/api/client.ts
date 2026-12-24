@@ -255,6 +255,7 @@ export const api = {
       addressText?: string;
       slot?: string;
       payment?: "online" | "cash" | "wallet";
+    useWallet?: boolean;
       deliveryPayment?: "door" | "prepaid";
       /** «دریافت حضوری» یا «ارسال با پیک» (پیش‌فرض پیک). */
       deliveryMode?: "courier" | "pickup";
@@ -305,11 +306,9 @@ export const api = {
   wallet: {
     get: () =>
       request<{ wallet: number; tx: WalletTx[] }>("/me/wallet"),
-    topUp: (amount: number) =>
-      request<{ wallet: number; user: User }>("/me/wallet/topup", {
-        method: "POST",
-        body: { amount },
-      }),
+    topUp: (amount: number,requestId:string) => request<{id:string;checkoutUrl:string}>('/me/wallet/topup',{method:'POST',body:{amount,requestId}}),
+    topUps:()=>request<{rows:{id:string;amount_rial:number;settled_at:string|null;created_at:string}[]}>('/me/wallet/topups'),
+    verifyTopUp:(id:string)=>request<{wallet:number;paid:boolean}>(`/me/wallet/topups/${encodeURIComponent(id)}/verify`,{method:'POST'}),
   },
 
   pro: {

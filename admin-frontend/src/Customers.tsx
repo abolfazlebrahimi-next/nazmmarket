@@ -1,3 +1,4 @@
+import CustomerWallet from "./CustomerWallet";
 import FreeDeliveryGrant from "./FreeDeliveryGrant";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -57,6 +58,7 @@ const query = ({
  * server so the list stays complete rather than only the first page.
  */
 export default function Customers({ api }: { api: Api }) {
+  const [walletUser,setWalletUser]=useState<{id:number;name:string}|null>(null);
   const [giftUser,setGiftUser]=useState<{id:number;name:string}|null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
@@ -273,7 +275,7 @@ export default function Customers({ api }: { api: Api }) {
                   <b>{label(u)}</b>
                   <small>شناسه {toPersianDigits(u.id)}</small>
                 </td>
-                <td><button type="button" onClick={()=>setGiftUser({id:u.id,name:label(u)})}>هدیهٔ ارسال رایگان</button></td>
+                <td><button type="button" onClick={()=>setWalletUser({id:u.id,name:label(u)})}>کیف پول: {money(u.wallet)} تومان</button><button type="button" onClick={()=>setGiftUser({id:u.id,name:label(u)})}>هدیهٔ ارسال رایگان</button></td>
                 <td dir="ltr" className="mono">
                   {u.phone}
                 </td>
@@ -348,6 +350,7 @@ export default function Customers({ api }: { api: Api }) {
         جمع تخفیفی است که روی سفارش همان مشتری اعمال شده و با لغو سفارش به صفر
         بازمی‌گردد.
       </p>
+      {walletUser&&<CustomerWallet api={api} user={walletUser} onClose={()=>setWalletUser(null)} onUpdated={wallet=>setRows(current=>current.map(u=>u.id===walletUser.id?{...u,wallet}:u))}/>}
       {giftUser&&<FreeDeliveryGrant api={api} user={giftUser} onClose={()=>setGiftUser(null)}/>}
     </section>
   );

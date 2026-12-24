@@ -232,6 +232,7 @@ export type Order = {
   collectAtDoor?: number;
   giftedShipping?: number;
   total: number;
+  walletContribution?: number;
   customerVat?: number;
   customerCommissionRate?: number;
   addressTitle: string;

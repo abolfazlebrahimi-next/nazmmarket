@@ -7,7 +7,7 @@ const originalFetch = globalThis.fetch;
 process.env.BEZANBECARD_MODE = "test";
 process.env.BEZANBECARD_SECRET_KEY = "sk_test_fixture";
 process.env.PAYMENT_RETURN_ORIGIN = "https://shop.example";
-let order, attempt, provider, writes, requests;
+let order, attempt, provider, writes, requests, contribution;
 const reset = () => {
   order = {
     id: "NM-TEST-001",
@@ -21,6 +21,7 @@ const reset = () => {
     created_at: new Date().toISOString(),
   };
   attempt = null;
+  contribution=0;
   writes = [];
   requests = [];
   provider = {
@@ -37,6 +38,7 @@ const reset = () => {
 };
 reset();
 db.get = async (sql, v = []) => {
+  if(sql.includes('FROM wallet_transactions'))return contribution?{amount:-contribution}:null;
   if (sql.includes("FROM sessions"))
     return v[0] === "buyer-token" ? { id: 7, phone: "09120000001" } : null;
   if (sql.includes("FROM orders"))
@@ -180,6 +182,19 @@ test("success after cancellation credits wallet once, never resurrects the cance
   );
   assert.equal(refunds.length, 1);
   assert.equal(refunds[0].v[3], 125000);
+});
+test('mixed checkout requests only remainder and validates it before activation',async()=>{
+ reset();contribution=300000;order.total=700000;provider.amount=4000000;
+ assert.equal((await post(`/orders/${order.id}/payment`)).status,200);
+ assert.equal(JSON.parse(requests[0].init.body).amount,4000000);
+ provider.status='succeeded';await reconcilePayment(attempt);assert.equal(order.payment_status,'paid');
+});
+test('late mixed external payment refunds only external remainder after wallet cancellation refund',async()=>{
+ reset();contribution=300000;order.total=700000;order.status=0;provider.amount=4000000;provider.status='succeeded';
+ attempt={order_id:order.id,provider_id:provider.id,amount_rial:4000000};
+ await reconcilePayment(attempt);await reconcilePayment(attempt);
+ const refunds=writes.filter(w=>w.sql.includes('INSERT INTO wallet_transactions'));
+ assert.equal(refunds.length,1);assert.equal(refunds[0].v[3],400000);
 });
 test("an unsigned webhook cannot reach reconciliation", async () => {
   const before = requests.length;

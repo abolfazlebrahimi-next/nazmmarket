@@ -1910,6 +1910,7 @@ function OrdersPage({
                 <div className="order-foot">
                   <div>
                     <small>خالص کالای فروشنده — بدون کرایه</small>
+                    <div className="order-financial-details"><p>جمع کالا: {money(order.subtotal||0)} تومان · تخفیف کل: {money(order.discount||0)} تومان</p><p>تخفیف سهم فروشنده: {money(order.sellerDiscount||0)} تومان · تخفیف سهم پلتفرم: {money(order.platformDiscount||0)} تومان</p><p>هزینه مشتری: {money(order.customerVat||0)} تومان · کرایه پرداختی مشتری: {money(order.delivery||0)} تومان · کل فاکتور مشتری: {money(order.total)} تومان</p></div>
                     {order.sellerNetAmount != null && <p>درصد: {money(order.sellerCommissionRate || 0)}٪ · کسر {money(order.sellerCommission || 0)} تومان · خالص کالا {money(order.sellerNetAmount)} تومان</p>}
                     <strong>
                       {order.sellerNetAmount != null ? `${money(order.sellerNetAmount)} تومان` : 'در حال محاسبه'}
