@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronLeft, LoaderCircle, LocateFixed, MapPin, MoreVertical, Plus, Trash2, X } from "lucide-react";
 import MapPicker from "../components/MapPicker";
 import { ScreenHeader, pd, toEn } from "../components/ui";
@@ -36,37 +36,47 @@ const coordsLabel = (lat: number, lng: number) => `مختصات: ${pd(lat.toFixe
 export function AddressSelect({ c }: { c: AppCtx }) {
   const [locating, setLocating] = useState(false);
   const [menuAddressId, setMenuAddressId] = useState<number | null>(null);
+  // Ignore late GPS/reverse-geocoding responses after another pin is picked,
+  // the draft is dismissed, or the address screen is left.
+  const locationRequest=useRef(0);
+  useEffect(()=>()=>{locationRequest.current++;},[]);
+  const pickDraft = (point: {lat:number;lng:number}) => {
+    const request=++locationRequest.current;
+    setLocating(false);
+    c.setPickedPin(point);
+    c.setPickedLabel(coordsLabel(point.lat,point.lng));
+    void reverseGeocode(point.lat,point.lng).then(label=>{
+      if(request===locationRequest.current&&label)c.setPickedLabel(label);
+    });
+  };
+  const clearDraft = () => {
+    locationRequest.current++;
+    setLocating(false);
+    c.setPickedPin(null);
+    c.setPickedLabel('');
+  };
   const saveCurrentLocation = () => {
     if (!navigator.geolocation) return c.toast("موقعیت مکانی در این مرورگر در دسترس نیست");
+    const request=++locationRequest.current;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      if(request!==locationRequest.current)return;
       const { latitude: lat, longitude: lng } = pos.coords;
-      c.setPickedPin({ lat, lng });
-      const fallback = `مختصات ${lat.toFixed(5)}، ${lng.toFixed(5)}`;
-      const label = await reverseGeocode(lat, lng);
-      const address: Address = {
-        id: Date.now(),
-        title: "موقعیت فعلی",
-        address: label || fallback,
-        detail: "ثبت‌شده با موقعیت مکانی",
-        phone: c.user?.phone || c.addresses[0]?.phone || "",
-        type: "home", lat, lng,
-      };
-      c.setPickedLabel(address.address);
-      c.setAddresses([...c.addresses, address]);
-      c.setSelectedAddressId(address.id);
-      setLocating(false);
-      c.toast("موقعیت فعلی به آدرس‌ها اضافه شد");
-      if (inDeliveryZone(address)) finishAddressSelection(c);
-      else c.toast("این موقعیت خارج از شعاع ۱۰ کیلومتری نظرآباد است");
+      pickDraft({lat,lng});
+      c.toast('موقعیت را روی نقشه بررسی کنید؛ اگر درست نیست، نشانگر را جابه‌جا کنید و سپس تأیید کنید.');
     }, () => {
+      if(request!==locationRequest.current)return;
       setLocating(false);
       c.toast("دریافت موقعیت ناموفق بود؛ دسترسی مکان را بررسی کنید");
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   };
   const confirm = () => {
+    // A GPS result or map click is only a draft. Never silently save it or
+    // accept an older saved address while an unconfirmed pin is displayed.
+    if(c.pickedPin){c.openSub({name:'address-form'});return;}
     finishAddressSelection(c);
   };
+  const back = () => {clearDraft();finishAddressSelection(c);};
 
   const removeAddress = async (id: number) => {
     // حذف آدرس نیاز به تأیید دوباره دارد.
@@ -80,17 +90,11 @@ export function AddressSelect({ c }: { c: AppCtx }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto app-scroll">
-      <ScreenHeader title="انتخاب آدرس" onBack={confirm} />
+      <ScreenHeader title="انتخاب آدرس" onBack={back} />
       <div className="relative shrink-0">
         <MapPicker
           marker={c.pickedPin}
-          onPick={(p) => {
-            c.setPickedPin(p);
-            c.setPickedLabel(coordsLabel(p.lat, p.lng));
-            reverseGeocode(p.lat, p.lng).then((label) => {
-              if (label) c.setPickedLabel(label);
-            });
-          }}
+          onPick={pickDraft}
           height="h-[34dvh] lg:h-80"
         />
 
@@ -102,7 +106,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
         <h2 className="mt-3 text-center text-[16px] font-black text-ink">انتخاب آدرس</h2>
         <button type="button" onClick={saveCurrentLocation} disabled={locating} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-soft px-4 py-3 text-[12px] font-black text-brand-dark transition active:scale-[0.99] disabled:opacity-60">
           {locating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
-          {locating ? "در حال ثبت موقعیت..." : "ثبت موقعیت فعلی با یک لمس"}
+          {locating ? "در حال دریافت موقعیت..." : "یافتن موقعیت فعلی روی نقشه"}
         </button>
 
         {c.pickedPin && (
@@ -110,7 +114,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
             <p className="flex items-start gap-2 text-[11.5px] font-extrabold leading-5 text-ink">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 fill-brand text-brand" />
               <span className="min-w-0 flex-1">{c.pickedLabel || "در حال دریافت نشانی..."}</span>
-              <button type="button" onClick={() => { c.setPickedPin(null); c.setPickedLabel(""); }} aria-label="حذف نقطه انتخابی" className="text-muted transition hover:text-brand">
+              <button type="button" onClick={clearDraft} aria-label="حذف نقطه انتخابی" className="text-muted transition hover:text-brand">
                 <X className="h-4 w-4" />
               </button>
             </p>
@@ -119,7 +123,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
               onClick={() => c.openSub({ name: "address-form" })}
               className="mt-2.5 w-full rounded-xl bg-brand py-2.5 text-[11.5px] font-black text-white transition active:scale-[0.98]"
             >
-              ثبت این نقطه به عنوان آدرس جدید
+              تأیید این موقعیت و تکمیل آدرس
             </button>
           </div>
         )}
@@ -138,7 +142,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
           {c.addresses.map((a) => (
             <div key={a.id} className="rounded-2xl border border-line bg-white">
               <div className="flex items-center gap-1 px-2">
-                <button type="button" onClick={() => c.setSelectedAddressId(a.id)}
+                <button type="button" onClick={() => {clearDraft();c.setSelectedAddressId(a.id);}}
                   aria-pressed={c.selectedAddressId === a.id}
                   className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3.5 text-right">
                   <MapPin className="h-5 w-5 shrink-0 text-brand" />
@@ -167,7 +171,7 @@ export function AddressSelect({ c }: { c: AppCtx }) {
         </div>
 
         <button type="button" onClick={confirm} className="mt-auto w-full rounded-2xl bg-[#f4f3f0] py-4 pt-4 text-[13px] font-black text-ink transition hover:bg-line active:scale-[0.99]">
-          تایید و ادامه
+          {c.pickedPin ? "تأیید موقعیت و تکمیل آدرس" : "تایید و ادامه"}
         </button>
       </div>
     </div>

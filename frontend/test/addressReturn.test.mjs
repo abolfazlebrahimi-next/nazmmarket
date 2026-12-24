@@ -9,8 +9,15 @@ test('address confirmation returns to checkout or home and clears the draft pin'
   assert.match(helper, /if \(c.subReturn === "checkout"\) c.openSub\(\{ name: "checkout" \}\)/);
   assert.match(helper, /else c.go\("home"\)/);
 });
-test('saved addresses and current location leave the address screen when covered', () => {
-  assert.match(source, /if \(inDeliveryZone\(address\)\) finishAddressSelection\(c\)/);
-  assert.match(source, /c.toast\("آدرس جدید ذخیره شد"\);\s*finishAddressSelection\(c\)/);
-  assert.match(source, /const confirm = \(\) => \{\s*finishAddressSelection\(c\)/);
+test('GPS previews only a draft and requires explicit confirmation before saving',()=>{
+ const select=source.slice(source.indexOf('export function AddressSelect'),source.indexOf('export function AddressForm'));
+ const gps=select.slice(select.indexOf('const saveCurrentLocation'),select.indexOf('const confirm'));
+ assert.match(gps,/pickDraft\(\{lat,lng\}\)/);
+ assert.doesNotMatch(gps,/setAddresses|setSelectedAddressId|finishAddressSelection|openSub/);
+ assert.match(select,/if\(c.pickedPin\)\{c.openSub\(\{name:'address-form'\}\);return;\}/);
+ assert.match(select,/onPick=\{pickDraft\}/);
+ assert.match(select,/onBack=\{back\}/);
+ assert.match(select,/request===locationRequest.current&&label/);
+ assert.match(select,/if\(request!==locationRequest.current\)return/);
+ assert.match(source,/c.toast\("آدرس جدید ذخیره شد"\);\s*finishAddressSelection\(c\)/);
 });
