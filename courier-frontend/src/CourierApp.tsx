@@ -1,5 +1,6 @@
+import NotificationFrame from "../../shared/NotificationFrame";
+import CourierMenu from "./CourierMenu";
 import CourierMapHome from "./CourierMapHome";
-import "./mapWorkspace.css";
 import PushCenter from "../../shared/PushCenter";
 import RoleLogin from "../../shared/RoleLogin";
 import AuthShell from "../../shared/authShell";
@@ -12,7 +13,6 @@ import {
   Bell,
   House,
   Package,
-  UserRound,
   Eye,
   EyeOff,
   X,
@@ -24,7 +24,6 @@ import {
   LogOut,
   PackageCheck,
   Power,
-  Settings,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
@@ -47,14 +46,6 @@ import LocationMapPicker, {
   type LatLng,
 } from "./LocationMapPicker";
 type Row = Record<string, any>;
-const nav = [
-  ["work", "داشبورد", House],
-  ["orders", "سفارش‌های من", Package],
-  ["history", "تاریخچهٔ سفرها", History],
-  ["wallet", "کیف پول", Wallet],
-  ["tickets", "پشتیبانی", LifeBuoy],
-  ["settings", "پروفایل و تنظیمات", Settings],
-] as const;
 export default function CourierApp() {
   const [courier, setCourier] = useState<Courier | null>(null),
     [profilePhoto, setProfilePhoto] = useState(""),
@@ -771,123 +762,9 @@ export default function CourierApp() {
        <button aria-current={page==='tickets'?'page':undefined} onClick={()=>go('tickets')}><LifeBuoy/><span>پشتیبانی</span></button>
       </nav>
 
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-logo-mark">
-            <img
-              src="/branding/nazarabad-shop-logo.png"
-              alt=""
-              aria-hidden="true"
-            />
-          </span>
-          <div className="brand-copy">
-            <b>نظرآباد شاپ</b>
-            <small>همراه سفیر</small>
-          </div>
-        </div>
-        <div className="profile-card">
-          <span className="avatar">
-            {profilePhoto ? (
-              <img src={profilePhoto} alt="تصویر پروفایل" />
-            ) : (
-              courier.fullName.slice(0, 1)
-            )}
-          </span>
-          <div>
-            <b>{courier.fullName}</b>
-            <small>{courier.phone}</small>
-          </div>
-        </div>
-        <nav>
-          {nav.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              className={`${page === id || (id === "orders" && page === "active") || (id === "settings" && page === "verify") ? "selected" : ""} nav-${id}`}
-              onClick={() => go(id)}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-              {id === "orders" &&
-                orders.some((o) => o.status === 3 && !o.claimedByMe) && (
-                  <small className="nav-count">
-                    {money(
-                      orders.filter((o) => o.status === 3 && !o.claimedByMe)
-                        .length,
-                    )}
-                  </small>
-                )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <ShieldCheck size={17} />
-          {verifyLabel[courier.verificationStatus]}
-        </div>
-      </aside>
       <main className="workspace">
-        <header className="topbar">
-          <span className="topbar-welcome">
-            <span className="avatar">
-              {profilePhoto ? (
-                <img src={profilePhoto} alt="تصویر پروفایل" />
-              ) : (
-                <UserRound size={19} />
-              )}
-            </span>
-            <b>{courier.fullName}</b>
-            <small>خوش آمدید به همراه سفیر</small>
-          </span>
-          <div className="topbar-tools">
-
-            <button
-              className={`notification-button${notifOpen ? " is-open" : ""}`}
-              onClick={() => void toggleNotifications()}
-              aria-label="مرکز اعلان‌ها"
-              aria-expanded={notifOpen}
-            >
-              <Bell size={21} />
-              {unread > 0 && <span>{money(unread)}</span>}
-            </button>
-          </div>
-        </header>
-        <div className="page-title">
-          <div>
-            <p className="eyebrow">
-              {new Date().toLocaleDateString("fa-IR", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              })}{" "}
-              · همراه سفیر نظرآباد شاپ
-            </p>
-            <h1>{titles[page]}</h1>
-            <p className="muted">
-              {page === "work"
-                ? "آماده‌ای برای یک روز پر از مسیرهای خوب؟"
-                : "همه‌چیز برای یک مسیر مطمئن، در کنار شما."}
-            </p>
-          </div>
-          {page === "work" && (
-            <button
-              className={`availability ${courier.online ? "is-online" : ""}`}
-              role="switch"
-              aria-checked={courier.online}
-              aria-label="وضعیت دریافت سفارش"
-              disabled={busy || (!isApproved && !courier.online)}
-              onClick={() => void availability(!courier.online)}
-            >
-              <Power size={19} />
-              <span>
-                <b>{courier.online ? "آنلاین" : "آفلاین"}</b>
-                <small>
-                  {courier.online
-                    ? "دریافت سفارش فعال است"
-                    : "برای شروع، فعال شوید"}
-                </small>
-              </span>
-            </button>
-          )}
-          {page === "work" && (
+        {page!=='work'&&<header className="courier-page-header"><button type="button" aria-label="بازگشت به نقشه" onClick={()=>go('work')}><ChevronLeft size={21}/></button><h1>{titles[page]}</h1>{profilePhoto&&<img src={profilePhoto} alt="تصویر حساب"/>}<CourierMenu go={go}/></header>}
+          {page === "settings" && (
             <div className="location-strip" role="status">
               <span>
                 {courier.lat != null && courier.lng != null
@@ -926,7 +803,7 @@ export default function CourierApp() {
               </button>
             </div>
           )}
-          {page === "work" && manualOpen && (
+          {page === "settings" && manualOpen && (
             <div className="location-strip" role="form">
               <input
                 inputMode="decimal"
@@ -972,7 +849,6 @@ export default function CourierApp() {
               </button>
             </div>
           )}
-        </div>
         {!connected && (
           <div className="offline-banner" role="status">
             <WifiOff size={18} />
@@ -1075,7 +951,7 @@ export default function CourierApp() {
           )}
         <div className={page==='messages'?'courier-message-center':'courier-push-background'}><PushCenter role="courier" token={getToken()} embedded={page==='messages'} onUnreadChange={setPushUnread} onNavigate={target=>go(target.type==='wallet'?'wallet':target.type==='support'?'tickets':target.type==='orders'||target.type==='order'?'active':'work')}/></div>
         {page==='messages'&&<section className="panel courier-operational-messages"><h2>پیام‌های سفر و پشتیبانی</h2><button onClick={async()=>{try{await api('/notifications/all/read',json({},'PATCH'));await loadNotifications();}catch(e){setNotificationError((e as Error).message);}}}>خواندن همه پیام‌های سفر</button>{notificationError&&<p role="alert">{notificationError}</p>}{notifications.length?notifications.map(n=><button className={`courier-message-row ${n.is_read?'':'is-unread'}`} key={n.id} onClick={()=>{setOpenNotice(openNotice===Number(n.id)?0:Number(n.id));void api(`/notifications/${n.id}/read`,json({},'PATCH')).then(()=>loadNotifications()).catch(()=>{});}}><strong>{n.title}</strong><small>{new Date(n.created_at).toLocaleString('fa-IR')}</small>{openNotice===Number(n.id)&&<p>{n.body}</p>}</button>):<p>هنوز پیامی برای سفرهای شما ثبت نشده است.</p>}</section>}
-        {page==='work'&&<CourierMapHome courier={courier} orders={orders} busy={busy} onLocate={()=>void refreshLocation()} go={go} message={ordersLoaded?dispatchMessage:'در حال دریافت سفارش‌ها…'}>{orderContent}</CourierMapHome>}
+        <CourierMapHome active={page==='work'} courier={courier} orders={orders} busy={busy} onLocate={()=>refreshLocation()} go={go} message={ordersLoaded?dispatchMessage:'در حال دریافت سفارش‌ها…'}>{orderContent}</CourierMapHome>
         {page === "active" &&
           orders.some((o) => o.claimedByMe && o.status !== 5) && (
             <DispatchMap
@@ -1541,88 +1417,9 @@ export default function CourierApp() {
           نظرآباد شاپ · همراه سفیر · مبالغ به تومان · فاصله و زمان تخمینی‌اند
         </footer>
       </main>
-      {notifOpen && (
-        <div className="notif-layer">
-          <button
-            type="button"
-            className="notif-backdrop"
-            aria-label="بستن اعلان‌ها"
-            onClick={() => {
-              setNotifOpen(false);
-              setOpenNotice(0);
-            }}
-          />
-          <aside className="notif-drawer" role="dialog" aria-modal="true" aria-label="مرکز اعلان‌ها">
-            <header>
-              <div>
-                <h3>
-                  <Bell size={18} /> مرکز اعلان‌ها
-                </h3>
-                <small>
-                  {unread > 0
-                    ? `${money(unread)} اعلان تازه`
-                    : "همهٔ اعلان‌ها خوانده شد"}
-                </small>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setNotifOpen(false);
-                  setOpenNotice(0);
-                }}
-                aria-label="بستن"
-              >
-                <X size={18} />
-              </button>
-            </header>
-            <div className="notif-body">
-              {notificationError ? (
-                <p className="alert error">
-                  {notificationError}
-                  <button onClick={() => void loadNotifications()}>تلاش مجدد</button>
-                </p>
-              ) : !notifications.length ? (
-                <div className="notif-empty">
-                  اعلانی ثبت نشده است. خبرهای سفر، بررسی مدارک و پاسخ پشتیبانی
-                  همین‌جا نمایش داده می‌شوند.
-                </div>
-              ) : (
-                notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`notif-row${n.is_read ? "" : " unread"}${openNotice === Number(n.id) ? " is-open" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenNotice((current) =>
-                          current === Number(n.id) ? 0 : Number(n.id),
-                        )
-                      }
-                      aria-expanded={openNotice === Number(n.id)}
-                    >
-                      <span className="notif-dot" aria-hidden="true" />
-                      <span className="notif-text">
-                        <b>{n.title}</b>
-                        <small>
-                          {new Date(n.created_at).toLocaleString("fa-IR")}
-                        </small>
-                      </span>
-                    </button>
-                    {openNotice === Number(n.id) && <p>{n.body}</p>}
-                  </div>
-                ))
-              )}
-            </div>
-            <footer>
-              <span>با باز کردن این فهرست، همهٔ اعلان‌ها خوانده می‌شوند.</span>
-              <button type="button" onClick={() => void loadNotifications()}>
-                تازه‌سازی
-              </button>
-            </footer>
-          </aside>
-        </div>
-      )}
+      {notifOpen&&<NotificationFrame title="پیام‌های سفر و پشتیبانی" subtitle="خبرهای سفر، مدارک و پاسخ پشتیبانی" onClose={()=>{setNotifOpen(false);setOpenNotice(0);}} toolbar={<><span>{unread?`${money(unread)} پیام تازه`:'همه پیام‌ها خوانده شده‌اند'}</span><button className="naz-notice-action" type="button" onClick={()=>void loadNotifications()}>تازه‌سازی</button></>}>
+       {notificationError?<div role="alert" className="naz-notice-error">{notificationError}<button type="button" className="naz-notice-action" onClick={()=>void loadNotifications()}>تلاش مجدد</button></div>:!notifications.length?<div className="naz-notice-state">هنوز پیامی برای سفرهای شما ثبت نشده است.</div>:notifications.map(n=><button type="button" key={n.id} className={`naz-push-item ${n.is_read?'':'is-unread'}`} aria-expanded={openNotice===Number(n.id)} onClick={()=>setOpenNotice(current=>current===Number(n.id)?0:Number(n.id))}><strong>{!n.is_read&&<i/>}{n.title}</strong>{openNotice===Number(n.id)&&<p>{n.body}</p>}<time>{new Date(n.created_at).toLocaleString('fa-IR')}</time></button>)}
+      </NotificationFrame>}
       {incoming && (
         <IncomingOffer
           key={incoming.id}

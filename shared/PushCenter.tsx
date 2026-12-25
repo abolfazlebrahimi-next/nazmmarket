@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {apiUrl} from './apiBase';
+import NotificationFrame from './NotificationFrame';
 import {getPushBridge,parseNativeDevice,safePushTarget,type PushTarget} from './pushBridge.mjs';
 import './pushCenter.css';
 type Role='customer'|'seller'|'courier';
@@ -7,7 +8,7 @@ type Notice={id:string;title:string;body:string;imageUrl:string|null;target:Push
 export default function PushCenter({role,token,onNavigate,embedded=false,onUnreadChange}:{role:Role;token:string|null;onNavigate:(target:PushTarget)=>void;embedded?:boolean;onUnreadChange?:(count:number)=>void}){
  const [count,setCount]=useState(0),[items,setItems]=useState<Notice[]>([]),[open,setOpen]=useState(false),[error,setError]=useState(''),[cursor,setCursor]=useState<string|null>(null),[busy,setBusy]=useState(false),[permission,setPermission]=useState(''),[available,setAvailable]=useState(false);
  useEffect(()=>{onUnreadChange?.(count);},[count,onUnreadChange]);
- useEffect(()=>{if(embedded&&token){setOpen(true);void load();}},[embedded,token]);
+ useEffect(()=>{if(embedded&&token){setOpen(false);void load();}},[embedded,token]);
  const request=async(path:string,method='GET',body?:unknown)=>{
   const response=await fetch(apiUrl('/notifications'+path),{method,headers:{Authorization:`Bearer ${token}`,'X-Notification-Role':role,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'دریافت اعلان‌ها انجام نشد.');return data;
@@ -64,5 +65,26 @@ export default function PushCenter({role,token,onNavigate,embedded=false,onUnrea
   };
  },[token,role]);
  if(!token)return null;
- return <div className={`naz-push ${embedded?'naz-push-embedded':''}`}><button type="button" className="naz-push-bell" aria-label={`اعلان‌های برنامه، ${count} خوانده‌نشده`} onClick={()=>{setOpen(true);void load();}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{count>0&&<span>{count>99?'۹۹+':count.toLocaleString('fa-IR')}</span>}</button>{(open||embedded)&&<div className="naz-push-overlay" role={embedded?"region":"dialog"} aria-modal={embedded?undefined:true} aria-label="اعلان‌های برنامه" dir="rtl"><section className="naz-push-panel"><header><h2>اعلان‌ها</h2>{!embedded&&<button onClick={()=>setOpen(false)} aria-label="بستن اعلان‌ها">×</button>}</header>{available&&<div className="naz-push-permission"><span>مجوز اعلان دستگاه: {permission==='granted'?'فعال':permission==='denied'?'غیرفعال':'نامشخص'}</span><button onClick={()=>{try{getPushBridge()?.requestPermission();}catch{setError('درخواست مجوز در دسترس نیست.');}}}>تنظیم مجوز اعلان</button></div>}<button disabled={busy||count===0} onClick={async()=>{try{await request('/read-all','POST');setItems(current=>current.map(n=>({...n,readAt:n.readAt||Date.now()})));await refresh();}catch{setError('ثبت خواندن اعلان‌ها انجام نشد.');}}}>خواندن همه</button>{error&&<p role="alert">{error}</p>}{busy&&!items.length&&<p>در حال دریافت…</p>}{!busy&&!items.length&&<p>هنوز اعلانی ندارید.</p>}{items.map(item=><button key={item.id} className={`naz-push-item ${item.readAt?'':'is-unread'}`} onClick={()=>void navigate(item)}>{item.imageUrl&&<img src={item.imageUrl} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}<strong>{!item.readAt&&<i/>}{item.title}</strong><p>{item.body}</p><time>{new Date(item.createdAt).toLocaleString('fa-IR')}</time></button>)}{cursor&&<button disabled={busy} onClick={()=>void load(cursor)}>اعلان‌های بیشتر</button>}</section></div>}</div>;
+ const markAll=async()=>{
+  setBusy(true);setError('');
+  try{await request('/read-all','POST');setItems(current=>current.map(n=>({...n,readAt:n.readAt||Date.now()})));await refresh();}
+  catch{setError('ثبت خواندن اعلان‌ها انجام نشد.');}finally{setBusy(false);}
+ };
+ return <div className={`naz-push ${embedded?'naz-push-embedded':''}`}>
+  <button type="button" className="naz-push-bell" aria-haspopup="dialog" aria-expanded={open&&!embedded} aria-label={`اعلان‌های برنامه، ${count} خوانده‌نشده`} onClick={()=>{setOpen(true);void load();}}>
+   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+   {count>0&&<span>{count>99?'۹۹+':count.toLocaleString('fa-IR')}</span>}
+  </button>
+  {(open||embedded)&&<NotificationFrame embedded={embedded} onClose={()=>setOpen(false)} subtitle="پیام‌ها و خبرهای حساب شما" toolbar={<><span aria-live="polite">{count?`${count.toLocaleString('fa-IR')} اعلان خوانده‌نشده`:'همه اعلان‌ها خوانده شده‌اند'}</span><div><button type="button" className="naz-notice-action" disabled={busy} onClick={()=>void load()}>تازه‌سازی</button><button type="button" className="naz-notice-action" disabled={busy||count===0} onClick={()=>void markAll()}>خواندن همه</button></div></>}>
+   {available&&<div className="naz-push-permission"><span>مجوز اعلان دستگاه: {permission==='granted'?'فعال':permission==='denied'?'غیرفعال':'نامشخص'}</span><button type="button" className="naz-notice-action" onClick={()=>{try{getPushBridge()?.requestPermission();}catch{setError('درخواست مجوز در دسترس نیست.');}}}>تنظیم مجوز</button></div>}
+   {error&&<div className="naz-notice-error" role="alert"><span>{error}</span><button type="button" className="naz-notice-action" disabled={busy} onClick={()=>void load()}>تلاش مجدد</button></div>}
+   {busy&&!items.length&&<div className="naz-notice-state" role="status">در حال دریافت اعلان‌ها…</div>}
+   {!busy&&!items.length&&!error&&<div className="naz-notice-state"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>هنوز اعلانی ندارید.</span></div>}
+   {items.map(item=><button type="button" key={item.id} className={`naz-push-item ${item.readAt?'':'is-unread'}`} onClick={()=>void navigate(item)}>
+    {item.imageUrl&&<img src={item.imageUrl} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>}
+    <strong>{!item.readAt&&<i/>}{item.title}</strong><p>{item.body}</p><time dateTime={new Date(item.createdAt).toISOString()}>{new Date(item.createdAt).toLocaleString('fa-IR')}</time>
+   </button>)}
+   {cursor&&<button type="button" className="naz-notice-action naz-notice-more" disabled={busy} onClick={()=>void load(cursor)}>{busy?'در حال دریافت…':'اعلان‌های بیشتر'}</button>}
+  </NotificationFrame>}
+ </div>;
 }

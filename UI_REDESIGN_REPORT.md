@@ -19,7 +19,7 @@
 ### پنل پیک
 - پنج کنترل پایین در موبایل و دسکتاپ: خانه، پیام‌ها، روشن/خاموش در مرکز، تسویه حساب، پشتیبانی.
 - کلید وسط به PATCH واقعی availability وصل است؛ وضعیت صرفاً ظاهری نیست.
-- خانه نقشه تمام‌صفحه با موقعیت سفیر، فروشگاه/مقصد، موجودی حساب، تنظیمات، تاریخچه، سفارش‌های پیشنهادی و سفر جاری است. پذیرش سفر به همین خانه نقشه‌محور برمی‌گردد.
+- خانه نقشه تمام‌صفحه با موقعیت سفیر، فروشگاه/مقصد، تنظیمات، تاریخچه، سفارش‌های پیشنهادی و سفر جاری است. پذیرش سفر به همین خانه نقشه‌محور برمی‌گردد.
 - قبل از دریافت بسته، نقطه بعدی فروشگاه است؛ در وضعیت ۴، مقصد مشتری. فاصله Haversine با مختصات واقعی و برچسب «فاصله مستقیم تقریبی» و خط نقطه‌چین نمایش داده می‌شود؛ **این مسیر خیابانی یا مسافت رانندگی نیست**. مختصات نامعتبر، فاصله ساختگی تولید نمی‌کند.
 - Google Maps، نشان و بلد از کنترل مسیریابی باز می‌شوند؛ مسافت خیابانی و راهنمای زنده در برنامه انتخاب‌شده است. بازشدن مستقیم اپ به نصب و تنظیمات گوشی بستگی دارد.
 - پیام‌ها شامل همان صندوق اعلان پوش، شمارنده، تاریخ و خواندن، همراه با پیام‌های عملیاتی قبلی سفر/پشتیبانی است. bridge پوش یک نمونه پایدار دارد و با تعویض صفحه دوباره bind/unbind نمی‌شود.
@@ -47,3 +47,21 @@ CHROMIUM_PATH=/path/to/chromium node scripts/test-address-courier-redesign.mjs
 ```
 
 در محیطی با کتابخانه‌های Chromium غیرسیستمی، LD_LIBRARY_PATH هم باید به مسیر کتابخانه‌های همان محیط اشاره کند. fixtureها فقط برای dev/test هستند و در build production منتشر نمی‌شوند.
+
+
+## اصلاحات تکمیلی پنل پیک
+
+- کارت مبلغ بالای نقشه و درخواست دوره‌ای wallet مربوط به آن حذف شد؛ تسویه و اطلاعات مالی فقط در صفحه واقعی کیف پول باقی است.
+- منوی چرخ‌دنده شامل تنظیمات، سفارش‌های من، تاریخچه، تسویه، پیام‌ها، مدارک و پشتیبانی است. دکمه‌ها به صفحات موجود وصل‌اند؛ منو با انتخاب، کلیک بیرون و Escape بسته می‌شود.
+- sidebar و هدر قدیمی از JSX حذف شدند؛ فقط هدر کوچک عنوان/بازگشت و منوی حساب در صفحات داخلی وجود دارد. کنترل‌های ثبت موقعیت دستی/نقشه به تنظیمات منتقل شدند.
+- نوار پایین به ارتفاع پایه ۶۲ پیکسل، آیکون‌های ۲۰ و دکمه مرکزی ۴۲ پیکسل کوچک شد؛ safe-area و حداقل سطح لمس حفظ شد.
+- نمونه Leaflet/MapLibre هنگام تغییر صفحه حفظ می‌شود؛ polling یکسان دیگر نشانگرها را از نو نمی‌سازد و ورود سفارش جدید دوربین را جابه‌جا نمی‌کند. بازگرداندن دوربین فقط با درخواست موقعیت من است.
+- برای بازگشت از پس‌زمینه، pageshow و resize/visualViewport، invalidate/resize/repaint بدون نابودکردن نقشه اجرا می‌شود؛ resize با ابعاد صفر نادیده گرفته می‌شود. context loss پیام و مسیر بازیابی دارد.
+- TypeScript و build پیک موفق؛ تست مرورگر با HTTP mock، حذف کارت مبلغ/منوی قدیمی، بازشدن سفارش‌ها از منو، حفظ همان canvas در تعویض صفحه و ثابت‌ماندن دوربین بعد از سفارش جدید را هم کنترل می‌کند. تست واحد فاصله موفق است. رفتار واقعی WebGL/Safari روی گوشی کاربر و دسترسی زنده سرویس نقشه در این محیط تأیید نشده‌اند.
+
+## Responsive notification centers (all panels)
+- Customer, seller and courier notification dialogs now portal to `document.body`, escaping sticky headers with filters/transforms. Desktop dialog and mobile bottom sheet fit the viewport, with fixed heading/actions, independent scrolling, long-text/image containment and safe-area spacing.
+- Added keyboard focus containment/restoration, Escape/outside dismissal and fixed-body background scroll locking. The courier trip drawer uses the same frame; switching away from its embedded inbox does not leave a modal open.
+- Admin composer/history gains responsive overflow handling for narrow screens, long recipients and history content.
+- Verification: all four panel TypeScript checks and production builds passed (existing bundle-size warnings). Browser regression passed at 320px, 390px, desktop and landscape for three inboxes, plus actual admin composer/history at mobile/landscape/desktop. Covered portal placement under transformed/filtered headers, scrolling, read-all, focus, close, empty/error and courier inline mode. Address/courier/OTP regression passed; six focused API/distance tests passed.
+- Browser HTTP was mocked; live delivery/Firebase/provider behavior and physical iOS Safari were not verified. No notification provider, backend financial workflow or deployment changed.

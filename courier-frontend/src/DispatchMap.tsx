@@ -61,16 +61,25 @@ export default function DispatchMap({
   orders,
   onLocate,
   busy,
+  active=true,
+  recenterKey=0,
 }: {
   courier: Courier;
   orders: Order[];
   onLocate: () => void;
   busy: boolean;
+  active?:boolean;
+  recenterKey?:number;
 }) {
   const host = useRef<HTMLDivElement>(null),
     map = useRef<L.Map | null>(null),
     markers = useRef<L.LayerGroup | null>(null),
     fitKey = useRef("");
+  const baseLayer=useRef<ReturnType<typeof parsimapLayer>|null>(null),activeRef=useRef(active),interacted=useRef(false),lastRecenter=useRef(recenterKey);
+  activeRef.current=active;
+  const [contextLost,setContextLost]=useState(false);
+  const markerSignature=JSON.stringify([courier.lat,courier.lng,...orders.map(o=>[o.id,o.status,o.claimedByMe,o.declinedByMe,o.storeName,o.storeLat,o.storeLng,o.destinationLat,o.destinationLng]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
+
   const [rtlError,setRtlError]=useState('');
   const [failureReason,setFailureReason]=useState('');
   const [provider, setProvider] = useState(0),
@@ -99,12 +108,13 @@ export default function DispatchMap({
       hasPoints ? 14 : 13,
     );
     map.current = m;
+    m.on('dragstart zoomstart',()=>{interacted.current=true;});
     L.control.zoom({ position: "bottomleft" }).addTo(m);
     // Do not mount a raster grid over the MapLibre canvas: its positive
     // Leaflet tile z-index would permanently cover the vector basemap.
     markers.current = L.layerGroup().addTo(m);
     const observer = new ResizeObserver(() =>
-      m.invalidateSize({ pan: false, debounceMoveend: true }),
+      {if(host.current?.clientWidth&&host.current?.clientHeight)m.invalidateSize({ pan: false, debounceMoveend: true });},
     );
     observer.observe(host.current);
     const raf = requestAnimationFrame(() => m.invalidateSize({ pan: false }));
@@ -125,7 +135,11 @@ export default function DispatchMap({
       failures = 0;
     setState("loading");
     setFailureReason('');
-    const tiles=parsimapLayer().addTo(m);
+    const tiles=parsimapLayer().addTo(m);baseLayer.current=tiles;
+    const canvas=tiles.getMaplibreMap()?.getCanvas();
+    const lost=(event:Event)=>{event.preventDefault();if(!disposed)setContextLost(true);};
+    const restored=()=>{if(disposed)return;setContextLost(false);tiles.getMaplibreMap()?.resize().triggerRepaint();};
+    canvas?.addEventListener('webglcontextlost',lost);canvas?.addEventListener('webglcontextrestored',restored);
     tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     let fallback: L.GridLayer | null = null;
     const fail = () => {
@@ -151,6 +165,8 @@ export default function DispatchMap({
     });
     return () => {
       disposed = true;
+      canvas?.removeEventListener('webglcontextlost',lost);canvas?.removeEventListener('webglcontextrestored',restored);
+      if(baseLayer.current===tiles)baseLayer.current=null;
       clearTimeout(timer);
       m.removeLayer(tiles);
       if (fallback) m.removeLayer(fallback);
@@ -205,33 +221,41 @@ export default function DispatchMap({
       const label=document.createElement('span');label.textContent=`${leg.km.toLocaleString('fa-IR',{maximumFractionDigits:1})} کیلومتر · فاصله مستقیم تقریبی`;
       L.polyline([[Number(courier.lat),Number(courier.lng)],[Number(leg.destination.lat),Number(leg.destination.lng)]],{color:'#0076c8',weight:4,dashArray:'7 9'}).addTo(group).bindTooltip(label,{permanent:true,direction:'center'});
     }
-    // A location update or reordered polling response must not reset a map the
-    // rider is using. Fit only for changed entities or an explicit locate action.
-    const key = JSON.stringify([
-      hasPosition ? "you" : null,
-      ...visible.map(
-        (o) =>
-          `${o.id}:${o.claimedByMe && valid(o.destinationLat, o.destinationLng) ? "destination" : "store"}`,
-      ),
-    ]);
-    if (key !== fitKey.current) {
-      fitKey.current = key;
-      m.invalidateSize({ pan: false });
-      if (points.length > 1)
-        m.fitBounds(L.latLngBounds(points), {
-          padding: [65, 65],
-          maxZoom: 15,
-          animate: false,
-        });
-      else if (points.length) m.setView(points[0], 14, { animate: false });
+    // Fit once. Polling, GPS updates and new offers must never hijack the
+    // camera a rider has positioned. Recenter only on an explicit request.
+    const requested=lastRecenter.current!==recenterKey;
+    lastRecenter.current=recenterKey;
+    if(requested&&hasPosition){
+      m.setView([Number(courier.lat),Number(courier.lng)],Math.max(15,m.getZoom()),{animate:false});fitKey.current='framed';
+    }else if(!fitKey.current&&points.length&&!interacted.current){
+      fitKey.current='framed';
+      if(points.length>1)m.fitBounds(L.latLngBounds(points),{padding:[65,65],maxZoom:15,animate:false});
+      else m.setView(points[0],14,{animate:false});
     }
-  }, [courier.lat, courier.lng, orders, hasPosition]);
+  }, [markerSignature,recenterKey]);
+  useEffect(()=>{
+    let frame=0;
+    const recover=()=>{
+      if(!activeRef.current||document.hidden||!host.current?.clientHeight)return;
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        if(!activeRef.current)return;
+        map.current?.invalidateSize({pan:false});
+        try{baseLayer.current?.getMaplibreMap()?.resize().triggerRepaint();}catch{/* An initial provider error is reported by the layer. */}
+      });
+    };
+    recover();
+    window.visualViewport?.addEventListener('resize',recover);window.addEventListener('pageshow',recover);window.addEventListener('focus',recover);window.addEventListener('resize',recover);document.addEventListener('visibilitychange',recover);
+    return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',recover);window.removeEventListener('pageshow',recover);window.removeEventListener('focus',recover);window.removeEventListener('resize',recover);document.removeEventListener('visibilitychange',recover);};
+  },[active]);
+
   return (
     <section
       className={`dispatch-map map-${state}`}
       aria-label="نقشه موقعیت سفیر و فروشگاه‌ها"
     >
       <div className="dispatch-map-canvas" ref={host} />
+      {contextLost&&<div className="map-warning" role="status">نمایش گرافیکی نقشه موقتاً متوقف شده؛ در حال بازیابی… <button onClick={()=>{setContextLost(false);setRetry(n=>n+1);}}>بارگذاری دوباره نقشه</button></div>}
       <div className="map-caption">
         <span>
           <i className={courier.online ? "online-dot" : "offline-dot"} />
@@ -260,7 +284,7 @@ export default function DispatchMap({
           <button
             disabled={busy}
             onClick={() => {
-              fitKey.current = "";
+              lastRecenter.current=-1;
               onLocate();
             }}
           >
@@ -272,7 +296,7 @@ export default function DispatchMap({
         className="map-locate"
         disabled={busy}
         onClick={() => {
-          fitKey.current = "";
+          lastRecenter.current=-1;
           onLocate();
         }}
         aria-label="تازه‌سازی موقعیت مکانی"
