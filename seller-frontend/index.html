@@ -4,12 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f5f7f5" />
-    <link rel="icon" type="image/jpeg" href="/branding/nazarabad-shop-logo.jpg" />
+    <link rel="icon" type="image/png" href="/branding/nazarabad-shop-icon.png" />
     <meta name="description" content="پنل فروشندگان نظرآباد شاپ" />
     <title>پنل فروشندگان | نظرآباد شاپ</title>
   </head>
   <body>
-    <div id="root"></div>
+    <style>
+      @keyframes boot-spin{to{transform:rotate(360deg)}}
+      #panel-boot{min-height:100dvh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;background:radial-gradient(circle at 50% 35%,#e5f5ff,#f8fafc 65%);font-family:Tahoma,sans-serif;color:#123452;text-align:center;padding:24px;box-sizing:border-box}
+      .boot-loader{width:56px;height:56px;border:4px solid #d9efff;border-top-color:#0076c8;border-radius:50%;animation:boot-spin .9s linear infinite}
+      #panel-boot-status{font-size:13px;max-width:320px;line-height:2}
+      @media(prefers-reduced-motion:reduce){.boot-loader{animation:none;border-style:dotted}}
+    </style>
+    <div id="root"><main id="panel-boot" dir="rtl" aria-busy="true"><div class="boot-loader" aria-hidden="true"></div><strong>نظرآباد شاپ</strong><p id="panel-boot-status" role="status">آماده‌سازی پنل فروشگاه شما…</p><noscript>برای استفاده از پنل، جاوااسکریپت مرورگر را فعال کنید.</noscript></main></div>
+    <script>
+      (function () {
+        function failed(message) {
+          var status = document.getElementById('panel-boot-status');
+          if (status) { status.textContent = message; status.setAttribute('role', 'alert'); }
+        }
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && target.tagName === 'SCRIPT' && target.type === 'module') {
+            failed('مشکلی در باز شدن پنل پیش آمده؛ لطفاً صفحه را تازه کنید و اگر مشکل ادامه داشت به پشتیبانی نظرآباد شاپ اطلاع دهید.');
+          } else if (event.message) {
+            failed('مشکلی در باز شدن پنل پیش آمده؛ لطفاً صفحه را تازه کنید و اگر مشکل ادامه داشت به پشتیبانی نظرآباد شاپ اطلاع دهید.');
+          }
+        }, true);
+        window.setTimeout(function () {
+          failed('مشکلی در باز شدن پنل پیش آمده؛ لطفاً صفحه را تازه کنید و اگر مشکل ادامه داشت به پشتیبانی نظرآباد شاپ اطلاع دهید.');
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

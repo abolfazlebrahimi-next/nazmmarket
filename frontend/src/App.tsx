@@ -1,3 +1,7 @@
+import PushCenter from "../../shared/PushCenter";
+import {NotificationOrderDetails} from "./pages/Orders";
+import { deliveryTariff } from "../../shared/deliveryTariff.mjs";
+import { commissionBreakdown } from "../../shared/commission.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
@@ -101,6 +105,8 @@ export default function App() {
   // کمپین «خرید اول» برای مهمان فعال است (خوش‌بینانه)؛ هنگام ورود، سرور تصمیم
   // نهایی را می‌گیرد و اگر این حساب قبلاً خرید کرده باشد، تخفیف برداشته می‌شود.
   const [firstOrderEligible, setFirstOrderEligible] = useState(true);
+  const [freeDeliveryCredits,setFreeDeliveryCredits]=useState(0);
+  const [firstPurchaseEligible,setFirstPurchaseEligible]=useState(false);
   const [firstOrderProductId, setFirstOrderProductId] = useState<number | null>(
     null,
   );
@@ -195,6 +201,7 @@ export default function App() {
             tokenStore.set(null);
             setToken(null);
             setUser(null);
+    setFreeDeliveryCredits(0);
             try {
               localStorage.removeItem("naz_user");
             } catch {
@@ -256,6 +263,8 @@ export default function App() {
     setAddresses(nextAddrs);
     setOrders(state.orders ?? []);
     setFirstOrderEligible(Boolean(state.firstOrderEligible));
+    setFirstPurchaseEligible(Boolean(state.firstPurchaseEligible));
+    setFreeDeliveryCredits(Number(state.freeDeliveryCredits||0));
     // انتخاب «خرید اول» فقط وقتی برداشته می‌شود که این حساب مجاز نباشد؛
     // برای حساب تازه، انتخاب مهمان حفظ می‌شود.
     if (!state.firstOrderEligible) setFirstOrderProductId(null);
@@ -529,6 +538,7 @@ export default function App() {
     [subtotal, codeDiscount, firstOrderDiscount],
   );
 
+  const [deliveryPayAtDoor, setDeliveryPayAtDoor] = useState(false);
   const [deliveryQuote, setDeliveryQuote] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
@@ -558,11 +568,14 @@ export default function App() {
   const [orderDeliveryMode, setOrderDeliveryMode] = useState<
     "courier" | "pickup"
   >("courier");
+  const shippingThreshold = storeById(cart.storeId)?.freeDeliveryMin;
+  const sellerFreeShipping = !!shippingThreshold && subtotal - discountAmount >= shippingThreshold;
   const deliveryFee =
-    orderDeliveryMode === "pickup" || cartCount === 0
+    orderDeliveryMode === "pickup" || cartCount === 0 || firstPurchaseEligible || sellerFreeShipping || (!!token && freeDeliveryCredits>0)
       ? 0
-      : (deliveryQuote ?? 50000);
-  const payable = Math.max(0, subtotal - discountAmount + deliveryFee);
+      : (deliveryQuote ?? deliveryTariff(selectedAddress)?.fee ?? 50000);
+  const customerVat = firstPurchaseEligible ? 0 : commissionBreakdown(Math.max(0, subtotal - discountAmount), user?.createdAt).amount;
+  const payable = Math.max(0, subtotal - discountAmount + (deliveryPayAtDoor && orderDeliveryMode === "courier" ? 0 : deliveryFee) + customerVat);
 
   /* ---------------- actions ---------------- */
   const qtyOf = (id: number) => cart.items[id] ?? 0;
@@ -682,9 +695,33 @@ export default function App() {
     }
   };
 
+  useEffect(()=>{
+    if(!token)return;
+    const url=new URL(window.location.href),id=url.searchParams.get('wallet_topup');
+    if(!id||!/^WT-[a-f0-9-]{36}$/.test(id))return;
+    void api.wallet.verifyTopUp(id).then(r=>{setWallet(r.wallet);try{if(sessionStorage.getItem('naz-wallet-return')===id){if(r.paid){sessionStorage.removeItem('naz-wallet-return');sessionStorage.setItem('naz-checkout-payment','wallet');setOrderDeliveryMode(sessionStorage.getItem('naz-wallet-delivery')==='pickup'?'pickup':'courier');setDeliveryPayAtDoor(sessionStorage.getItem('naz-wallet-door')==='true');sessionStorage.removeItem('naz-wallet-delivery');sessionStorage.removeItem('naz-wallet-door');setSheet(null);setSub({name:'checkout'});}else setSheet('wallet');}}catch{/* navigation hint only */}showToast(r.paid?'شارژ کیف پول تأیید شد؛ برای خرید، سفارش را تأیید کنید.':'پرداخت هنوز تأیید نشده؛ از کیف پول دوباره بررسی کنید.');url.searchParams.delete('wallet_topup');window.history.replaceState({},'',url.pathname+url.search+url.hash);}).catch(()=>showToast('بررسی شارژ انجام نشد؛ از کیف پول دوباره بررسی کنید.'));
+  },[token]);
+  useEffect(()=>{
+    if(!token)return;
+    const url=new URL(window.location.href),orderId=url.searchParams.get("payment_order");
+    if(!orderId||!/^NM-[A-Z0-9-]+$/.test(orderId))return;
+    let live=true;
+    void api.payments.verify(orderId).then(async result=>{
+      if(!live)return;
+    url.searchParams.delete("payment_order");url.searchParams.delete("payment");url.searchParams.delete("signature");url.searchParams.delete("status");window.history.replaceState({},"",url.pathname+url.search+url.hash);
+      setOrders(current=>[result.order,...current.filter(o=>o.id!==result.order.id)]);
+      setView("orders");setSub(null);
+      showToast(result.order.paymentStatus==="paid"?"پرداخت تأیید شد و سفارش برای فروشگاه ارسال شد.":result.order.paymentStatus==="refunded"?"سفارش لغو شده بود؛ مبلغ سفارش به کیف پول برگشت.":"پرداخت هنوز تأیید نهایی نشده؛ وضعیت را در سفارش‌های من بررسی کنید.");
+    }).catch(()=>{if(live){setView("orders");setSub(null);showToast("تأیید پرداخت انجام نشد؛ وضعیت را از سفارش‌های من بررسی کنید.");}});
+    // Keep the order id while logged out; remove only once verification has begun.
+
+    return()=>{live=false};
+  },[token]);
+
   const placeOrder = async (extra?: {
     slot?: string;
     payment?: "online" | "cash" | "wallet";
+    useWallet?:boolean;
     deliveryMode?: "courier" | "pickup";
   }) => {
     if (!token) return showToast("برای ثبت واقعی سفارش، ابتدا وارد حساب شوید.");
@@ -694,7 +731,7 @@ export default function App() {
       return showToast("ابتدا آدرس تحویل را انتخاب کنید");
     if (mode === "courier" && !inDeliveryZone(selectedAddress))
       return showToast(
-        "این منطقه خارج از محدودهٔ ارسال (نظرآباد، آبیک و هشتگرد) است.",
+        "این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ آدرس را تغییر دهید.",
       );
     if (!cart.storeId || cartCount === 0) {
       setStorePicker(true);
@@ -714,21 +751,28 @@ export default function App() {
               addressText: `${selectedAddress.address}، ${selectedAddress.detail}`,
             }),
         slot: extra?.slot ?? "ارسال فوری",
-        payment: extra?.payment ?? "cash",
+        payment: extra?.payment ?? "online",
+        useWallet: extra?.useWallet,
+        deliveryPayment: deliveryPayAtDoor && mode === "courier" ? "door" : "prepaid",
         deliveryMode: mode,
         promoCode: appliedCode,
         firstOrderProductId: firstOrderEligible ? firstOrderProductId : null,
       });
+      if(order.giftedShipping)setFreeDeliveryCredits(count=>Math.max(0,count-1));
       setOrders((o) => [order, ...o]);
-      if ((extra?.payment ?? "cash") === "wallet")
-        setWallet((w) => Math.max(0, w - (order.total ?? 0)));
+      void api.wallet.get().then(r=>setWallet(r.wallet)).catch(()=>{});
       setFirstOrderEligible(false);
+      setFirstPurchaseEligible(false);
       setFirstOrderProductId(null);
       setCart({ storeId: null, items: {} });
       setOrderDeliveryMode("courier");
       setAppliedCode(null);
       setAppliedPromo(null);
       setSub({ name: "done", order });
+      if(order.payment === "online" && order.status === -1){
+        try{const result=await api.payments.start(order.id);const target=new URL(result.checkoutUrl);if(target.origin!=="https://bezanbecard.com"||!target.pathname.startsWith("/pay/"))throw new Error("نشانی پرداخت معتبر نیست.");window.location.assign(target.href);}
+        catch{showToast("ورود به صفحهٔ پرداخت انجام نشد؛ از سفارش‌های من، ادامهٔ پرداخت را بزنید.");}
+      }
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : "ثبت سفارش ناموفق بود");
     }
@@ -747,12 +791,18 @@ export default function App() {
     try {
       const { orders: latest } = await api.orders.list();
       setOrders(latest);
+      setFirstPurchaseEligible(!latest.some(o=>o.status!==0));
+      const state=await api.state();
+      setFreeDeliveryCredits(Number(state.freeDeliveryCredits||0));
+      setWallet(state.wallet);
+      setFirstOrderEligible(state.firstOrderEligible);
     } catch {
       /* keep the last list; the next poll retries */
     }
   };
 
   const go = (v: View) => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setMenuOpen(false);
     if (v === "cart" && isDesktop()) {
       setCartDrawer(true);
@@ -777,6 +827,7 @@ export default function App() {
     tokenStore.set(null);
     setToken(null);
     setUser(null);
+    setFreeDeliveryCredits(0);
     setMenuOpen(false);
     synced.current.ready = false;
     // داده‌های حساب قبلی (سبد، سفارش‌ها، کیف پول، نشانی‌ها) نباید به حساب
@@ -867,8 +918,12 @@ export default function App() {
     appliedPromo,
     codeDiscount,
     discountAmount,
+    freeDeliveryCredits,
     deliveryFee,
+    deliveryPayAtDoor,
+    setDeliveryPayAtDoor,
     payable,
+    customerVat,
     applyCode,
     placeOrder,
     orderDeliveryMode,
@@ -1012,6 +1067,7 @@ export default function App() {
     content = <CategoryPage c={c} catId={sub.id} />;
   else if (sub?.name === "search") content = <SearchPage c={c} />;
   else if (sub?.name === "favorites") content = <FavoritesPage c={c} />;
+  else if (sub?.name === "notification-order")content=<NotificationOrderDetails c={c} id={sub.id}/>;
   else if (sub?.name === "order-history")
     content = <OrdersView c={c} historyOnly />;
   else if (sub?.name === "account-detail")
@@ -1024,13 +1080,16 @@ export default function App() {
   else if (view === "cart")
     content = (
       <div className="fade-rise mx-auto w-full max-w-3xl pb-6">
-        <div className="px-4 pt-5 pb-2">
-          <h2 className="text-[16px] font-black text-ink">سبد خرید</h2>
-        </div>
         <CartBody c={c} />
       </div>
     );
   else content = <HomePage c={c} />;
+
+  const outsideCoverage = !!selectedAddress && !inDeliveryZone(selectedAddress);
+  const catalogBlocked = outsideCoverage && (
+    sub ? ["store", "stores", "category", "search", "favorites"].includes(sub.name) : view === "easy"
+  );
+  if (catalogBlocked) content = <HomePage c={c} />;
 
   const navItems: { key: View; label: string; active: boolean }[] = [
     { key: "home", label: "خانه", active: !sub && view === "home" },
@@ -1107,6 +1166,7 @@ export default function App() {
           </nav>
 
           <div className="mr-auto flex min-w-0 items-center gap-2 mobile-app-actions">
+            <PushCenter role="customer" token={token} onNavigate={target=>{if(target.type==='order'&&target.orderId)c.openSub({name:'notification-order',id:target.orderId});else if(target.type==='wallet')c.setSheet('wallet');else if(target.type==='support')c.setSheet('support');else{c.closeSub();c.go(target.type==='orders'?'orders':'home');}}}/>
             <button
               type="button"
               onClick={() => c.openSub({ name: "search" })}
@@ -1197,7 +1257,7 @@ export default function App() {
                         <p className="truncate text-[13px] font-black text-ink">
                           {[user?.firstName, user?.lastName]
                             .filter(Boolean)
-                            .join(" ") || "کاربر ناز"}
+                            .join(" ").trim() || (token ? "بدون نام" : "کاربر مهمان")}
                         </p>
                         <p
                           className="mt-0.5 text-[10.5px] font-medium text-muted"
@@ -1438,7 +1498,7 @@ export default function App() {
           aria-modal="true"
           aria-label="انتخاب آدرس"
         >
-          <div className="relative flex h-full w-full max-w-[430px] flex-col overflow-y-auto overscroll-contain bg-white app-scroll md:h-[min(690px,90dvh)] md:max-w-2xl md:overflow-hidden md:rounded-[24px] md:shadow-2xl">
+          <div className="relative flex h-full w-full max-w-none flex-col overflow-hidden overscroll-contain bg-transparent app-scroll md:h-[min(690px,90dvh)] md:max-w-2xl md:rounded-[18px] md:shadow-2xl">
             <AddressSelect c={c} />
           </div>
         </div>
@@ -1457,7 +1517,7 @@ export default function App() {
       )}
 
       {/* global overlays */}
-      <ProductModal c={c} />
+      {!outsideCoverage && <ProductModal c={c} />}
       {storePicker && <StorePickerSheet c={c} />}
       <ReplacePrompt c={c} />
       {confirmBox && (

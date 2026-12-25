@@ -1,3 +1,12 @@
+import PushCenter from "../../shared/PushCenter";
+import OrderItemPhoto from "./OrderItemPhoto";
+import {productFieldTab} from "./productFieldTab";
+import {useOrderAlarm} from "./useOrderAlarm";
+const categoryNames: Record<string,string> = {all:"همه",drinks:"نوشیدنی",dairy:"لبنیات و تخم‌مرغ",snacks:"تنقلات",hygiene:"بهداشتی",other:"سایر",supermarket:"سوپرمارکت",hypermarket:"هایپرمارکت",produce:"میوه و سبزی",bakery:"نانوایی"};
+const categoryName = (id: string) => categoryNames[id] || (/^[a-z_ -]+$/i.test(id)?"سایر":id);
+import FormattedNumberInput from "../../shared/FormattedNumberInput";
+import MobileNav from "../../shared/MobileNav";
+import RoleLogin from "../../shared/RoleLogin";
 import PersianDateField from "./PersianDateField";
 import { formatJalaliDay, toPersianDigits } from "../../shared/persianDate";
 import BackendReadiness, { useBackendReadiness } from "./BackendReadiness";
@@ -18,7 +27,6 @@ import {
   ArrowLeft,
   BadgePercent,
   Banknote,
-  Bell,
   Boxes,
   Building2,
   Camera,
@@ -143,6 +151,7 @@ function Field({
   );
 }
 function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  if(props.type === "number") return <FormattedNumberInput {...props} className={`input ${props.className ?? ""}`} />;
   return (
     <input
       {...props}
@@ -235,11 +244,15 @@ export default function SellerApp() {
   const [products, setProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<Promo[]>([]);
   const [sellerOrders, setSellerOrders] = useState<SellerOrder[]>([]);
+  const orderAlarm=useOrderAlarm(sellerOrders,Boolean(seller));
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bank, setBank] = useState<Product[]>([]);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [editPrice, setEditPrice] = useState("");
   const [editDiscount, setEditDiscount] = useState("0");
+  const [editDiscountMode,setEditDiscountMode]=useState("percent");
+  const [editCategory,setEditCategory]=useState("");
+  const [categoryOptions,setCategoryOptions]=useState<string[]>([]);
   const [editStock, setEditStock] = useState("0");
   const [addProduct, setAddProduct] = useState(false);
   const [addPromo, setAddPromo] = useState(false);
@@ -263,6 +276,10 @@ export default function SellerApp() {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 3800);
   };
+  const [storesOpen,setStoresOpen]=useState(false);
+  const [ownedStores,setOwnedStores]=useState<{id:number;name:string}[]>([]);
+  const [newStoreOpen,setNewStoreOpen]=useState(false);
+  const [newStore,setNewStore]=useState({name:"",address:"",category:"supermarket"});
   const [mapPick, setMapPick] = useState(false);
   const [mapPicked, setMapPicked] = useState<LatLng | null>(null);
   /* دیالوگ تأیید حذف/اقدام حساس — تا تأیید فروشنده انجام نمی‌شود. */
@@ -355,7 +372,7 @@ export default function SellerApp() {
   }, [seller?.id]);
 
   useEffect(() => {
-    if (!seller || page !== "orders") return;
+    if (!seller) return;
     sellerApi
       .bank()
       .then((r) => setBank(r.products))
@@ -365,7 +382,10 @@ export default function SellerApp() {
       sellerApi
         .orders()
         .then(({ orders: currentOrders }) => {
-          if (live) setSellerOrders(currentOrders);
+          if (live) {
+            setSellerOrders(currentOrders);
+            setStats(old=>({...old,pendingOrders:currentOrders.filter(order=>order.status===1||order.status===2).length}));
+          }
         })
         .catch((err) => {
           if (live)
@@ -381,30 +401,8 @@ export default function SellerApp() {
       live = false;
       window.clearInterval(timer);
     };
-  }, [seller?.id, page]);
+  }, [seller?.id]);
 
-  const submitLogin = async (
-    event: FormEvent,
-    credentials: { phone: string; password: string },
-  ) => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const result = await sellerApi.login(
-        credentials.phone,
-        credentials.password,
-      );
-      sellerToken.set(result.token);
-      setSeller(result.seller);
-      setProfile(profileFromStore(result.seller));
-      setPage("overview");
-      toast("ورود فروشنده با موفقیت انجام شد.");
-    } catch (err) {
-      toast(err instanceof SellerApiError ? err.message : "ورود انجام نشد.");
-    } finally {
-      setBusy(false);
-    }
-  };
   const submitRegister = async (event: FormEvent, body: FormData) => {
     event.preventDefault();
     setBusy(true);
@@ -487,6 +485,9 @@ export default function SellerApp() {
   };
   const updateProduct = async (product: Product) => {
     setEditProduct(product);
+    setEditCategory(product.category);
+    setEditDiscountMode("percent");
+    void sellerApi.bank().then(r=>setCategoryOptions([...new Set(r.products.map(p=>p.category))])).catch(()=>setCategoryOptions([product.category]));
     setEditStock(String(product.stock));
     setEditPrice(String(product.oldPrice ?? product.price));
     setEditDiscount(
@@ -545,8 +546,11 @@ export default function SellerApp() {
     }
   };
   const [deliveryBusy, setDeliveryBusy] = useState<string | null>(null);
-  const selfDelivery = async (order: SellerOrder, complete = false) => {
+  const [deliveryConfirmation,setDeliveryConfirmation]=useState<SellerOrder|null>(null);
+  const [customerDeliveryCode,setCustomerDeliveryCode]=useState("");
+  const selfDelivery = async (order: SellerOrder, complete = false, code?:string) => {
     if (deliveryBusy || backend.state !== "ready") return;
+    if(complete&&order.deliveryMode==='seller'&&!code){setCustomerDeliveryCode('');setDeliveryConfirmation(order);return;}
     if (
       !(await askConfirm(
         complete
@@ -561,14 +565,16 @@ export default function SellerApp() {
       const { order: updated } = await sellerApi.selfDelivery(
         order.id,
         complete,
+        code,
       );
+      setDeliveryConfirmation(null);
       setSellerOrders((old) =>
         old.map((o) => (o.id === order.id ? { ...o, ...updated } : o)),
       );
       toast(
         complete
           ? "تحویل سفارش ثبت شد."
-          : "ارسال توسط فروشگاه ثبت شد؛ نیازی به کد تحویل سفیر نیست.",
+          : "ارسال توسط فروشگاه ثبت شد؛ تکمیل تحویل نیازمند کد مشتری است.",
       );
     } catch (err) {
       toast(err instanceof Error ? err.message : "ثبت ارسال انجام نشد.");
@@ -667,13 +673,16 @@ export default function SellerApp() {
   const saveStoreLocation = async ({ lat, lng }: { lat: string; lng: string }) => {
     try {
       await sellerApi.saveStoreLocation({ lat: Number(lat), lng: Number(lng) });
+      setProfile(old=>({...old,lat,lng}));
       toast("موقعیت فروشگاه ذخیره شد.");
+      return true;
     } catch (err) {
       toast(
         err instanceof SellerApiError
           ? err.message
           : "ذخیرهٔ موقعیت انجام نشد.",
       );
+      return false;
     }
   };
   const saveStore = async (overrides?: Partial<SellerProfile>) => {
@@ -715,7 +724,7 @@ export default function SellerApp() {
     return (
       <div className="auth-loading" dir="rtl">
         <span className="brand-mark brand-logo-frame">
-          <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+          <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
         </span>
         <p>در حال بررسی نشست فروشنده…</p>
       </div>
@@ -726,7 +735,15 @@ export default function SellerApp() {
         <AuthScreen
           mode={authMode}
           setMode={setAuthMode}
-          onLogin={submitLogin}
+          onOtpLogin={async (token) => {
+            sellerToken.set(token);
+            try {
+              const result = await sellerApi.me();
+              setSeller(result.seller);
+              setProfile(profileFromStore(result.seller));
+              setPage("overview");
+            } catch (error) { sellerToken.set(null); throw error; }
+          }}
           onRegister={submitRegister}
           busy={busy}
         />
@@ -745,10 +762,18 @@ export default function SellerApp() {
   };
   return (
     <div className="app-shell" dir="rtl">
+      <MobileNav label="ناوبری فروشنده" onSelect={id=>goTo(id as Page)} items={[
+        {id:"overview",label:"خانه",icon:<LayoutDashboard/>,active:page==="overview"},
+        {id:"orders",label:"سفارش‌ها",icon:<ShoppingBag/>,active:page==="orders",badge:stats.pendingOrders},
+        {id:"products",label:"کالاها",icon:<Boxes/>,active:page==="products"},
+        {id:"account",label:"تسویه",icon:<UserRound/>,active:page==="account"},
+        {id:"store",label:"فروشگاه",icon:<Store/>,active:page==="store"},
+      ]}/>
+
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-lockup">
           <span className="brand-mark brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
           </span>
           <span>
             <strong>نظرآباد شاپ</strong>
@@ -762,14 +787,15 @@ export default function SellerApp() {
             <X size={18} />
           </button>
         </div>
-        <div className="seller-chip">
+        <button type="button" className="seller-chip" aria-expanded={storesOpen} onClick={async()=>{setStoresOpen(!storesOpen);try{setOwnedStores((await sellerApi.stores()).stores);}catch(e){toast((e as Error).message);}}}>
           <span className="avatar">{profile.shopName.slice(0, 1) || "ف"}</span>
           <span className="seller-chip-text">
             <strong>{profile.shopName || "فروشگاه شما"}</strong>
             <small>{profile.phone}</small>
           </span>
           <ChevronDown size={15} />
-        </div>
+        </button>
+        {storesOpen&&<div className="store-switcher-menu">{ownedStores.map(store=><button type="button" key={store.id} onClick={()=>{try{localStorage.setItem("nazarabad_active_store",String(store.id));window.location.reload();}catch{toast("ذخیرهٔ انتخاب فروشگاه ممکن نیست.");}}}>{store.name}{seller?.store?.id===store.id?" ✓":""}</button>)}<button type="button" onClick={()=>{setNewStoreOpen(true);setStoresOpen(false);}}>＋ افزودن فروشگاه جدید</button></div>}
         <div className="nav-caption">مدیریت فروشگاه</div>
         <nav className="side-nav">
           {navItems.map(({ id, label, icon: Icon }) => (
@@ -831,23 +857,12 @@ export default function SellerApp() {
             </div>
           </div>
           <div className="topbar-actions">
-            <span className="preview-pill">
-              <span /> متصل به سرور
-            </span>
-            <button
-              className="icon-button notification"
-              aria-label="اعلان‌ها"
-              onClick={() => goTo("orders")}
-            >
-              <Bell size={18} />
-              <Banknote size={16} />
-            </button>
-            <span className="top-avatar">
-              {profile.name.slice(0, 1) || "ف"}
-            </span>
+            <PushCenter role="seller" token={sellerToken.get()} onNavigate={target=>goTo(target.type==='wallet'?'account':target.type==='order'||target.type==='orders'?'orders':'overview')}/>
+            <button type="button" className="btn small seller-alarm-toggle" aria-pressed={orderAlarm.enabled} onClick={orderAlarm.toggle}>{orderAlarm.enabled?'قطع آلارم سفارش':'وصل آلارم سفارش'}</button>
           </div>
         </header>
         <div className="page-wrap">
+          {orderAlarm.pendingCount>0&&<div className="seller-order-alarm" role="status"><div><strong>{money(orderAlarm.pendingCount)} سفارش جدید در انتظار تأیید</strong><small>{!orderAlarm.enabled?'صدای هشدار قطع است.':orderAlarm.ready?'تا تأیید یا رد سفارش، هر ۱۵ ثانیه هشدار پخش می‌شود.':'برای پخش آلارم، صدا را فعال کنید و پنل را باز نگه دارید.'}</small></div><button type="button" className="btn primary small" onClick={()=>goTo('orders')}>مشاهدهٔ سفارش‌ها</button>{orderAlarm.enabled&&!orderAlarm.ready&&<button type="button" className="btn small" onClick={()=>void orderAlarm.unlock()}>فعال‌سازی صدا</button>}</div>}
           {page === "overview" && (
             <Overview
               profile={profile}
@@ -864,6 +879,7 @@ export default function SellerApp() {
               <BackendReadiness state={backend.state} check={backend.check} />
               <OrdersPage
                 orders={sellerOrders}
+                products={products}
                 onStatus={updateOrder}
                 onReject={rejectOrder}
                 onSelfDelivery={selfDelivery}
@@ -900,7 +916,7 @@ export default function SellerApp() {
             <StorePage
               profile={profile}
               setProfile={setProfileField}
-              onLocation={captureLocation}
+              onLocation={()=>{if(profile.lat && profile.lng) void saveStoreLocation({lat:profile.lat,lng:profile.lng}); else captureLocation();}}
               onMapPick={() => {
                 setMapPicked(
                   profile.lat && profile.lng
@@ -921,6 +937,7 @@ export default function SellerApp() {
           </footer>
         </div>
       </main>
+      {newStoreOpen&&<Modal title="ثبت فروشگاه جدید" subtitle="فروشگاه جدید پس از تأیید مدیریت فعال می‌شود؛ موجودی و سفارش‌های هر فروشگاه جدا هستند." onClose={()=>setNewStoreOpen(false)}><form className="modal-form" onSubmit={async e=>{e.preventDefault();setBusy(true);try{const r=await sellerApi.createStore(newStore);localStorage.setItem("nazarabad_active_store",String(r.store.id));window.location.reload();}catch(err){toast((err as Error).message);}finally{setBusy(false);}}}><Field label="نام فروشگاه"><TextInput required value={newStore.name} onChange={e=>setNewStore({...newStore,name:e.target.value})}/></Field><Field label="نشانی"><TextInput required value={newStore.address} onChange={e=>setNewStore({...newStore,address:e.target.value})}/></Field><Field label="نوع فروشگاه"><SelectInput value={newStore.category} onChange={e=>setNewStore({...newStore,category:e.target.value})}>{["supermarket","hypermarket","produce","bakery","other"].map(id=><option key={id} value={id}>{categoryName(id)}</option>)}</SelectInput></Field><button className="btn primary" disabled={busy}>ثبت و انتخاب فروشگاه</button></form></Modal>}
       {mapPick && (
         <Modal
           title="انتخاب موقعیت فروشگاه روی نقشه"
@@ -940,9 +957,9 @@ export default function SellerApp() {
                 if (!mapPicked) return;
                 const lat = mapPicked.lat.toFixed(6);
                 const lng = mapPicked.lng.toFixed(6);
-                setProfile((old) => ({ ...old, lat, lng }));
-                await saveStoreLocation({ lat, lng });
-                setMapPick(false);
+                setBusy(true);
+                try { if(await saveStoreLocation({ lat, lng })) setMapPick(false); }
+                finally { setBusy(false); }
               }}
             >
               <Check size={16} /> تأیید و ذخیرهٔ این نقطه
@@ -953,6 +970,7 @@ export default function SellerApp() {
           </div>
         </Modal>
       )}
+      {deliveryConfirmation&&<Modal title="ثبت کد تحویل مشتری" subtitle="فقط پس از تحویل بسته، کد را از مشتری بگیرید. کرایه جدا از مبلغ کالا و پس از تأیید ثبت می‌شود." onClose={()=>setDeliveryConfirmation(null)}><form className="modal-form" onSubmit={e=>{e.preventDefault();void selfDelivery(deliveryConfirmation,true,customerDeliveryCode);}}><Field label="کد ۶ رقمی تحویل"><input className="input" inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="[0-9]{6}" maxLength={6} value={customerDeliveryCode} onChange={e=>setCustomerDeliveryCode(e.target.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g,''))}/></Field><button className="btn primary" disabled={Boolean(deliveryBusy)}>تأیید کد و اتمام ارسال</button></form></Modal>}
       {confirmBox && (
         <Modal
           title="آیا مطمئنید؟"
@@ -992,6 +1010,7 @@ export default function SellerApp() {
         >
           <form
             className="modal-form"
+            onKeyDown={productFieldTab}
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
@@ -1001,7 +1020,8 @@ export default function SellerApp() {
                   {
                     price: Number(editPrice),
                     stock: Number(editStock),
-                    discountPercent: Number(editDiscount),
+                    ...(editDiscountMode === "percent" ? {discountPercent:Number(editDiscount)} : {discountAmount:Number(editDiscount)}),
+                    category:editCategory,
                   },
                 );
                 setProducts((old) =>
@@ -1034,12 +1054,14 @@ export default function SellerApp() {
                 onChange={(e) => setEditStock(e.target.value)}
               />
             </Field>
-            <Field label="درصد تخفیف (در سقف مجاز مدیریت)">
+            <Field label="دستهٔ کالا"><SelectInput value={editCategory} onChange={e=>setEditCategory(e.target.value)}>{[...new Set([editCategory,...categoryOptions])].map(cat=><option key={cat} value={cat}>{categoryName(cat)}</option>)}</SelectInput></Field>
+            <Field label="مدل تخفیف"><SelectInput value={editDiscountMode} onChange={e=>{setEditDiscountMode(e.target.value);setEditDiscount("0");}}><option value="percent">درصدی</option><option value="amount">مبلغ تخفیف (تومان)</option></SelectInput></Field>
+            <Field label={editDiscountMode === "percent" ? "درصد تخفیف (در سقف مجاز مدیریت)" : "مبلغ تخفیف (تومان)"}>
               <TextInput
                 type="number"
                 required
                 min="0"
-                max="90"
+                max={editDiscountMode === "percent" ? "100" : editPrice}
                 value={editDiscount}
                 onChange={(e) => setEditDiscount(e.target.value)}
               />
@@ -1048,10 +1070,10 @@ export default function SellerApp() {
               قیمت نهایی:{" "}
               {money(
                 Math.round(
-                  (Number(editPrice) * (100 - Number(editDiscount))) / 100,
+                  editDiscountMode === "percent" ? (Number(editPrice) * (100 - Number(editDiscount))) / 100 : Number(editPrice)-Number(editDiscount),
                 ),
               )}{" "}
-              تومان
+              تومان · تخفیف {money(editDiscountMode === "percent" ? Number(editDiscount) : Number(editPrice)>0 ? Number(editDiscount)*100/Number(editPrice) : 0)}٪
             </div>
             <button disabled={busy} className="btn primary">
               ذخیره قیمت و تخفیف
@@ -1205,22 +1227,19 @@ export default function SellerApp() {
 }
 
 function AuthScreen({
+  onOtpLogin,
   mode,
   setMode,
-  onLogin,
   onRegister,
   busy,
 }: {
+  onOtpLogin: (token: string) => Promise<void>;
   mode: "login" | "register";
   setMode: (m: "login" | "register") => void;
-  onLogin: (
-    e: FormEvent,
-    credentials: { phone: string; password: string },
-  ) => void;
   onRegister: (e: FormEvent, body: FormData) => void;
   busy: boolean;
 }) {
-  const [login, setLogin] = useState({ phone: "", password: "" });
+
   const [register, setRegister] = useState({
     ownerName: "",
     shopName: "",
@@ -1234,19 +1253,22 @@ function AuthScreen({
     lng: "",
     hours: "",
   });
+  const [signupToken,setSignupToken]=useState("");
   const [shopLogo, setShopLogo] = useState<File | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
   const registerSubmit = (e: FormEvent) => {
     const body = new FormData();
+    body.append("signupToken",signupToken);
     Object.entries(register).forEach(([key, value]) => body.append(key, value));
     if (shopLogo) body.append("logo", shopLogo);
     onRegister(e, body);
   };
+  if (mode === "login") return <RoleLogin role="seller" onToken={onOtpLogin} onRegister={(phone,token,password)=>{setSignupToken(token);setRegister(r=>({...r,phone,password:password||r.password}));setMode("register");}} />;
   return (
     <div className="auth-screen" dir="rtl">
       <div className="auth-brand">
         <span className="brand-mark brand-logo-frame">
-          <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+          <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
         </span>
         <div>
           <strong>نظرآباد شاپ</strong>
@@ -1289,70 +1311,6 @@ function AuthScreen({
           </div>
         </section>
         <section className="auth-card">
-          <div className="auth-tabs">
-            <button
-              className={mode === "login" ? "selected" : ""}
-              onClick={() => setMode("login")}
-            >
-              ورود فروشندگان
-            </button>
-            <button
-              className={mode === "register" ? "selected" : ""}
-              onClick={() => setMode("register")}
-            >
-              ثبت فروشگاه
-            </button>
-          </div>
-          {mode === "login" ? (
-            <form onSubmit={(e) => onLogin(e, login)} className="auth-form">
-              <div>
-                <h2>خوش برگشتی</h2>
-                <p>شماره موبایل و رمز عبور فروشنده را وارد کن.</p>
-              </div>
-              <Field label="شماره موبایل">
-                <TextInput
-                  type="tel"
-                  inputMode="numeric"
-                  dir="ltr"
-                  required
-                  pattern="09[0-9]{9}"
-                  placeholder="09xxxxxxxxx"
-                  value={login.phone}
-                  onChange={(e) =>
-                    setLogin({
-                      ...login,
-                      phone: toAsciiDigits(e.target.value).replace(/\D/g, "").slice(0, 11),
-                    })
-                  }
-                />
-              </Field>
-              <Field label="رمز عبور">
-                <TextInput
-                  type="password"
-                  required
-                  placeholder="رمز عبور حساب فروشندگی"
-                  value={login.password}
-                  onChange={(e) =>
-                    setLogin({ ...login, password: e.target.value })
-                  }
-                />
-              </Field>
-              <button
-                type="submit"
-                disabled={busy}
-                className="btn primary full"
-              >
-                {busy ? "در حال ورود…" : "ورود به پنل"} <ArrowLeft size={16} />
-              </button>
-              <button
-                type="button"
-                className="text-action"
-                onClick={() => setMode("register")}
-              >
-                هنوز فروشنده نیستی؟ ثبت فروشگاه
-              </button>
-            </form>
-          ) : (
             <form onSubmit={registerSubmit} className="auth-form register-form">
               <div>
                 <h2>ثبت فروشگاه</h2>
@@ -1392,6 +1350,7 @@ function AuthScreen({
                     maxLength={11}
                     placeholder="09xxxxxxxxx"
                     value={register.phone}
+                    readOnly
                     onChange={(e) =>
                       setRegister({
                         ...register,
@@ -1511,7 +1470,7 @@ function AuthScreen({
                 قبلاً ثبت‌نام کرده‌ای؟ ورود
               </button>
             </form>
-          )}
+
         </section>
       </div>
     </div>
@@ -1594,7 +1553,7 @@ function Overview({
             <div>
               <strong>{profile.shopName}</strong>
               <small>
-                {profile.category} · {profile.address}
+                {categoryName(profile.category)} · {profile.address}
               </small>
             </div>
             <span className="live-pill">
@@ -1763,6 +1722,7 @@ const rejectReasons = [
 
 function OrdersPage({
   orders,
+  products,
   onStatus,
   onReject,
   onSelfDelivery,
@@ -1771,6 +1731,7 @@ function OrdersPage({
   deliveryAvailable,
 }: {
   orders: SellerOrder[];
+  products: Product[];
   onStatus: (order: SellerOrder, status: number) => void;
   onReject: (
     order: SellerOrder,
@@ -1783,13 +1744,13 @@ function OrdersPage({
   onDispatch: (order: SellerOrder, action: "retry" | "stop") => void;
 }) {
   // `filter` is an order status; -1 is the store's own rejection bin.
-  const [filter, setFilter] = useState(0);
+  const [filter, setFilter] = useState(100);
   const [rejecting, setRejecting] = useState<SellerOrder | null>(null);
   const [rejectKind, setRejectKind] = useState<string>("stock");
   const [rejectNote, setRejectNote] = useState("");
   const [rejectBusy, setRejectBusy] = useState(false);
   const shownOrders = orders.filter(
-    (o) => !filter || (filter === -1 ? o.status === 0 : o.status === filter),
+    (o) => filter === 100 ? o.status >= 1 && o.status <= 4 : !filter || (filter === -1 ? o.status === 0 : o.status === filter),
   );
   const confirmReject = async () => {
     if (!rejecting) return;
@@ -1821,9 +1782,10 @@ function OrdersPage({
   return (
     <PageHeading
       title="مدیریت سفارش‌ها"
-      subtitle="از ثبت تا تحویل نهایی؛ وضعیت هر سفارش را دنبال کنید."
+      subtitle="ابتدا سفارش‌های در جریان نمایش داده می‌شوند؛ مرحله و اقدام بعدی روی هر کارت مشخص است."
     >
       <div className="filter-row">
+        <button className={`filter ${filter === 100 ? "active" : ""}`} onClick={() => setFilter(100)}>در جریان <span>{money(orders.filter(o => o.status >= 1 && o.status <= 4).length)}</span></button>
         <button
           className={`filter ${filter === 0 ? "active" : ""}`}
           onClick={() => setFilter(0)}
@@ -1940,19 +1902,23 @@ function OrdersPage({
                 <div className="order-items">
                   {order.items.map((item) => (
                     <div key={item.id}>
+                      <OrderItemPhoto src={item.imageUrl || products.find(product=>product.id===item.id)?.imageUrl} name={item.name}/>
                       <span className="item-qty">{money(item.qty)}×</span>
-                      <b>{item.name}</b>
+                      <b className="order-item-name">{item.name}</b>
                       <span>{money(item.price * item.qty)} تومان</span>
                     </div>
                   ))}
                 </div>
                 <div className="order-foot">
                   <div>
-                    <small>مبلغ نهایی سفارش</small>
+                    <small>خالص کالای فروشنده — بدون کرایه</small>
+                    <div className="order-financial-details"><p>جمع کالا: {money(order.subtotal||0)} تومان · تخفیف کل: {money(order.discount||0)} تومان</p><p>تخفیف سهم فروشنده: {money(order.sellerDiscount||0)} تومان · تخفیف سهم پلتفرم: {money(order.platformDiscount||0)} تومان</p><p>هزینه مشتری: {money(order.customerVat||0)} تومان · کرایه پرداختی مشتری: {money(order.delivery||0)} تومان · کل فاکتور مشتری: {money(order.total)} تومان</p></div>
+                    {order.sellerNetAmount != null && <p>درصد: {money(order.sellerCommissionRate || 0)}٪ · کسر {money(order.sellerCommission || 0)} تومان · خالص کالا {money(order.sellerNetAmount)} تومان</p>}
                     <strong>
-                      {money(order.total)} <small>تومان</small>
+                      {order.sellerNetAmount != null ? `${money(order.sellerNetAmount)} تومان` : 'در حال محاسبه'}
                     </strong>
                   </div>
+                  <p>جمع فاکتور مشتری با هزینه‌های جداگانه: {money(order.total)} تومان</p>
                   <span className="payment-note">
                     {order.payment === "cash" ? "پرداخت در محل" : order.payment}{" "}
                     ·{" "}
@@ -2031,16 +1997,8 @@ function OrdersPage({
                       </span>
                     ) : (
                       <div className="seller-dispatch" role="status">
-                        {order.addressCity && order.addressCity !== "نظرآباد" ? (
-                          <>
-                            <strong>خارج از محدودهٔ پیک‌های پلتفرم</strong>
-                            <p>
-                              این سفارش در «{order.addressCity}» است و به
-                              سفیرهای پلتفرم پیشنهاد نمی‌شود؛ خودتان ارسال کنید
-                              یا سفارش را رد کنید.
-                            </p>
-                          </>
-                        ) : searchState(order) === "searching" ? (
+                        {(order.outsideNazarabad || (order.addressCity && order.addressCity !== "نظرآباد")) && <p className="notice-inline">این نشانی خارج از نظرآباد است؛ احتمال پذیرش سفیرها کم می‌باشد. درخواست برای سفیرهای واجد شرایط ارسال می‌شود و می‌توانید خودتان هم ارسال کنید.</p>}
+                        {searchState(order) === "searching" ? (
                           <>
                             <strong>
                               <span
@@ -2098,19 +2056,9 @@ function OrdersPage({
                             </p>
                           </>
                         )}
-                        {order.addressCity && order.addressCity !== "نظرآباد" ? (
-                          <button
-                            className="btn reject small"
-                            onClick={() => {
-                              setRejecting(order);
-                              setRejectKind("stock");
-                              setRejectNote("");
-                            }}
-                          >
-                            <X size={15} /> رد سفارش
-                          </button>
-                        ) : (
                         <div className="dispatch-controls">
+                          <button className="btn reject small" disabled={deliveryBusy===order.id||!deliveryAvailable} onClick={()=>{setRejecting(order);setRejectKind("stock");setRejectNote("");}}>رد سفارش</button>
+                          <button className="btn primary small" disabled={deliveryBusy===order.id||!deliveryAvailable} onClick={()=>onSelfDelivery(order)}>خودم ارسال می‌کنم</button>
                           <button
                             className="btn small"
                             disabled={
@@ -2134,18 +2082,6 @@ function OrdersPage({
                             </button>
                           )}
                         </div>
-                        )}
-                        <button
-                          className="btn primary small"
-                          disabled={
-                            deliveryBusy === order.id || !deliveryAvailable
-                          }
-                          onClick={() => onSelfDelivery(order)}
-                        >
-                          {deliveryBusy === order.id
-                            ? "در حال ثبت…"
-                            : "خودم ارسال می‌کنم"}
-                        </button>
                       </div>
                     ))}
                   {order.status === 4 &&
@@ -2171,10 +2107,10 @@ function OrdersPage({
                     ) : order.deliveryMode === "seller" ? (
                       <div className="seller-dispatch">
                         <strong>
-                          در حال ارسال توسط فروشگاه — بدون کد تحویل
+                          در حال ارسال توسط فروشگاه — تأیید با کد مشتری
                         </strong>
                         <p>
-                          پس از رسیدن واقعی سفارش به مشتری، تحویل را تأیید کنید.
+                          پس از تحویل واقعی، کد نمایش‌داده‌شده در پنل مشتری را دریافت و ثبت کنید.
                         </p>
                         <button
                           className="btn primary small"
@@ -2325,7 +2261,7 @@ function ProductsPage({
                 </button>
               </div>
               <div className="product-info">
-                <small>{p.category}</small>
+                <small>{categoryName(p.category)}</small>
                 <h3>{p.name}</h3>
                 <div className="product-meta">
                   <strong>
@@ -2348,6 +2284,8 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
   const [minBasket, setMinBasket] = useState("0");
   const [active, setActive] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
+  const [productPercents,setProductPercents]=useState<Record<number,number>>({});
+  const [productSearch,setProductSearch]=useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -2362,6 +2300,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
           setMinBasket(String(offer.minBasket));
           setActive(offer.active);
           setSelected(offer.productIds);
+          setProductPercents(offer.productPercents || {});
         }
         setLoaded(true);
       })
@@ -2388,6 +2327,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
     try {
       const { offer } = await sellerApi.saveFirstOffer({
         productIds: selected,
+        productPercents:Object.fromEntries(selected.map(id=>[id,productPercents[id] ?? Number(percent)])),
         percent: Number(percent),
         minBasket: Number(minBasket),
         active,
@@ -2400,7 +2340,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
         ok: false,
         text:
           code === "invalid_percent"
-            ? "درصد تخفیف باید بین ۲۵ تا ۱۰۰ باشد."
+            ? "درصد تخفیف باید بین ۱۵ تا ۱۰۰ باشد."
             : code === "invalid_min_basket"
               ? "حداقل مبلغ سبد نامعتبر است."
               : code === "products_required"
@@ -2428,10 +2368,10 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
       </div>
       <div className="fo-fields">
         <label className="field">
-          <span>درصد تخفیف (۲۵ تا ۱۰۰)</span>
-          <input
+          <span>درصد تخفیف (۱۵ تا ۱۰۰)</span>
+          <FormattedNumberInput
             type="number"
-            min={25}
+            min={15}
             max={100}
             value={percent}
             onChange={(e) => setPercent(e.target.value)}
@@ -2439,7 +2379,7 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
         </label>
         <label className="field">
           <span>حداقل مبلغ سبد برای تکمیل خرید اول (تومان)</span>
-          <input
+          <FormattedNumberInput
             type="number"
             min={0}
             value={minBasket}
@@ -2458,24 +2398,14 @@ function FirstOfferPanel({ products }: { products: Product[] }) {
       <p className="fo-label">
         کالاهای پیشنهاد ({money(selected.length)} از {money(30)} انتخاب)
       </p>
+      <label className="field"><span>جست‌وجو در کالاهای خرید اول</span><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} placeholder="نام کالا"/></label>
+      <label className="fo-active"><input type="checkbox" checked={products.length>0 && products.slice(0,30).every(p=>selected.includes(p.id))} onChange={e=>setSelected(e.target.checked?products.slice(0,30).map(p=>p.id):[])}/> انتخاب همه (حداکثر ۳۰ کالا)</label>
       <div className="fo-products">
-        {products.map((p) => (
-          <label
-            key={p.id}
-            className={`fo-product ${selected.includes(p.id) ? "on" : ""}`}
-          >
-            <input
-              type="checkbox"
-              checked={selected.includes(p.id)}
-              onChange={() => toggle(p.id)}
-            />
-            <span className="fo-product-name">{p.name}</span>
-            <small>{money(p.price)} تومان</small>
-          </label>
-        ))}
-        {products.length === 0 && (
-          <p className="fo-empty">ابتدا از بخش محصولات، کالا اضافه کنید.</p>
-        )}
+        {products.filter(p=>p.name.includes(productSearch)).map(p=><div key={p.id} className={`fo-product ${selected.includes(p.id)?"on":""}`}>
+          <label><input type="checkbox" checked={selected.includes(p.id)} onChange={()=>toggle(p.id)}/><span>{p.name}</span><small>{money(p.price)} تومان</small></label>
+          {selected.includes(p.id)&&<label className="field"><span>تخفیف این کالا (٪)</span><TextInput type="number" min="15" max="100" value={productPercents[p.id] ?? percent} onChange={e=>setProductPercents(old=>({...old,[p.id]:Number(e.target.value)}))}/></label>}
+        </div>)}
+        {!products.length&&<p>ابتدا از بانک محصولات کالا اضافه کنید.</p>}
       </div>
       <div className="fo-foot">
         <button
@@ -2504,12 +2434,16 @@ function DiscountsPage({
   onDelete: (id: number) => void;
   products: Product[];
 }) {
+  const [section,setSection]=useState("codes");
   return (
     <PageHeading
-      title="کدهای تخفیف"
+      title="تخفیف‌های فروشگاه"
       subtitle="کد تخفیف فروشگاه را ایجاد و مدیریت کنید."
     >
-      <FirstOfferPanel products={products} />
+      <div className="filter-row" role="tablist">{[["codes","کدهای تخفیف"],["first","خرید اول"],["shipping","ارسال رایگان"]].map(([key,label])=><button key={key} role="tab" aria-selected={section===key} className={`filter ${section===key?"active":""}`} onClick={()=>setSection(key)}>{label}</button>)}</div>
+      {section === "shipping" && <FreeDeliveryPanel />}
+      {section === "first" && <FirstOfferPanel products={products} />}
+      <div hidden={section !== "codes"}>
       <div className="toolbar">
         <div className="toolbar-note">
           <TicketPercent size={17} /> هر کد به ازای هر مشتری یک‌بار مصرف است و پس
@@ -2567,6 +2501,7 @@ function DiscountsPage({
           ))}
         </section>
       )}
+      </div>
     </PageHeading>
   );
 }
@@ -2711,7 +2646,7 @@ function StorePage({
               className="btn secondary small"
               onClick={onLocation}
             >
-              <MapPin size={15} /> ثبت موقعیت
+              <MapPin size={15} /> ذخیرهٔ نقطهٔ انتخابی
             </button>
             <button
               type="button"
@@ -2774,6 +2709,7 @@ function AccountPage() {
   const [acc, setAcc] = useState<SellerAccount | null>(null);
   const [iban, setIban] = useState("");
   const [card, setCard] = useState("");
+  const [withdrawAmount,setWithdrawAmount]=useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
@@ -2863,6 +2799,15 @@ function AccountPage() {
             {money(acc?.deliveryEarnings ?? 0)} تومان
           </span>
         </div>
+        <h3>موجودی قابل برداشت: {money(acc?.wallet?.available ?? 0)} تومان</h3>
+        <div className="wallet-summary"><p>درآمد قطعی: {money(acc?.wallet?.earned ?? 0)} تومان</p><p>برداشت‌های رزروشده / تسویه‌شده: {money(acc?.wallet?.reserved ?? 0)} تومان</p></div>
+        <p>فقط فروش‌های تکمیل‌شده با پرداخت تأییدشده منظور می‌شوند. شبا باید به نام خودتان باشد؛ تطبیق مالکیت پیش از پرداخت توسط مدیریت انجام می‌شود.</p>
+        <form className="modal-form" onSubmit={async e=>{e.preventDefault();const form=new FormData(e.currentTarget);setBusy(true);setMsg("");try{await sellerApi.withdraw({amount:Number(form.get("amount")),iban});setAcc(await sellerApi.getAccount());setMsg("درخواست برداشت در انتظار بررسی مدیریت ثبت شد.");}catch(error){setMsg(error instanceof Error?error.message:"ثبت درخواست انجام نشد.");}finally{setBusy(false);}}}>
+          <Field label="مبلغ برداشت (تومان)"><TextInput name="amount" type="number" min="50000" max={acc?.wallet?.available??0} value={withdrawAmount} onChange={e=>setWithdrawAmount(e.target.value)} required /><button type="button" className="btn secondary small" disabled={!acc||acc.wallet.available<50000} onClick={()=>setWithdrawAmount(String(acc?.wallet?.available??0))}>برداشت تمام موجودی قابل برداشت</button></Field>
+          <p>شبای درخواست: {iban || "ابتدا شبای خود را وارد کنید"}</p>
+          <button className="btn primary" disabled={busy||!acc||acc.wallet.available<50000}>درخواست برداشت</button>
+        </form>
+        {acc?.withdrawals?.map(w=><p key={w.id}>برداشت {money(w.amount)} تومان · {w.status==="pending"?"در انتظار تسویه":w.status==="paid"?"تسویه‌شده":"ردشده"} · {w.reference||w.reason}</p>)}
         {(acc?.ledger?.length ?? 0) > 0 && (
           <div className="ledger-list">
             {acc?.ledger.map((row) => (
@@ -2916,4 +2861,16 @@ function Modal({
       </section>
     </div>
   );
+}
+
+function FreeDeliveryPanel() {
+  const [enabled,setEnabled]=useState(false),[min,setMin]=useState("600000"),[busy,setBusy]=useState(false),[note,setNote]=useState("");
+  useEffect(()=>{let live=true;void sellerApi.getStore().then(({store})=>{if(live){setEnabled(!!store.freeDeliveryMin);setMin(String(store.freeDeliveryMin || 600000));}}).catch(e=>{if(live)setNote(e.message);});return()=>{live=false;};},[]);
+  return <section className="panel"><h3>ارسال رایگان با حداقل خرید</h3>
+    <p>هزینهٔ پیک را فروشگاه تقبل می‌کند و از سهم فروشگاه کسر می‌شود. این پیشنهاد در تگ‌های فروشگاه برای مشتری نمایش داده می‌شود.</p>
+    <label className="field"><span><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> فعال‌سازی ارسال رایگان</span></label>
+    <label className="field"><span>حداقل مبلغ کالا پس از تخفیف (تومان)</span><FormattedNumberInput type="number" min={1} value={min} onChange={e=>setMin(e.target.value)}/></label>
+    <button className="btn primary" disabled={busy} onClick={async()=>{setBusy(true);try{await sellerApi.saveFreeDelivery({enabled,minBasket:Number(min)});setNote("شرایط ارسال رایگان ذخیره شد.");}catch(e){setNote((e as Error).message);}finally{setBusy(false);}}}>ذخیرهٔ ارسال رایگان</button>
+    {note&&<p role="status">{note}</p>}
+  </section>;
 }

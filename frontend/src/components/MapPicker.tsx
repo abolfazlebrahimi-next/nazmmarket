@@ -1,14 +1,16 @@
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LoaderCircle, LocateFixed, MapPin, Search, X } from "lucide-react";
 import type { LatLng } from "../ctx";
+import { COVERAGE_CENTER, COVERAGE_RADIUS_METERS, addressInServiceArea } from "../utils/customerCoverage.mjs";
 
-const NAZARBAD: LatLng = { lat: 35.96721, lng: 50.65043 };
+const NAZARBAD: LatLng = COVERAGE_CENTER;
 
 const pinIcon = L.divIcon({
   className: "nz-pin",
-  html: `<div><svg width="34" height="46" viewBox="0 0 34 46" style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3))"><path d="M17 1C8.2 1 1 8.2 1 17c0 11.8 16 28 16 28s16-16.2 16-28C33 8.2 25.8 1 17 1z" fill="#16865b" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#fff"/></svg></div>`,
+  html: `<div><svg width="34" height="46" viewBox="0 0 34 46" style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3))"><path d="M17 1C8.2 1 1 8.2 1 17c0 11.8 16 28 16 28s16-16.2 16-28C33 8.2 25.8 1 17 1z" fill="#0076c8" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#fff"/></svg></div>`,
   iconSize: [34, 46],
   iconAnchor: [17, 46],
 });
@@ -20,19 +22,25 @@ export default function MapPicker({
   onPick,
   height = "h-[42dvh]",
   hint = true,
+  centerPin = false,
+  onMovingChange,
 }: {
   marker: LatLng | null;
   onPick?: (p: LatLng) => void;
   height?: string;
   hint?: boolean;
+  centerPin?: boolean;
+  onMovingChange?:(moving:boolean)=>void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const mRef = useRef<L.Marker | null>(null);
+  const movingRef=useRef(onMovingChange);movingRef.current=onMovingChange;
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
 
-  const [tileError, setTileError] = useState(false);
+  const [tileError, setTileError] = useState("");
+  const [rtlError,setRtlError]=useState('');
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [busy, setBusy] = useState(false);
@@ -44,22 +52,36 @@ export default function MapPicker({
     if (!boxRef.current || mapRef.current) return;
     const map = L.map(boxRef.current, { zoomControl: false }).setView(
       [NAZARBAD.lat, NAZARBAD.lng],
-      14,
+      15,
     );
-    const tiles = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { attribution: "&copy; OpenStreetMap", maxZoom: 19 },
-    ).addTo(map);
-    let fallback = false,
-      errors = 0;
-    tiles.on("tileload", () => setTileError(false));
-    tiles.on("tileerror", () => {
-      errors++;
-      if (!fallback && errors >= 3) {
-        fallback = true;
-        tiles.setUrl("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png");
-      } else if (fallback && errors >= 6) setTileError(true);
-    });
+    if(centerPin){
+      map.on('movestart',()=>movingRef.current?.(true));
+      map.on('moveend',()=>{const p=map.getCenter();onPickRef.current?.({lat:p.lat,lng:p.lng});movingRef.current?.(false);});
+      onPickRef.current?.({lat:map.getCenter().lat,lng:map.getCenter().lng});
+    }
+    const tiles = parsimapLayer().addTo(map);
+    L.circle([COVERAGE_CENTER.lat, COVERAGE_CENTER.lng], {
+      radius: COVERAGE_RADIUS_METERS,
+      color: "#0076c8", weight: 2, fillColor: "#0076c8", fillOpacity: 0.06,
+      interactive: false,
+    }).addTo(map);
+    // Initial framing is local, not the entire 10km delivery circle.
+    let disposed=false,interacted=false;
+    map.on('dragstart zoomstart click',()=>{interacted=true;});
+    if(!marker&&navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(position=>{
+        if(disposed||interacted||mRef.current)return;
+        const point:L.LatLngExpression=[position.coords.latitude,position.coords.longitude];
+        L.circleMarker(point,{radius:7,color:'#fff',weight:3,fillColor:'#0076c8',fillOpacity:1})
+          .bindTooltip('موقعیت تقریبی شما؛ برای انتخاب آدرس روی نقشه بزنید').addTo(map);
+        map.setView(point,16);
+        // Preview only: do not call onPick or save an address automatically.
+      },()=>{/* Denied/unavailable GPS keeps the local default view. */},
+      {enableHighAccuracy:true,timeout:10000,maximumAge:30000});
+    }
+    tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
+    tiles.on('tileload',()=>setTileError(''));
+    tiles.on('tileerror',event=>setTileError((event as L.LeafletEvent & {reason?:string}).reason||'نقشهٔ پارسی‌مپ بارگذاری نشد.'));
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(boxRef.current);
     requestAnimationFrame(() => map.invalidateSize());
@@ -69,6 +91,7 @@ export default function MapPicker({
     );
     mapRef.current = map;
     return () => {
+      disposed=true;
       observer.disconnect();
       map.remove();
       mapRef.current = null;
@@ -80,6 +103,7 @@ export default function MapPicker({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if(centerPin){if(marker&&map.getCenter().distanceTo([marker.lat,marker.lng])>1)map.panTo([marker.lat,marker.lng]);return;}
     if (marker) {
       if (!mRef.current) {
         mRef.current = L.marker([marker.lat, marker.lng], {
@@ -154,7 +178,7 @@ export default function MapPicker({
   };
 
   return (
-    <div className={`relative w-full rounded-3xl ${height}`}>
+    <div className={`relative w-full rounded-3xl ${height} ${centerPin?"address-center-map":""}`}>
       <div
         ref={boxRef}
         style={{
@@ -166,10 +190,15 @@ export default function MapPicker({
         className="z-0 overflow-hidden rounded-3xl"
       />
 
-      {tileError && (
+      {!tileError && (
+        <div role="status" className={`pointer-events-none absolute bottom-5 right-14 z-[1000] rounded-xl bg-white/95 px-3 py-2 text-[10px] font-bold shadow-md ${marker && !addressInServiceArea(marker) ? "text-red-600" : "text-brand"}`}>
+          {marker ? addressInServiceArea(marker) ? "داخل محدودهٔ پوشش" : "خارج از محدودهٔ پوشش" : "محدودهٔ ارسال تا شعاع ۱۰ کیلومتری مرکز نظرآباد است"}
+        </div>
+      )}
+
+      {(tileError||rtlError) && (
         <div className="absolute inset-x-3 bottom-3 z-[1000] rounded-2xl border border-amber-200 bg-white p-3 text-[10px] leading-5 text-amber-800">
-          دریافت نقشه از سرویس بیرونی ممکن نیست؛ اتصال اینترنت یا محدودیت شبکه
-          را بررسی کنید.{" "}
+          {tileError||rtlError}{" "}
           <a
             className="font-bold underline"
             target="_blank"
@@ -180,14 +209,16 @@ export default function MapPicker({
           </a>
         </div>
       )}
+      {centerPin&&<div className="address-fixed-pin" aria-hidden="true"><span>برای انتخاب محل تحویل سفارش، نقشه را حرکت دهید</span><MapPin size={38} fill="#0076c8" color="white"/><i/></div>}
       <div className="pointer-events-none absolute left-1/2 top-[74px] z-10 -translate-x-1/2">
-        {hint && !marker && (
+        {hint && !marker && !centerPin && (
           <span className="rounded-xl bg-ink/85 px-3.5 py-2 text-[10.5px] font-black text-white shadow-lg backdrop-blur">
             برای انتخاب محل تحویل سفارش، روی نقشه کلیک کنید
           </span>
         )}
       </div>
 
+      {centerPin&&<button type="button" className="address-map-locate" onClick={locate} disabled={locating}>{locating?<LoaderCircle size={19} className="animate-spin"/>:<LocateFixed size={19}/>} موقعیت من</button>}
       <div className="absolute inset-x-3 top-3 z-[1000]">
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -216,7 +247,7 @@ export default function MapPicker({
               </button>
             )}
           </div>
-          <button
+          {!centerPin&&<button
             type="button"
             onClick={locate}
             aria-label="موقعیت من"
@@ -227,7 +258,7 @@ export default function MapPicker({
             ) : (
               <LocateFixed className="h-5 w-5" />
             )}
-          </button>
+          </button>}
         </div>
 
         {openResults && (busy || results.length > 0) && (

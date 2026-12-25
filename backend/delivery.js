@@ -1,3 +1,4 @@
+import { deliveryTariff } from "../shared/deliveryTariff.mjs";
 export function validPoint(lat, lng) {
   return (
     lat !== null &&
@@ -54,8 +55,10 @@ export function deliveryQuote({
     Math.max(0, weight - 3) * 1800 +
     Math.max(0, minutes - 20) * 250 +
     (adverse ? 20000 : 0);
+  const tariff = deliveryTariff(to, Math.max(0, weight - 3) * 1800 + (adverse ? 20000 : 0));
   return {
-    fee: Math.min(
+    tariff,
+    fee: tariff?.fee ?? Math.min(
       adverse ? 100000 : 80000,
       Math.max(50000, Math.ceil(raw / 1000) * 1000),
     ),
@@ -75,15 +78,15 @@ export async function platformSettings(db) {
   try {
     return {
       weather: "normal",
-      commissionPercent: 0,
-      courierCommissionPercent: 0,
       ...JSON.parse(row?.value_json || "{}"),
+      commissionPercent: 5,
+      courierCommissionPercent: 5,
     };
   } catch {
     return {
       weather: "normal",
-      commissionPercent: 0,
-      courierCommissionPercent: 0,
+      commissionPercent: 5,
+      courierCommissionPercent: 5,
     };
   }
 }

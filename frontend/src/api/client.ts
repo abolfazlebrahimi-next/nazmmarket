@@ -1,3 +1,4 @@
+import { userFacingError } from "../../../shared/userFacingError.mjs";
 import type { WireDiscountCode } from "../discountCodes";
 import type {
   Address,
@@ -9,14 +10,9 @@ import type {
   User,
 } from "../data";
 
-/**
- * HTTP client for the nazmarket Node.js backend (see /server).
- * Dev: Vite proxies `/api` → http://localhost:4000. Prod: same origin.
- */
-const env = (
-  import.meta as unknown as { env?: Record<string, string | undefined> }
-).env;
-export const API_BASE = env?.VITE_API_URL ?? "/api";
+/** All panels use the shared main-server API configuration. */
+import { apiUrl, apiMedia } from "./base";
+export { API_BASE } from "./base";
 
 const TOKEN_KEY = "naz_token";
 
@@ -42,7 +38,7 @@ export class ApiError extends Error {
   status: number;
   code: string;
   constructor(message: string, status = 0, code = "error") {
-    super(message);
+    super(userFacingError(message, status));
     this.name = "ApiError";
     this.status = status;
     this.code = code;
@@ -61,7 +57,7 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(apiUrl(path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -100,7 +96,7 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
     );
   }
 
-  return (data ?? {}) as T;
+  return apiMedia((data ?? {}) as T);
 }
 
 /* ------------------------------------------------------------------ */
@@ -131,6 +127,8 @@ export type ServerState = {
   wallet: number;
   pro: boolean;
   firstOrderEligible: boolean;
+  firstPurchaseEligible: boolean;
+  freeDeliveryCredits?: number;
 };
 
 export type WalletTx = {
@@ -157,6 +155,8 @@ export const api = {
       body,
     }),
   auth: {
+    entryMethod: (phone: string) => request<{method:"password"|"otp"}>("/auth/entry-method",{method:"POST",body:{phone,role:"customer"},auth:false}),
+    passwordEntry:(phone:string,password:string)=>request<AuthResponse>("/auth/password-entry",{method:"POST",body:{phone,password},auth:false}),
     login: (phone: string, password: string) =>
       request<AuthResponse>("/auth/login", {
         method: "POST",
@@ -241,7 +241,13 @@ export const api = {
       }),
   },
 
+  payments: {
+    config:()=>request<{onlineEnabled:boolean}>("/payments/config"),
+    start:(id:string)=>request<{checkoutUrl:string}>(`/orders/${encodeURIComponent(id)}/payment`,{method:"POST"}),
+    verify:(id:string)=>request<{order:Order;paymentStatus:string}>(`/orders/${encodeURIComponent(id)}/payment/verify`,{method:"POST"}),
+  },
   orders: {
+    get:(id:string)=>request<{order:Order}>(`/orders/${encodeURIComponent(id)}`),
     place: (payload: {
       storeId: number;
       items: Record<number, number>;
@@ -250,6 +256,8 @@ export const api = {
       addressText?: string;
       slot?: string;
       payment?: "online" | "cash" | "wallet";
+    useWallet?: boolean;
+      deliveryPayment?: "door" | "prepaid";
       /** «دریافت حضوری» یا «ارسال با پیک» (پیش‌فرض پیک). */
       deliveryMode?: "courier" | "pickup";
       promoCode?: string | null;
@@ -299,11 +307,9 @@ export const api = {
   wallet: {
     get: () =>
       request<{ wallet: number; tx: WalletTx[] }>("/me/wallet"),
-    topUp: (amount: number) =>
-      request<{ wallet: number; user: User }>("/me/wallet/topup", {
-        method: "POST",
-        body: { amount },
-      }),
+    topUp: (amount: number,requestId:string) => request<{id:string;checkoutUrl:string}>('/me/wallet/topup',{method:'POST',body:{amount,requestId}}),
+    topUps:()=>request<{rows:{id:string;amount_rial:number;settled_at:string|null;created_at:string}[]}>('/me/wallet/topups'),
+    verifyTopUp:(id:string)=>request<{wallet:number;paid:boolean}>(`/me/wallet/topups/${encodeURIComponent(id)}/verify`,{method:'POST'}),
   },
 
   pro: {

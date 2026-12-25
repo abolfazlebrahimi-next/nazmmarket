@@ -1,5 +1,6 @@
+import PaymentPending from "../components/PaymentPending";
 import { api } from "../api/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -24,7 +25,7 @@ const progressFor = (status: number) =>
   status >= 5 ? 2 : status >= 3 ? 1 : status >= 1 ? 0 : -1;
 /** The short name on the pill, in the same three words as the steps. */
 const statusLabel = (o: Order) =>
-  o.status === 5
+  o.status === -1 ? "در انتظار پرداخت" : o.status === 5
     ? o.deliveryMode === "pickup"
       ? "دریافت شد"
       : "تقدیم به شما شده"
@@ -82,12 +83,14 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
           </p>
         </div>
         <span
-          className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black ${o.status === 5 ? "bg-emerald-50 text-mint" : o.status === 0 ? "bg-red-50 text-red-700" : "bg-brand-soft text-brand"}`}
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black ${o.status === 5 ? "bg-sky-50 text-mint" : o.status === 0 ? "bg-red-50 text-red-700" : "bg-brand-soft text-brand"}`}
         >
           {statusLabel(o)}
         </span>
       </div>
 
+      {o.status===-1 && <PaymentPending c={c} order={o}/>}
+      {!!o.collectAtDoor && o.status !== 0 && <p className="mt-2 rounded-xl bg-brand-soft p-3 text-[12px] font-bold">کرایهٔ قابل پرداخت به پیک درب منزل: {pd(o.collectAtDoor)} تومان</p>}
       {o.status === 0 && o.rejectedBy === "seller" && (
         <div className="mt-3 rounded-2xl border border-red-100 bg-red-50/70 p-3.5">
           <p className="flex items-center gap-2 text-[11.5px] font-black text-red-700">
@@ -211,13 +214,13 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
           );
         })()}
 
-      {o.status === 4 && o.deliveryMode !== "seller" && (
+      {o.status === 4 && (
         <section className="my-4 rounded-2xl border border-mint/20 bg-mint/5 p-4">
           <p className="text-xs font-bold">کد تحویل</p>
           <p className="my-2 text-[10px] text-muted">
             {o.deliveryMode === "pickup"
               ? "این کد را هنگام تحویل گرفتن از فروشگاه بگویید."
-              : "وقتی بسته را گرفتید، این کد را به سفیر بگویید."}
+              : o.deliveryMode === "seller" ? "فقط وقتی بسته را دریافت کردید، این کد را به ارسال‌کنندهٔ فروشگاه بگویید." : "وقتی بسته را گرفتید، این کد را به سفیر بگویید."}
           </p>
           {deliveryCode && (
             <p
@@ -287,6 +290,7 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
         <div className="flex min-w-0 flex-col items-end">
           <p className="text-[14.5px] font-black text-ink sm:text-[15.5px]">
             {faNum(o.total)} تومان
+            {!!o.walletContribution&&<span className="block text-xs">سهم کیف پول: {faNum(o.walletContribution)} تومان · سهم پرداخت بیرونی: {faNum(Math.max(0,o.total-o.walletContribution))} تومان</span>}
           </p>
           {Number(o.discount ?? 0) > 0 && (
             <p className="mt-0.5 text-[9.5px] font-bold text-mint">
@@ -312,8 +316,8 @@ export default function OrdersView({
 }) {
   const orders = c.orders.filter((o) =>
     historyOnly
-      ? o.status === 0 || o.status === 5
-      : o.status >= 1 && o.status <= 4,
+      ? o.status === 5
+      : o.status === -1 || o.status >= 1 && o.status <= 4,
   );
   return (
     <div className="fade-rise mx-auto w-full max-w-5xl px-4 pb-6 pt-5 md:pb-6">
@@ -343,4 +347,11 @@ export default function OrdersView({
       )}
     </div>
   );
+}
+
+/** Resolves deep links against the existing owner-checked order API. */
+export function NotificationOrderDetails({c,id}:{c:AppCtx;id:string}){
+ const [order,setOrder]=useState<Order|null>(null),[error,setError]=useState('');
+ useEffect(()=>{let active=true;setOrder(null);setError('');void api.orders.get(id).then(r=>{if(active)setOrder(r.order);}).catch(()=>{if(active)setError('سفارش یافت نشد یا دسترسی به آن مجاز نیست.');});return()=>{active=false;};},[id]);
+ return <div className="mx-auto max-w-3xl p-4"><ScreenHeader title="جزئیات سفارش" onBack={()=>{c.closeSub();c.go('orders');}}/>{error?<p role="alert">{error}</p>:order?<OrderCard c={c} o={order}/>:<p>در حال دریافت سفارش…</p>}</div>;
 }

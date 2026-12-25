@@ -74,7 +74,7 @@ export default function ProductRail({
           {tone === "deal" && (
             <div className="market-shelf-savings-ribbon">
               <Flame size={14} />
-              <span>تخفیف واقعی · بیش از ۵٪</span>
+              <span>تخفیف بیش از ۵ درصد</span>
             </div>
           )}
         </div>

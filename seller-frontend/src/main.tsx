@@ -1,3 +1,5 @@
+import "../../shared/goftino";
+import PanelErrorBoundary from "../../shared/PanelErrorBoundary";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import SellerApp from "./SellerApp";
@@ -8,6 +10,6 @@ import "../../shared/formValidation";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <SellerApp />
+    <PanelErrorBoundary label="پنل فروشنده"><SellerApp /></PanelErrorBoundary>
   </React.StrictMode>,
 );

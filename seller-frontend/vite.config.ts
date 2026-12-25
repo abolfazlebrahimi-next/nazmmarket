@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   console.info(`[seller] API proxy: ${new URL(target).origin}`);
   return {
     plugins: [react()],
+    // shared/* lives outside this app: hooks and renderer must share one React.
+    resolve: { dedupe: ["react", "react-dom"] },
     server: {
       host: true,
       port: 5174,

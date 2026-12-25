@@ -1,3 +1,5 @@
+import { userFacingError } from "../../shared/userFacingError.mjs";
+import { apiUrl, apiMedia } from "../../shared/apiBaseLocal";
 export type SellerStore = {
   id: number;
   name: string;
@@ -9,6 +11,7 @@ export type SellerStore = {
   lng?: number;
   fee: number;
   minBasket: number;
+  freeDeliveryMin?: number | null;
   minutes: number;
   hours: string;
   photoUrl?: string;
@@ -53,6 +56,8 @@ export type Promo = {
   usageCount: number;
 };
 export type SellerAccount = {
+  wallet: {available:number;earned:number;reserved:number};
+  withdrawals: {id:number;amount:number;status:string;reference:string;reason:string}[];
   ownerName: string;
   phone: string;
   iban: string;
@@ -63,9 +68,13 @@ export type SellerAccount = {
   ledger: { order_id: string; amount: number; created_at: string }[];
 };
 export type SellerOrder = {
+  sellerCommissionRate?: number;
+  sellerCommission?: number;
+  sellerDiscount?:number; platformDiscount?:number; firstOrderDiscount?:number; discount?:number; customerVat?:number; delivery?:number;
+  sellerNetAmount?: number | null;
   id: string;
   storeName: string;
-  items: { id: number; name: string; qty: number; price: number }[];
+  items: { id: number; name: string; qty: number; price: number; imageUrl?: string }[];
   total: number;
   subtotal: number;
   addressTitle: string;
@@ -75,6 +84,7 @@ export type SellerOrder = {
   addressLng?: number | null;
   /** شهر تحویل («نظرآباد»، «آبیک»، «هشتگرد»). */
   addressCity?: string;
+  outsideNazarabad?: boolean;
   time: string;
   status: number;
   deliveryMode?: "courier" | "seller" | "pickup";
@@ -99,13 +109,14 @@ export type DashboardStats = {
 };
 /** پیکربندی «خرید اول» فروشگاه. */
 export type FirstOfferConfig = {
+  productPercents?: Record<number, number>;
   percent: number;
   minBasket: number;
   active: boolean;
   productIds: number[];
 };
 
-const API = "/api/seller";
+const API = apiUrl("/seller");
 const TOKEN_KEY = "naz_seller_token";
 export const sellerToken = {
   get: () => {
@@ -120,6 +131,7 @@ export const sellerToken = {
       token
         ? localStorage.setItem(TOKEN_KEY, token)
         : localStorage.removeItem(TOKEN_KEY);
+      if(!token)localStorage.removeItem("nazarabad_active_store");
     } catch {
       /* storage unavailable */
     }
@@ -131,7 +143,7 @@ export class SellerApiError extends Error {
     public status = 0,
     public code = "error",
   ) {
-    super(message);
+    super(userFacingError(message, status));
   }
 }
 async function call<T>(
@@ -140,6 +152,9 @@ async function call<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {};
   const token = sellerToken.get();
+  if(options.auth !== false && path !== "/stores") {
+    try { const store = localStorage.getItem("nazarabad_active_store"); if(store)headers["X-Store-Id"]=store; } catch { /* no storage */ }
+  }
   if (options.auth !== false && token)
     headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined && !(options.body instanceof FormData))
@@ -216,7 +231,7 @@ async function call<T>(
       data?.error?.code ?? "error",
     );
   }
-  return data as T;
+  return apiMedia(data as T);
 }
 export const sellerApi = {
   login: (phone: string, password: string) =>
@@ -235,6 +250,9 @@ export const sellerApi = {
   logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   dashboard: () =>
     call<{ store: SellerStore; stats: DashboardStats }>("/dashboard"),
+  saveFreeDelivery: (body: {enabled:boolean;minBasket:number}) => call<{store:SellerStore}>("/free-delivery",{method:"PUT",body}),
+  stores: () => call<{stores:SellerStore[]}>("/stores"),
+  createStore: (body:{name:string;address:string;category:string}) => call<{store:SellerStore}>("/stores",{method:"POST",body}),
   getStore: () => call<{ store: SellerStore }>("/store"),
   /** ثبت فقط موقعیت فروشگاه (دکمهٔ «ثبت موقعیت» / «انتخاب روی نقشه»). */
   saveStoreLocation: (body: { lat: number; lng: number }) =>
@@ -243,6 +261,7 @@ export const sellerApi = {
       body,
     }),
   /** اطلاعات حساب: شبا/کارت برای مالک قابل مشاهده و تغییر است. */
+  withdraw: (body:{amount:number;iban:string}) => call("/withdrawals", {method:"POST",body}),
   getAccount: () => call<SellerAccount>("/account"),
   updateAccount: (body: { iban?: string; card?: string }) =>
     call<{ ok: boolean }>("/account", { method: "PATCH", body }),
@@ -267,6 +286,8 @@ export const sellerApi = {
     id: number,
     body: Partial<Pick<Product, "price" | "stock">> & {
       discountPercent?: number;
+      discountAmount?: number;
+      category?: string;
     },
   ) => call<{ product: Product }>(`/products/${id}`, { method: "PATCH", body }),
   deleteProduct: (id: number) =>
@@ -290,10 +311,10 @@ export const sellerApi = {
       method: "POST",
       body: { action },
     }),
-  selfDelivery: (id: string, complete = false) =>
+  selfDelivery: (id: string, complete = false, code?:string) =>
     call<{ order: SellerOrder }>(
       `/orders/${encodeURIComponent(id)}/self-delivery${complete ? "/complete" : ""}`,
-      { method: "POST" },
+      { method: "POST", ...(complete&&code?{body:{code}}:{}) },
     ),
   orders: () => call<{ orders: SellerOrder[] }>("/orders"),
   setOrderStatus: (id: string, status: number) =>
@@ -315,6 +336,7 @@ export const sellerApi = {
     call<{ offer: FirstOfferConfig | null }>("/first-offer"),
   saveFirstOffer: (body: {
     productIds: number[];
+    productPercents?: Record<number, number>;
     percent: number;
     minBasket?: number;
     active?: boolean;

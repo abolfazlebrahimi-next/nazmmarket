@@ -1,3 +1,5 @@
+import {migrateNotifications} from "./notifications-schema.js";
+import { collectAtDoor } from "./delivery-collection.js";
 /**
  * MySQL persistence for the customer storefront.
  * Configure MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER and
@@ -93,12 +95,24 @@ async function ensureIndex(table, indexName, columns, unique = false) {
 
 export async function migrate() {
   const schema = [
+    `CREATE TABLE IF NOT EXISTS seller_delivery_proofs (order_id VARCHAR(40) PRIMARY KEY,code_encrypted VARCHAR(300) NOT NULL,expires_at VARCHAR(32) NOT NULL,attempts INT NOT NULL DEFAULT 0,confirmed_at VARCHAR(32) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS home_sections_config (id INT PRIMARY KEY,payload MEDIUMTEXT NOT NULL,updated_at VARCHAR(32) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS free_delivery_grants (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,quantity INT UNSIGNED NOT NULL,reason VARCHAR(300) NOT NULL,request_key VARCHAR(80) NOT NULL UNIQUE,created_at VARCHAR(32) NOT NULL,KEY(user_id)) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS free_delivery_uses (order_id VARCHAR(40) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(user_id)) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS admin_sms_batches (id VARCHAR(80) PRIMARY KEY,actor_hash CHAR(64) NOT NULL,payload_hash CHAR(64) NOT NULL,message_text TEXT NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS admin_sms_messages (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,batch_id VARCHAR(80) NOT NULL,recipient VARCHAR(20) NOT NULL,status VARCHAR(20) NOT NULL,provider_id VARCHAR(80) NULL,created_at VARCHAR(32) NOT NULL,started_at VARCHAR(32) NULL,UNIQUE KEY(batch_id,recipient)) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS otp_dispatches (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,request_id CHAR(36) NOT NULL,purpose VARCHAR(32) NOT NULL,http_status INT NOT NULL,provider_id VARCHAR(80) NULL,status VARCHAR(20) NOT NULL,created_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS online_payments (order_id VARCHAR(40) PRIMARY KEY,provider_id VARCHAR(100) NULL UNIQUE,amount_rial BIGINT NOT NULL,return_url VARCHAR(600) NOT NULL,checkout_url VARCHAR(600) NULL,provider_status VARCHAR(40) NOT NULL DEFAULT 'creating',settled_at VARCHAR(32) NULL,created_at VARCHAR(32) NOT NULL,updated_at VARCHAR(32) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS admin_order_actions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id VARCHAR(40) NOT NULL,action VARCHAR(40) NOT NULL,reason VARCHAR(500) NOT NULL,from_status INT NOT NULL,to_status INT NOT NULL,session_hash CHAR(64) NOT NULL,details TEXT NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(order_id,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS admin_security (id INT PRIMARY KEY,phone VARCHAR(20) NOT NULL,last_sent_at BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS admin_mfa_challenges (token_hash CHAR(64) PRIMARY KEY,code_hash CHAR(64) NOT NULL,phone VARCHAR(20) NOT NULL,purpose VARCHAR(24) NOT NULL,session_hash VARCHAR(64) NOT NULL DEFAULT '',new_phone VARCHAR(20) NOT NULL DEFAULT '',expires_at BIGINT NOT NULL,attempts INT NOT NULL DEFAULT 0,KEY(expires_at)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS courier_notifications (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,courier_id BIGINT UNSIGNED NOT NULL,event_key VARCHAR(180) NOT NULL,kind VARCHAR(40) NOT NULL,title VARCHAR(180) NOT NULL,body VARCHAR(500) NOT NULL,target VARCHAR(40) NOT NULL,is_read TINYINT NOT NULL DEFAULT 0,created_at VARCHAR(32) NOT NULL,UNIQUE KEY(courier_id,event_key),KEY(courier_id,is_read)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS courier_offers (courier_id BIGINT UNSIGNED NOT NULL,order_id VARCHAR(40) NOT NULL,expires_at VARCHAR(32) NOT NULL,state VARCHAR(20) NOT NULL DEFAULT 'pending',PRIMARY KEY(courier_id,order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS courier_trip_events (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id VARCHAR(40) NOT NULL,courier_id BIGINT UNSIGNED NOT NULL,stage VARCHAR(30) NOT NULL,created_at VARCHAR(32) NOT NULL,UNIQUE KEY(order_id,stage)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS courier_declined_orders (courier_id BIGINT UNSIGNED NOT NULL,order_id VARCHAR(40) NOT NULL,created_at VARCHAR(32) NOT NULL,PRIMARY KEY(courier_id,order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS platform_settings (id INT PRIMARY KEY,value_json TEXT NOT NULL) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS courier_ledger (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,courier_id BIGINT UNSIGNED NOT NULL,order_id VARCHAR(40) NOT NULL UNIQUE,amount BIGINT NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(courier_id)) ENGINE=InnoDB`,
+    `CREATE TABLE IF NOT EXISTS seller_withdrawals (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,seller_id BIGINT UNSIGNED NOT NULL,amount BIGINT NOT NULL,iban VARCHAR(26) NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'pending',reference VARCHAR(120) NOT NULL DEFAULT '',reason VARCHAR(500) NOT NULL DEFAULT '',created_at VARCHAR(32) NOT NULL,KEY(seller_id)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS courier_withdrawals (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,courier_id BIGINT UNSIGNED NOT NULL,amount BIGINT NOT NULL,iban VARCHAR(26) NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'pending',reference VARCHAR(120) NOT NULL DEFAULT '',reason VARCHAR(500) NOT NULL DEFAULT '',created_at VARCHAR(32) NOT NULL,KEY(courier_id)) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS courier_tickets (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,courier_id BIGINT UNSIGNED NOT NULL,subject VARCHAR(180) NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'open',created_at VARCHAR(32) NOT NULL,KEY(courier_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     `CREATE TABLE IF NOT EXISTS courier_ticket_messages (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,ticket_id BIGINT UNSIGNED NOT NULL,role VARCHAR(20) NOT NULL,body TEXT NOT NULL,created_at VARCHAR(32) NOT NULL,KEY(ticket_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -122,6 +136,7 @@ export async function migrate() {
       CONSTRAINT fk_fop_offer FOREIGN KEY (offer_id) REFERENCES store_first_offers(id) ON DELETE CASCADE,
       CONSTRAINT fk_fop_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS wallet_topups (id VARCHAR(40) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,amount_rial BIGINT NOT NULL,provider_id VARCHAR(80) NULL UNIQUE,checkout_url VARCHAR(512) NULL,settled_at VARCHAR(32) NULL,created_at VARCHAR(32) NOT NULL,KEY(user_id,created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     `CREATE TABLE IF NOT EXISTS wallet_transactions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, order_id VARCHAR(40) NULL, kind VARCHAR(32) NOT NULL, amount BIGINT NOT NULL, note VARCHAR(255) NOT NULL DEFAULT '', created_at VARCHAR(32) NOT NULL, KEY idx_wallet_tx_user (user_id,id), UNIQUE KEY uq_wallet_tx_order_kind (order_id,kind)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     `CREATE TABLE IF NOT EXISTS admin_sessions (token CHAR(64) PRIMARY KEY, expires_at VARCHAR(32) NOT NULL) ENGINE=InnoDB`,
     `CREATE TABLE IF NOT EXISTS master_products (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(180) NOT NULL, category VARCHAR(80) NOT NULL, unit VARCHAR(120) NOT NULL DEFAULT '', image_url VARCHAR(512) NOT NULL, active TINYINT NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -287,6 +302,8 @@ export async function migrate() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   ];
   for (const sql of schema) await db.run(sql);
+  await migrateNotifications(db);
+  await ensureColumn("admin_sessions", "mfa_verified", "TINYINT NOT NULL DEFAULT 0");
   // Add the purpose to older auth_otp tables without dropping pending rows.
   await ensureColumn("auth_otps", "purpose", "VARCHAR(24) NOT NULL DEFAULT 'login'");
 
@@ -382,6 +399,10 @@ export async function migrate() {
     vehicle_document_photo: "VARCHAR(255) NULL",
   }))
     await ensureColumn("courier_accounts", column, definition);
+  await ensureColumn("store_first_offer_products", "percent", "INT NULL");
+  await ensureColumn("stores", "free_delivery_min", "BIGINT NULL");
+  await ensureColumn("users", "last_seen_at", "VARCHAR(32) NULL");
+  await ensureColumn("users", "last_login_at", "VARCHAR(32) NULL");
   for (const [column, definition] of Object.entries({
     trip_status: "VARCHAR(30) NOT NULL DEFAULT 'in_transit'",
     arrived_at: "VARCHAR(32) NULL",
@@ -411,6 +432,10 @@ export async function migrate() {
     courier_fee: "BIGINT NULL",
     courier_commission_rate: "DECIMAL(5,2) NOT NULL DEFAULT 0",
     platform_commission: "BIGINT NOT NULL DEFAULT 0",
+    customer_vat: "BIGINT NOT NULL DEFAULT 0",
+    customer_commission_rate: "DECIMAL(5,2) NOT NULL DEFAULT 0",
+    seller_commission_rate: "DECIMAL(5,2) NOT NULL DEFAULT 0",
+    seller_net_amount: "BIGINT NULL",
     first_offer_discount: "BIGINT NOT NULL DEFAULT 0",
     seller_discount: "BIGINT NOT NULL DEFAULT 0",
     platform_discount: "BIGINT NOT NULL DEFAULT 0",
@@ -506,6 +531,11 @@ export async function migrate() {
     "payment_status",
     "VARCHAR(20) NOT NULL DEFAULT 'unpaid'",
   );
+  await ensureColumn("seller_accounts","first_activity_at","VARCHAR(32) NULL");
+  await ensureColumn("courier_accounts","first_activity_at","VARCHAR(32) NULL");
+  // Backfill from actual historical activity, never account registration.
+  await db.run(`UPDATE seller_accounts a JOIN (SELECT s.seller_id,MIN(o.created_at) AS started FROM orders o JOIN stores s ON s.id=o.store_id WHERE o.payment_status IN ('paid','refunded') OR o.status=5 GROUP BY s.seller_id) h ON h.seller_id=a.id SET a.first_activity_at=h.started WHERE a.first_activity_at IS NULL`);
+  await db.run(`UPDATE courier_accounts a JOIN (SELECT courier_id,MIN(claimed_at) AS started FROM order_deliveries GROUP BY courier_id) h ON h.courier_id=a.id SET a.first_activity_at=h.started WHERE a.first_activity_at IS NULL`);
   // Discount codes: total capacity + consumption counter for store codes too.
   await ensureColumn(
     "seller_promos",
@@ -623,7 +653,8 @@ export const mapStore = (r) => ({
   minutes: Number(r.minutes),
   fee: Number(r.fee),
   area: r.area,
-  tags: parseJson(r.tags, []),
+  tags: [...parseJson(r.tags, []), ...(Number(r.free_delivery_min)>0 ? [`ارسال رایگان از ${Number(r.free_delivery_min).toLocaleString("fa-IR")} تومان`] : [])],
+  freeDeliveryMin: r.free_delivery_min == null ? null : Number(r.free_delivery_min),
   ...(r.off_text ? { offText: r.off_text } : {}),
   gradient: r.gradient,
   initial: r.initial,
@@ -720,7 +751,15 @@ export const mapOrder = (r) => ({
   subtotal: Number(r.subtotal),
   discount: Number(r.discount),
   delivery: Number(r.delivery),
+  collectAtDoor: collectAtDoor(r),
+  giftedShipping: Number(parseJson(r.fare_details, {})?.giftedShipping || 0),
   total: Number(r.total),
+  walletContribution: Number(parseJson(r.fare_details, {})?.walletContribution || 0),
+  customerVat: Number(r.customer_vat || 0),
+  customerCommissionRate: Number(r.customer_commission_rate || 0),
+  sellerCommissionRate: Number(r.seller_commission_rate || 0),
+  sellerCommission: Number(r.platform_commission || 0),
+  sellerNetAmount: r.seller_net_amount == null ? null : Number(r.seller_net_amount),
   addressTitle: r.address_title,
   slot: r.slot,
   payment: r.payment,

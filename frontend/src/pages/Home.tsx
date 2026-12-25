@@ -1,8 +1,9 @@
-import { amazingDeals, categoryShelf, energizingDrinks } from "../campaigns";
 import { load, save } from "../components/ui";
 import ProductRail from "../components/ProductRail";
 import { previousPurchases } from "../personalization";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { apiUrl } from "../api/base";
+import { sectionProducts, type HomeSection } from "../homeSections";
 import {
   ChevronLeft,
   Heart,
@@ -38,15 +39,13 @@ export function HomePage({ c }: { c: AppCtx }) {
     const product = available.find((p) => p.id === offer.productId);
     return product ? [{ offer, product }] : [];
   });
-  const amazing = amazingDeals(available);
-  const drinks = energizingDrinks(available);
-  const rows = categories
-    .filter((cat) => cat.id !== "all" && cat.id !== "other")
-    .map((cat) => ({
-      cat,
-      items: available.filter((p) => p.category === cat.id),
-    }))
-    .filter((row) => row.items.length);
+  const [configuredSections,setConfiguredSections]=useState<HomeSection[]|null>(null);
+  useEffect(()=>{const controller=new AbortController();void fetch(apiUrl('/home-sections'),{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(r=>setConfiguredSections(r.sections)).catch(()=>{});return()=>controller.abort();},[]);
+  const sections:HomeSection[]=configuredSections??[
+    {id:'deals',title:'تخفیف بیش از ۵ درصد',source:'deals',category:'',productIds:[],tone:'deal',enabled:true},
+    ...categories.filter(cat=>cat.id!=='all'&&cat.id!=='other').map(cat=>({id:cat.id,title:cat.name,source:'category' as const,category:cat.id,productIds:[],tone:'plain' as const,enabled:true})),
+    {id:'energy',title:'بزن روشن شی',source:'energy',category:'',productIds:[],tone:'blue',enabled:true},
+  ];
   const filteredStores = stores.filter(
     (s) => storeFilter === "all" || s.type === "hypermarket",
   );
@@ -71,8 +70,7 @@ export function HomePage({ c }: { c: AppCtx }) {
     c.selectFirstOffer(product, storeId);
     c.openSub({ name: "store", id: storeId });
   };
-  // خارج از محدوده (شهرهایی غیر از نظرآباد، آبیک و هشتگرد): محصولات نمایش
-  // داده نمی‌شوند؛ فقط پیام «خارج از محدوده» با سنجاق سبز و تغییر آدرس.
+  // Customer UI coverage: 10 km from the map center of Nazarabad.
   if (c.selectedAddress && !inDeliveryZone(c.selectedAddress))
     return (
       <div className="market-home">
@@ -82,8 +80,8 @@ export function HomePage({ c }: { c: AppCtx }) {
           </span>
           <h2 className="mt-5 text-[18px] font-black text-ink">خارج از محدوده</h2>
           <p className="mt-2 max-w-72 text-[11.5px] font-medium leading-6 text-muted">
-            این منطقه خارج از محدودهٔ ارسال است؛ فعلاً به «نظرآباد»، «آبیک» و
-            «هشتگرد» ارسال داریم.
+            این نقطه خارج از محدودهٔ پوشش نظرآباد است. برای مشاهدهٔ کالاها،
+            یک آدرس داخل محدوده انتخاب کنید.
           </p>
           <button
             type="button"
@@ -200,43 +198,13 @@ export function HomePage({ c }: { c: AppCtx }) {
           </p>
         </section>
       )}
-      {/* یک ردیف دسته‌بندی بین «خرید اول» و «تخفیف‌ها» تا با اسکرول دیده شود */}
-      {rows.slice(0, 1).map(({ cat, items }) => (
-        <ProductRail
-          key={cat.id}
-          title={cat.name}
-          onAll={() => c.openSub({ name: "category", id: cat.id })}
-        >
-          {items.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      ))}
-      {!!amazing.length && (
-        <ProductRail title="تخفیف‌های شگفت‌انگیز" tone="deal">
-          {amazing.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      )}
-      {rows.slice(1).map(({ cat, items }) => (
-        <ProductRail
-          key={cat.id}
-          title={cat.name}
-          onAll={() => c.openSub({ name: "category", id: cat.id })}
-        >
-          {items.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      ))}
-      {!!drinks.length && (
-        <ProductRail title="بزن روشن شی" tone="blue">
-          {drinks.map((p) => (
-            <ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)} />
-          ))}
-        </ProductRail>
-      )}
+      {sections.filter(section=>section.enabled).map(section=>{
+        const items=sectionProducts(section,available);
+        if(!items.length)return null;
+        return <ProductRail key={section.id} title={section.title} tone={section.tone}>
+          {items.map(p=><ProductCard key={p.id} product={p} h={c.cardHandlers(p.storeId)}/>)}
+        </ProductRail>;
+      })}
       {!available.length && (
         <div className="market-empty">
           هنوز کالای موجودی از فروشگاه‌های فعال ثبت نشده است.
@@ -475,21 +443,6 @@ export function EasyPage({ c }: { c: AppCtx }) {
   const purchased = previousPurchases(c.orders, products, 8);
   return (
     <div className="market-home easy-buy-page">
-      <section className="easy-buy-categories">
-        <h2>دسترسی سریع به دسته‌ها</h2>
-        <div>
-          {categoryShelf(products, categories).map((cat) => (
-            <button
-              type="button"
-              key={cat.id}
-              onClick={() => c.openSub({ name: "category", id: cat.id })}
-            >
-              <cat.icon size={25} />
-              <span>{cat.name}</span>
-            </button>
-          ))}
-        </div>
-      </section>
       {purchased.length ? (
         <ProductRail title="از خریدهای قبلی شما">
           {purchased.map((p) => (
@@ -497,10 +450,13 @@ export function EasyPage({ c }: { c: AppCtx }) {
           ))}
         </ProductRail>
       ) : (
-        <div className="market-empty">
-          پس از اولین خرید تکمیل‌شده، کالاهای موجودِ خریدهای قبلی شما اینجا
-          نمایش داده می‌شوند.
-        </div>
+        <Empty
+          icon={ShoppingBasket}
+          title="اینجا هنوز خالیه!"
+          desc="برای شروع، کالاهای دلخواهتان را از نظرآباد شاپ بخرید."
+          actionLabel="شروع خرید"
+          onAction={() => c.go("home")}
+        />
       )}
     </div>
   );

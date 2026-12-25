@@ -8,12 +8,16 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:map-browser": "node ../scripts/test-parsimap-browser.mjs"
   },
   "dependencies": {
+    "@mapbox/mapbox-gl-rtl-text": "0.3.0",
+    "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "clsx": "2.1.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.70.0",
+    "maplibre-gl": "5.16.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "tailwind-merge": "3.4.0"
@@ -26,6 +30,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
     "esbuild": "^0.28.1",
+    "playwright-core": "1.66.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "^7.3.8",

@@ -12,6 +12,13 @@ export async function requireSellerAuth(req, res, next) {
     );
     if (!row || !row.active) return res.status(401).json({ error: { code: "seller_unauthorized", message: "نشست فروشنده معتبر نیست؛ دوباره وارد شوید." } });
     req.seller = { id: Number(row.id), phone: row.phone, ownerName: row.owner_name };
+    const selected = req.headers["x-store-id"];
+    if (selected !== undefined) {
+      if(!/^\d+$/.test(String(selected)))return res.status(400).json({error:{message:"فروشگاه معتبر انتخاب کنید."}});
+      const owned = await db.get("SELECT id FROM stores WHERE id=? AND seller_id=?",[Number(selected),row.id]);
+      if(!owned)return res.status(403).json({error:{message:"دسترسی به این فروشگاه مجاز نیست."}});
+      req.seller.storeId=Number(owned.id);
+    }
     req.sellerToken = token;
     next();
   } catch (error) { next(error); }

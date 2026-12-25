@@ -1,3 +1,9 @@
+import CourierMapHome from "./CourierMapHome";
+import "./mapWorkspace.css";
+import PushCenter from "../../shared/PushCenter";
+import RoleLogin from "../../shared/RoleLogin";
+import AuthShell from "../../shared/authShell";
+import { apiUrl } from "../../shared/apiBase";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { askConfirm } from "./confirm";
@@ -32,7 +38,6 @@ import {
   verifyLabel,
 } from "./api";
 import Verification from "./Verification";
-import Dashboard from "./Dashboard";
 import TripHistory from "./TripHistory";
 import DispatchMap from "./DispatchMap";
 import ActiveDelivery from "./ActiveDelivery";
@@ -55,11 +60,13 @@ export default function CourierApp() {
     [profilePhoto, setProfilePhoto] = useState(""),
     [boot, setBoot] = useState(!!getToken()),
     [mode, setMode] = useState("login"),
+    [signup, setSignup] = useState({phone:"",token:"",password:""}),
     [showPassword, setShowPassword] = useState(false),
     [page, setPage] = useState("work"),
     [connected, setConnected] = useState(navigator.onLine),
     [notifications, setNotifications] = useState<Row[]>([]),
     [unread, setUnread] = useState(0),
+    [pushUnread,setPushUnread]=useState(0),
     [notificationError, setNotificationError] = useState(""),
     [notifOpen, setNotifOpen] = useState(false),
     [openNotice, setOpenNotice] = useState(0),
@@ -96,7 +103,7 @@ export default function CourierApp() {
     }
     let url = "";
     const controller = new AbortController();
-    fetch("/api/courier/profile/photo", {
+    fetch(apiUrl("/courier/profile/photo"), {
       headers: { Authorization: `Bearer ${getToken()}` },
       signal: controller.signal,
     })
@@ -467,7 +474,7 @@ export default function CourierApp() {
       );
       await loadOrders();
       if (action === "claim") {
-        setPage("active");
+        setPage("work");
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
       if (action === "complete") {
@@ -496,7 +503,7 @@ export default function CourierApp() {
     }
   }
   function go(p: string) {
-    setPage(p);
+    setPage(p==='active'?'work':p);
     setError("");
     setNotice("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -527,48 +534,17 @@ export default function CourierApp() {
       <div className="boot">
         <img
           className="brand-loading-logo"
-          src="/branding/nazarabad-shop-logo.jpg"
+          src="/branding/nazarabad-shop-logo.png"
           alt="نظرآباد شاپ"
         />
         <p>در حال بازیابی حساب…</p>
       </div>
     );
+  if (!courier && mode === "login") return <RoleLogin role="courier" onRegister={(phone,token,password)=>{setSignup({phone,token,password:password||""});setMode("register");setError("");}} onToken={async token=>{setToken(token);try{const r=await api("/auth/me");setCourier(r.courier);void captureQuiet();setError("");}catch(error){setToken(null);throw error;}}} />;
   if (!courier)
     return (
-      <main className="login-page">
-        <section className="login-story">
-          <div className="brand">
-            <span className="brand-logo-mark">
-              <img
-                src="/branding/nazarabad-shop-logo.jpg"
-                alt=""
-                aria-hidden="true"
-              />
-            </span>
-            <div className="brand-copy">
-              <b>نظرآباد شاپ</b>
-              <small>همراه سفیر</small>
-            </div>
-          </div>
-          <img
-            className="login-illustration"
-            src="/courier-ride.webp"
-            alt="سفیر نظرآباد شاپ با موتور سبز و جعبه ارسال"
-            width="800"
-            height="800"
-          />
-          <h1>
-            مسیر امروزت،
-            <br />
-            درآمد فردایت.
-          </h1>
-          <p>سفارش‌های نزدیک، کرایه شفاف و مدیریت درآمد؛ در یک پنل ساده.</p>
-        </section>
-        <section className="login-card">
-          <span className="hero-icon">
-            <Bike size={30} />
-          </span>
-          <h2>{mode === "login" ? "ورود به حساب سفیر" : "ساخت حساب سفیر"}</h2>
+      <AuthShell roleLabel="ثبت‌نام سفیر">
+          <h2>{"ساخت حساب سفیر"}</h2>
           {mode === "register" && (
             <p className="muted">
               احراز هویت را پس از ورود از تنظیمات تکمیل می‌کنید.
@@ -584,12 +560,14 @@ export default function CourierApp() {
               const f = Object.fromEntries(new FormData(e.currentTarget));
               try {
                 if (mode === "register") {
-                  await api(
+                  const result = await api(
                     "/auth/register",
-                    json({ ...f, vehicle: "motorcycle" }),
+                    json({ ...f, phone:signup.phone,signupToken:signup.token,vehicle: "motorcycle" }),
                   );
-                  setMode("login");
-                  setNotice("حساب ساخته شد. اکنون وارد شوید.");
+                  setToken(result.token);
+                  setCourier(result.courier);
+                  setPage("verify");
+                  setNotice("حساب ساخته شد؛ اطلاعات هویتی و مدارک را تکمیل کنید.");
                 } else {
                   const r = await api("/auth/login", json(f));
                   setToken(r.token);
@@ -621,6 +599,8 @@ export default function CourierApp() {
               <input
                 type="tel"
                 name="phone"
+                value={signup.phone}
+                readOnly
                 required
                 pattern="[0۰٠][9۹٩][0-9۰-۹٠-٩]{9}"
                 inputMode="tel"
@@ -633,11 +613,12 @@ export default function CourierApp() {
               <span className="naz-floating-label">رمز عبور</span>
               <input
                 name="password"
+                defaultValue={signup.password}
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={mode === "register" ? 10 : 1}
                 autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
+                  "new-password"
                 }
                 placeholder="رمز عبور خود را وارد کنید"
                 aria-label="رمز عبور"
@@ -656,9 +637,7 @@ export default function CourierApp() {
             <button className="primary" disabled={busy}>
               {busy
                 ? "در حال بررسی…"
-                : mode === "login"
-                  ? "ورود به پنل"
-                  : "ساخت حساب"}
+                : "ساخت حساب"}
             </button>
           </form>
           {error && (
@@ -669,27 +648,14 @@ export default function CourierApp() {
           {notice && <p className="alert success">{notice}</p>}
           <button
             className="text-btn"
-            onClick={() =>
-              setNotice(
-                "بازیابی پیامکی هنوز به سرویس SMS متصل نشده است؛ برای بازیابی حساب با پشتیبانی پلتفرم تماس بگیرید.",
-              )
-            }
-          >
-            رمز عبور را فراموش کرده‌اید؟
-          </button>
-          <button
-            className="text-btn"
             onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
+              setMode("login");
               setError("");
             }}
           >
-            {mode === "login"
-              ? "حساب ندارید؟ ثبت‌نام کنید"
-              : "قبلاً ثبت‌نام کرده‌اید؟ ورود"}
+            قبلاً ثبت‌نام کرده‌اید؟ ورود
           </button>
-        </section>
-      </main>
+      </AuthShell>
     );
   const isApproved =
     courier.active && courier.verificationStatus === "approved";
@@ -719,10 +685,11 @@ export default function CourierApp() {
     history: "تاریخچهٔ سفرها",
     password: "تغییر رمز عبور",
     active: "مدیریت سفر فعال",
+    messages:"پیام‌ها",
   };
   const activeOrders = shown.filter((o) => o.claimedByMe && o.status !== 5);
   const availableOrders =
-    page === "orders"
+    ["orders","work"].includes(page)
       ? shown.filter((o) => !o.claimedByMe && o.status === 3)
       : [];
   const incoming =
@@ -759,7 +726,7 @@ export default function CourierApp() {
           ))}
         </div>
       )}
-      {page === "orders" && availableOrders.length > 0 && (
+      {["orders","work"].includes(page) && availableOrders.length > 0 && (
         <section className="available-offers-section" aria-label="سفارش‌های در دسترس">
           <div className="section-heading orders-heading">
             <h2>
@@ -795,12 +762,20 @@ export default function CourierApp() {
     </>
   ) : null;
   return (
-    <div className="courier-shell">
+    <div className={`courier-shell courier-map-redesign ${page==='work'?'on-map-home':''}`}>
+      <nav className="courier-five-nav" aria-label="ناوبری همراه سفیر">
+       <button aria-current={page==='work'?'page':undefined} onClick={()=>go('work')}><House/><span>خانه</span></button>
+       <button aria-current={page==='messages'?'page':undefined} onClick={()=>go('messages')}><span className="courier-nav-badge"><Bell/>{unread+pushUnread>0&&<small>{money(unread+pushUnread)}</small>}</span><span>پیام‌ها</span></button>
+       <button className={`courier-power ${courier.online?'is-online':''}`} role="switch" aria-checked={courier.online} aria-label="وضعیت دریافت سفارش" disabled={busy||(!isApproved&&!courier.online)} onClick={()=>void availability(!courier.online)}><span><Power/></span><b>{courier.online?'روشن':'خاموش'}</b></button>
+       <button aria-current={page==='wallet'?'page':undefined} onClick={()=>go('wallet')}><Wallet/><span>تسویه حساب</span></button>
+       <button aria-current={page==='tickets'?'page':undefined} onClick={()=>go('tickets')}><LifeBuoy/><span>پشتیبانی</span></button>
+      </nav>
+
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-logo-mark">
             <img
-              src="/branding/nazarabad-shop-logo.jpg"
+              src="/branding/nazarabad-shop-logo.png"
               alt=""
               aria-hidden="true"
             />
@@ -863,6 +838,7 @@ export default function CourierApp() {
             <small>خوش آمدید به همراه سفیر</small>
           </span>
           <div className="topbar-tools">
+
             <button
               className={`notification-button${notifOpen ? " is-open" : ""}`}
               onClick={() => void toggleNotifications()}
@@ -964,7 +940,7 @@ export default function CourierApp() {
                   minWidth: 120,
                   height: 38,
                   borderRadius: 10,
-                  border: "1px solid #d8ded9",
+                  border: "1px solid #d8dbde",
                   padding: "0 10px",
                   fontSize: 12,
                 }}
@@ -981,7 +957,7 @@ export default function CourierApp() {
                   minWidth: 120,
                   height: 38,
                   borderRadius: 10,
-                  border: "1px solid #d8ded9",
+                  border: "1px solid #d8dbde",
                   padding: "0 10px",
                   fontSize: 12,
                 }}
@@ -1044,7 +1020,7 @@ export default function CourierApp() {
                   style={{
                     margin: "0 0 12px",
                     fontSize: 11.5,
-                    color: "#5b6560",
+                    color: "#5b6065",
                     lineHeight: 2,
                   }}
                 >
@@ -1091,30 +1067,15 @@ export default function CourierApp() {
             </button>
           </p>
         )}
-        {page !== "active" &&
+        {!["active","work","orders"].includes(page) &&
           orders.some((o) => o.claimedByMe && o.status !== 5) && (
-            <button className="primary full" onClick={() => go("active")}>
+            <button className="resume-trip" onClick={() => go("active")}>
               <Bike size={18} /> ادامهٔ سفر فعال
             </button>
           )}
-        {page === "work" && (
-          <Dashboard
-            courier={courier}
-            orders={orders}
-            go={go}
-            onLocate={() => void refreshLocation()}
-            busy={busy || !isApproved}
-            message={dispatchMessage}
-            approved={isApproved}
-            loading={!ordersLoaded}
-          >
-            <p className="spec-hint">
-              با آنلاین شدن، موقعیت با اجازهٔ مرورگر و هر دو دقیقه برای پیشنهاد
-              سفارش تازه می‌شود. با آفلاین شدن این به‌روزرسانی متوقف می‌شود.
-            </p>
-            {orderContent}
-          </Dashboard>
-        )}
+        <div className={page==='messages'?'courier-message-center':'courier-push-background'}><PushCenter role="courier" token={getToken()} embedded={page==='messages'} onUnreadChange={setPushUnread} onNavigate={target=>go(target.type==='wallet'?'wallet':target.type==='support'?'tickets':target.type==='orders'||target.type==='order'?'active':'work')}/></div>
+        {page==='messages'&&<section className="panel courier-operational-messages"><h2>پیام‌های سفر و پشتیبانی</h2><button onClick={async()=>{try{await api('/notifications/all/read',json({},'PATCH'));await loadNotifications();}catch(e){setNotificationError((e as Error).message);}}}>خواندن همه پیام‌های سفر</button>{notificationError&&<p role="alert">{notificationError}</p>}{notifications.length?notifications.map(n=><button className={`courier-message-row ${n.is_read?'':'is-unread'}`} key={n.id} onClick={()=>{setOpenNotice(openNotice===Number(n.id)?0:Number(n.id));void api(`/notifications/${n.id}/read`,json({},'PATCH')).then(()=>loadNotifications()).catch(()=>{});}}><strong>{n.title}</strong><small>{new Date(n.created_at).toLocaleString('fa-IR')}</small>{openNotice===Number(n.id)&&<p>{n.body}</p>}</button>):<p>هنوز پیامی برای سفرهای شما ثبت نشده است.</p>}</section>}
+        {page==='work'&&<CourierMapHome courier={courier} orders={orders} busy={busy} onLocate={()=>void refreshLocation()} go={go} message={ordersLoaded?dispatchMessage:'در حال دریافت سفارش‌ها…'}>{orderContent}</CourierMapHome>}
         {page === "active" &&
           orders.some((o) => o.claimedByMe && o.status !== 5) && (
             <DispatchMap
@@ -1423,6 +1384,7 @@ export default function CourierApp() {
         )}
         {page === "tickets" && (
           <div className="two-cols">
+            <section className="panel courier-support-contact"><h2>پشتیبانی همراه سفیر</h2><p>برای مسائل سفر تیکت ثبت کنید یا با پشتیبانی تماس بگیرید.</p><a href="tel:09935377426">تماس با پشتیبانی · ۰۹۹۳۵۳۷۷۴۲۶</a><a href="tel:09905312639">خط دوم · ۰۹۹۰۵۳۱۲۶۳۹</a></section>
             <section className="panel">
               <h2>تیکت جدید</h2>
               <form

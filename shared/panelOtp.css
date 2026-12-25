@@ -1,0 +1,9 @@
+.panel-otp { margin-top:18px; border-top:1px solid #dce9f5; padding-top:14px; }
+.panel-otp-toggle { color:#0076c8; background:#eaf5ff; border:0; border-radius:12px; padding:12px; width:100%; font:inherit; cursor:pointer; }
+.panel-otp form { display:grid; gap:12px; margin-top:14px; }
+.panel-otp label { display:grid; gap:6px; font-size:12px; }
+.panel-otp input { width:100%; box-sizing:border-box; border:1px solid #bcd7ec; border-radius:10px; min-height:44px; padding:10px; }
+.panel-otp form button { padding:12px; border-radius:10px; background:#0076c8; color:white; border:0; cursor:pointer; }
+.panel-otp p { font-size:11px; line-height:1.9; }
+.panel-otp [role=alert] { color:#b42318; }
+.panel-otp button:disabled { opacity:.5; cursor:not-allowed; }

@@ -1,0 +1,9 @@
+# Free delivery gifts and invitation copy
+
+Admin: Customers → Gift free delivery. The dialog grants 1–1000 trips with a reason, and displays remaining credits. Requests require an authenticated admin and a UUID request key. Repeating the same request does not double-credit the customer; changing the payload under that key is rejected.
+
+Startup creates free_delivery_grants and free_delivery_uses. At checkout the customer's row is already locked. A gift is reserved in the order transaction only for a courier order that otherwise has a positive delivery charge. Pickup, first-purchase-free delivery and seller-funded shipping do not consume credits. Customer payment excludes gifted shipping; the courier still receives the actual fare, funded by the platform. Quote/state include available credits. Reservations join orders with status <> 0, so an unpaid order reserves a credit and cancellation releases it; completion consumes it. Pending orders without automatic expiry continue reserving until canceled, consistent with existing pending-payment behavior.
+
+Invitation code is now نظرآباد-<customer id>, unique per registered account, with a URL-encoded personal share link. Guests are asked to sign in instead of being given a shared fake code. Native device sharing and existing copy/fallback links remain. Text describes free delivery instead of coupon discounts and explicitly says automatic referral rewards are not active. There is not yet a referral attribution/fulfillment workflow: sharing a link does not automatically award trips.
+
+Deploy backend first to create tables, then publish customer/admin builds. Actual payments, concurrent MySQL transactions and live browser/provider behavior have not been end-to-end verified. Tests cover grant authorization, validation, retry idempotency, credit accounting queries and UI wiring.

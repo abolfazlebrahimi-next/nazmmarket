@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
+import { readSearchHistory, rememberSearch } from "../utils/searchHistory";
+import { SUPPORT_PHONES } from "../support";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Phone,
   Bike,
   CheckCircle2,
   Search,
@@ -25,6 +28,7 @@ import {
 import type { AppCtx } from "../ctx";
 import {
   categories,
+  inDeliveryZone,
   faNum,
   firstOffers,
   matchWords,
@@ -89,6 +93,13 @@ export function StorePage({ c, storeId }: { c: AppCtx; storeId: number }) {
           </div>
         </div>
       </div>
+      {store.tags.filter(tag => !tag.startsWith("ارسال رایگان")).length > 0 && <div className="mx-4 mt-3 flex flex-wrap gap-2">{store.tags.filter(tag => !tag.startsWith("ارسال رایگان")).map(tag => <span key={tag} className="rounded-full bg-brand-soft px-3 py-2 text-[11px] font-bold text-brand-dark">{tag}</span>)}</div>}
+      <div className="mx-4 my-3 rounded-2xl border border-brand/20 bg-brand/5 p-3">
+        <p className="mb-2 text-xs font-black text-brand-dark">خرید تلفنی با پشتیبانی</p>
+        <div className="flex flex-wrap gap-2">
+          {SUPPORT_PHONES.map(number => <a key={number} href={`tel:${number}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white"><Phone size={16}/><span dir="ltr">{pd(number)}</span></a>)}
+        </div>
+      </div>
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-line bg-white px-4 py-3">
         {[
           {
@@ -98,6 +109,7 @@ export function StorePage({ c, storeId }: { c: AppCtx; storeId: number }) {
           { icon: Bike, text: `تا ${pd(store.minutes)} دقیقه` },
           { icon: Truck, text: "کرایه عادی ۵۰–۸۰ هزار تومان" },
           { icon: ShoppingBasket, text: `حداقل سبد ${faNum(store.minBasket)}` },
+          ...(store.freeDeliveryMin ? [{icon:Truck,text:`ارسال رایگان از ${faNum(store.freeDeliveryMin)} تومان`}] : []),
           {
             icon: Store,
             text: store.type === "hypermarket" ? "هایپرمارکت" : "سوپرمارکت",
@@ -308,6 +320,14 @@ export function SearchPage({ c }: { c: AppCtx }) {
     : null;
   const storeScope = ctx?.storeId ? storeById(ctx.storeId) : null;
   const [q, setQ] = useState(ctx?.q ?? "");
+  const searchIdentity = String(c.user?.id ?? c.user?.phone ?? "guest");
+  const [history, setHistory] = useState(() => readSearchHistory(searchIdentity));
+  useEffect(() => { setHistory(readSearchHistory(searchIdentity)); }, [searchIdentity]);
+  useEffect(() => {
+    if (!q.trim()) return;
+    const timer = window.setTimeout(() => { rememberSearch(searchIdentity, q); setHistory(readSearchHistory(searchIdentity)); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [q, searchIdentity]);
   const results = useMemo(() => {
     const t = q.trim();
     if (!t) return null;
@@ -362,19 +382,10 @@ export function SearchPage({ c }: { c: AppCtx }) {
       {!results && (
         <div className="p-4">
           <p className="text-[12px] font-black text-ink">
-            جستجوهای پرتکرار در نظرآباد
+            جست‌وجوهای قبلی و پرتکرار شما
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {[
-              "شیر تازه",
-              "نان سنگک",
-              "تخم‌مرغ",
-              "نوشابه",
-              "برنج ایرانی",
-              "چیپس",
-              "مرغ تازه",
-              "پرتقال",
-            ].map((t) => (
+            {[...history].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, 8).map(entry => entry.term).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -510,7 +521,7 @@ export function ProductModal({ c }: { c: AppCtx }) {
               {p.name}
             </h3>
             <p className="mt-1 text-[11px] font-medium text-muted">
-              {p.unit} · موجود در فروشگاه‌های نظرآباد
+              {p.unit} · موجودی: {pd(p.stock ?? 0)}
             </p>
             {p.description && (
               <p className="mt-3 whitespace-pre-wrap text-[12px] leading-7 text-muted">
@@ -607,6 +618,7 @@ function HeartIcon({ filled }: { filled: boolean }) {
 
 /* ---------------- Store picker sheet ---------------- */
 export function StorePickerSheet({ c }: { c: AppCtx }) {
+  const outsideCoverage = !!c.selectedAddress && !inDeliveryZone(c.selectedAddress);
   return (
     <div
       className="fixed inset-0 z-[84] flex items-end justify-center lg:items-center lg:p-6"
@@ -637,7 +649,13 @@ export function StorePickerSheet({ c }: { c: AppCtx }) {
           کالاهای سبد شما از فروشگاه انتخابی آماده و ارسال می‌شوند.
         </p>
         <div className="space-y-2">
-          {stores.map((s) => (
+          {outsideCoverage && (
+            <div className="rounded-2xl bg-brand-soft p-4 text-[12px] font-bold text-brand">
+              <p>این نقطه خارج از محدودهٔ پوشش نظرآباد است.</p>
+              <button type="button" onClick={() => { c.closeStorePicker(); c.openAddress("home"); }} className="mt-3 underline">تغییر آدرس</button>
+            </div>
+          )}
+          {(outsideCoverage ? [] : stores).map((s) => (
             <button
               key={s.id}
               type="button"

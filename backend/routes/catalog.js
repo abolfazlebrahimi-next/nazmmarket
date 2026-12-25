@@ -1,3 +1,4 @@
+import { readHomeSections } from "../home-sections.js";
 import { Router } from "express";
 import { db, mapProduct, mapStore, mapPromo, catalog } from "../db.js";
 const router = Router();
@@ -68,7 +69,7 @@ const activePromos = async () =>
 const activeFirstOffers = async () =>
   (
     await db.all(
-      `SELECT f.product_id, p.store_id, o.percent, o.min_basket, s.name AS store_name
+      `SELECT f.product_id, p.store_id, COALESCE(f.percent,o.percent) AS percent, o.min_basket, s.name AS store_name
          FROM store_first_offers o
          JOIN store_first_offer_products f ON f.offer_id = o.id
          JOIN products p ON p.id = f.product_id
@@ -85,6 +86,7 @@ const activeFirstOffers = async () =>
     storeName: row.store_name,
   }));
 
+router.get("/home-sections",async(_req,res)=>{res.set("Cache-Control","no-store");res.json({sections:await readHomeSections(db)});});
 router.get("/catalog", async (_req, res) => {
   const [products, stores, promos, firstOffers] = await Promise.all([
     allProducts(),

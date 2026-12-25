@@ -50,7 +50,7 @@ test("first offer rejects missing item, zero quantity, tampered ID and inactive 
   );
   // کالا باید در فهرستِ فعالِ پیشنهاد باشد؛ نبودِ offer یا درصد غیرمجاز یعنی مردود.
   assert.throws(() => firstOffer(basket(), 1, false, null), { status: 400 });
-  assert.throws(() => firstOffer(basket(), 1, false, { percent: 20, minBasket: 0 }), {
+  assert.throws(() => firstOffer(basket(), 1, false, { percent: 14, minBasket: 0 }), {
     status: 400,
   });
 });

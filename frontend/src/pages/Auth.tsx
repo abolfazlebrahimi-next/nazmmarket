@@ -1,3 +1,4 @@
+import brandLogo from "../assets/nazarabad-shop-logo.png?inline";
 import {
   useEffect,
   useRef,
@@ -55,6 +56,13 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [hasPassword,setHasPassword]=useState(false);
+  useEffect(()=>{
+    if(step!=='phone')return;
+    setHasPassword(false);const phone=onlyDigits(phoneInput);if(!/^09\d{9}$/.test(phone))return;
+    let active=true;const timer=setTimeout(()=>{void api.auth.entryMethod(phone).then(r=>{if(active)setHasPassword(r.method==='password');}).catch(()=>{});},400);
+    return()=>{active=false;clearTimeout(timer);};
+  },[phoneInput,step]);
 
   const titleByStep: Record<AuthStep, string> = {
     phone: "",
@@ -188,6 +196,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
   };
 
   const startPasswordLogin = () => {
+    setPhoneInput(phoneInput||verifiedPhone);
     setPassword("");
     setError("");
     setStep("passwordLogin");
@@ -227,7 +236,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     setBusy(true);
     setError("");
     try {
-      const response = await api.auth.login(normalizedPhone, password);
+      const response = await api.auth.passwordEntry(normalizedPhone, password);
       finishAuth(response);
     } catch (cause) {
       setError(errorMessage(cause, "شماره موبایل یا رمز عبور اشتباه است."));
@@ -335,12 +344,23 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     }
   };
 
+  const continueWithPhone = async () => {
+    const phone=onlyDigits(phoneInput);
+    if(!/^09\d{9}$/.test(phone)){setError("شماره موبایل معتبر وارد کنید.");return;}
+    setBusy(true);setError("");
+    try {
+      try{const entry=await api.auth.entryMethod(phone);setHasPassword(entry.method==='password');}catch{/* OTP remains the default even if account lookup is temporarily unavailable. */}
+      await requestCode("login",phone);
+    } catch(cause) { setError(errorMessage(cause,"بررسی شماره انجام نشد؛ دوباره تلاش کنید.")); }
+    finally { setBusy(false); }
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     switch (step) {
       case "phone":
-        void requestCode("login", phoneInput);
+        void continueWithPhone();
         break;
       case "passwordLogin":
         void loginWithPassword();
@@ -367,7 +387,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
     step === "phone" || step === "passwordLogin" || step === "forgotPhone";
   const isOtpStep = step === "otp" || step === "forgotOtp";
   const submitLabel: Record<AuthStep, string> = {
-    phone: "دریافت کد",
+    phone: "دریافت کد تأیید",
     passwordLogin: "ورود به حساب",
     otp: "تأیید کد و ادامه",
     register: "ساخت حساب و ورود",
@@ -379,10 +399,11 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[radial-gradient(120%_120%_at_100%_0%,#eaf4ee_0%,#fafcfb_45%,#edf1ee_100%)] px-4 py-8 sm:px-6">
       <div className="grid w-full max-w-4xl overflow-hidden rounded-[30px] border border-line bg-white shadow-[0_30px_80px_-40px_rgba(40,25,10,0.45)] lg:grid-cols-[0.85fr_1fr]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#16865b] to-[#26352e] p-9 text-white lg:flex">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0076c8] to-[#123452] p-9 text-white lg:flex">
           <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
           <div className="absolute -bottom-16 -left-10 h-52 w-52 rounded-full bg-white/10" />
           <div className="relative">
+            <img src={brandLogo} alt="" aria-hidden="true" className="h-24 w-28 object-contain" />
             <h2 className="mt-6 text-[26px] font-black leading-9">
               نظرآباد شاپ
               <span className="mt-2 block text-[15px] font-bold leading-7 text-white/85">
@@ -410,7 +431,8 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
           dir="rtl"
         >
           <div className="flex min-h-14 items-center">
-            <span className="text-[20px] font-black tracking-tight text-brand">
+            <span className="inline-flex items-center gap-3 text-[20px] font-black tracking-tight text-brand">
+              <img src={brandLogo} alt="" aria-hidden="true" className="h-14 w-16 object-contain" />
               نظرآباد شاپ
             </span>
           </div>
@@ -452,7 +474,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                       setPhoneInput(onlyDigits(event.target.value));
                       setError("");
                     }}
-                    placeholder="09xxxxxxxxx"
+                    placeholder="شماره موبایل شما"
                     className="h-12 w-full rounded-2xl border border-line bg-white pr-11 pl-4 text-left text-[14px] font-bold tracking-wide outline-none transition placeholder:tracking-normal placeholder:text-[#c3beb9] focus:border-brand disabled:bg-[#fafaf8]"
                   />
                 </span>
@@ -532,7 +554,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                             otpInputs.current[index + 1]?.focus();
                           }
                         }}
-                        className="h-14 w-full min-w-0 rounded-xl border border-line bg-white text-center text-[22px] font-black text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:bg-[#fafaf8]"
+                        className="h-14 w-full min-w-0 rounded-xl border border-line bg-white text-center text-[22px] font-black text-ink outline-none transition focus:border-brand disabled:bg-[#fafaf8]"
                       />
                     ))}
                   </div>
@@ -561,7 +583,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
             {step === "register" && (
               <>
-                <div className="flex items-center gap-2 rounded-2xl bg-[#eef8f2] px-4 py-3 text-[11px] font-bold text-[#276647]">
+                <div className="flex items-center gap-2 rounded-2xl bg-[#eef4f8] px-4 py-3 text-[11px] font-bold text-[#274a66]">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   شماره <b dir="ltr" className="tracking-wide">{maskPhone(verifiedPhone)}</b> تأیید شد.
                 </div>
@@ -582,7 +604,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                         setDisplayName(event.target.value);
                         setError("");
                       }}
-                      placeholder="مثلاً سارا محمدی"
+                      placeholder="نام و نام خانوادگی شما"
                       className="h-12 w-full rounded-2xl border border-line bg-white pr-11 pl-4 text-[13px] font-bold outline-none transition placeholder:text-[#c3beb9] focus:border-brand disabled:bg-[#fafaf8]"
                     />
                   </span>
@@ -624,7 +646,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
 
             {step === "resetPassword" && (
               <>
-                <div className="flex items-center gap-2 rounded-2xl bg-[#eef8f2] px-4 py-3 text-[11px] font-bold text-[#276647]">
+                <div className="flex items-center gap-2 rounded-2xl bg-[#eef4f8] px-4 py-3 text-[11px] font-bold text-[#274a66]">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   شماره <b dir="ltr" className="tracking-wide">{maskPhone(verifiedPhone)}</b> تأیید شد.
                 </div>
@@ -685,9 +707,10 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
             </button>
           </form>
 
-          {(step === "phone" || step === "passwordLogin") && (
+          {(step === "phone" || step === "passwordLogin" || step=== "otp") && (
             <div className="mt-4 flex items-center justify-between gap-3 text-[11px] font-bold">
-              {step === "phone" ? (
+              {step !== "passwordLogin" ? (
+                hasPassword&&
                 <button
                   type="button"
                   onClick={startPasswordLogin}
@@ -700,9 +723,7 @@ export default function AuthPage({ onAuth }: { onAuth: (response: AuthResponse) 
                 <button
                   type="button"
                   onClick={() => {
-                    setPassword("");
-                    setError("");
-                    setStep("phone");
+                    void requestCode("login",phoneInput);
                   }}
                   disabled={busy}
                   className="text-brand transition hover:underline disabled:cursor-not-allowed disabled:text-muted"
@@ -770,7 +791,7 @@ function PasswordField({
           disabled={disabled}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="حداقل ۶ نویسه"
+          placeholder="رمز عبور شما"
           className="h-12 w-full rounded-2xl border border-line bg-white pr-11 pl-12 text-left text-[13.5px] font-bold outline-none transition placeholder:text-right placeholder:text-[#c3beb9] focus:border-brand disabled:bg-[#fafaf8]"
           dir="ltr"
         />

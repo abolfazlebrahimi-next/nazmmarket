@@ -3,13 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#16865b" />
+    <meta name="theme-color" content="#0076c8" />
     <meta name="description" content="پنل سفیران نظرآباد شاپ" />
-    <link rel="icon" type="image/jpeg" href="/branding/nazarabad-shop-logo.jpg" />
+    <link rel="icon" type="image/png" href="/branding/nazarabad-shop-icon.png" />
     <title>پنل سفیران | نظرآباد شاپ</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main id="panel-boot" dir="rtl" style="max-width:540px;margin:60px auto;padding:28px;border:1px solid #d8e5ef;border-radius:20px;background:white;color:#203b52;font-family:sans-serif;line-height:2"><h1>در حال باز کردن پنل…</h1><p id="panel-boot-status" role="status">در حال دریافت فایل‌های برنامه؛ لطفاً کمی صبر کنید.</p><noscript>JavaScript مرورگر غیرفعال است؛ برای استفاده از پنل آن را فعال کنید.</noscript></main></div>
+    <script>
+      (function () {
+        function failed(message) {
+          var status = document.getElementById('panel-boot-status');
+          if (status) { status.textContent = message; status.setAttribute('role', 'alert'); }
+        }
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && target.tagName === 'SCRIPT' && target.type === 'module') {
+            failed('فایل JavaScript پنل دریافت نشد. پوشه assets و index.html باید از یک بیلد و در ریشه همین ساب‌دامین منتشر شوند. Network مرورگر را بررسی کنید.');
+          } else if (event.message) {
+            failed('برنامه در شروع اجرا خطا داده است. اولین خطای قرمز Console را بدون رمز یا توکن برای پشتیبانی بفرستید.');
+          }
+        }, true);
+        window.setTimeout(function () {
+          failed('فایل‌های پنل هنوز اجرا نشده‌اند. صفحه را با Ctrl+Shift+R تازه‌سازی کنید؛ اگر حل نشد، مسیر assets، نوع MIME فایل‌های JS و اولین خطای Console را بررسی کنید.');
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

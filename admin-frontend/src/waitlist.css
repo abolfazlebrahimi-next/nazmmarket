@@ -15,7 +15,7 @@
   gap: 11px;
   min-width: 0;
   padding: 14px;
-  border: 1px solid #e2eae6;
+  border: 1px solid #e2e6ea;
   border-radius: 15px;
   background: linear-gradient(180deg, #fff, #fbfdfb);
   box-shadow: 0 6px 18px rgba(26, 45, 35, 0.035);
@@ -27,8 +27,8 @@
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: #e9f5ee;
-  color: #16865b;
+  background: #e9f0f5;
+  color: #0076c8;
 }
 .waitlist-stat-card > div {
   display: grid;
@@ -37,7 +37,7 @@
 }
 .waitlist-stat-title {
   overflow: hidden;
-  color: #6c7f75;
+  color: #6c767f;
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -71,12 +71,12 @@
 }
 .waitlist-auth-card h2 {
   margin: 0;
-  color: #263b30;
+  color: #26323b;
   font-size: 20px;
 }
 .waitlist-auth-copy {
   margin: 0 0 4px;
-  color: #75867d;
+  color: #757e86;
   font-size: 12px;
   line-height: 1.9;
 }
@@ -87,8 +87,8 @@
   width: 46px;
   height: 46px;
   border-radius: 15px;
-  background: #e9f5ee;
-  color: #16865b;
+  background: #e9f0f5;
+  color: #0076c8;
 }
 .waitlist-auth-card .naz-floating-field {
   text-align: right;
@@ -110,13 +110,13 @@
   margin: 0;
 }
 .waitlist-panel-head h2 span {
-  color: #72867c;
+  color: #727d86;
   font-size: 12px;
   font-weight: 500;
 }
 .waitlist-caption {
   margin-top: 5px;
-  color: #83938c;
+  color: #838c93;
   font-size: 11px;
 }
 .waitlist-actions {
@@ -152,7 +152,7 @@
   display: grid;
   gap: 5px;
   min-width: 0;
-  color: #6c7f75;
+  color: #6c767f;
   font-size: 11px;
 }
 .waitlist-filter select {
@@ -165,7 +165,7 @@
   align-items: center;
   gap: 7px;
   padding: 8px 16px 0;
-  color: #72867c;
+  color: #727d86;
   font-size: 11px;
 }
 .waitlist-error {
@@ -178,10 +178,10 @@
   gap: 10px;
   margin: 10px 16px 0;
   padding: 9px 12px;
-  border: 1px solid #ccebd9;
+  border: 1px solid #ccddeb;
   border-radius: 10px;
-  background: #f0fbf4;
-  color: #256443;
+  background: #f0f6fb;
+  color: #254864;
   font-size: 12px;
 }
 .waitlist-notice button {
@@ -208,7 +208,7 @@
   white-space: nowrap;
 }
 .waitlist-table th {
-  color: #72867c;
+  color: #727d86;
   font-size: 11px;
   font-weight: 600;
 }
@@ -224,7 +224,7 @@
   padding: 4px 9px;
   border-radius: 999px;
   background: #edf3ef;
-  color: #50675a;
+  color: #505d67;
   font-size: 11px;
 }
 .waitlist-role.role-customer {
@@ -236,23 +236,23 @@
   color: #946117;
 }
 .waitlist-role.role-courier {
-  background: #e9f7f3;
-  color: #14735b;
+  background: #e9f1f7;
+  color: #144873;
 }
 .waitlist-status {
   white-space: nowrap;
 }
 .waitlist-status.status-registered {
   background: #f2f4f3;
-  color: #64736b;
+  color: #646c73;
 }
 .waitlist-status.status-contacted {
   background: #fff5e8;
   color: #946117;
 }
 .waitlist-status.status-approved {
-  background: #e9f7ef;
-  color: #187447;
+  background: #e9f1f7;
+  color: #184b74;
 }
 .waitlist-status.status-rejected {
   background: #fff0ee;
@@ -263,15 +263,15 @@
 }
 .waitlist-view-button {
   padding: 5px 9px;
-  border: 1px solid #dfe9e3;
+  border: 1px solid #dfe4e9;
   border-radius: 8px;
   background: #fff;
-  color: #16865b;
+  color: #0076c8;
   font-size: 11px;
   cursor: pointer;
 }
 .waitlist-view-button:hover {
-  background: #f2faf5;
+  background: #f2f6fa;
 }
 .waitlist-initial-loading {
   display: flex;
@@ -279,7 +279,7 @@
   justify-content: center;
   gap: 8px;
   min-height: 110px;
-  color: #72867c;
+  color: #727d86;
   font-size: 12px;
 }
 .waitlist-empty {
@@ -287,12 +287,12 @@
   justify-items: center;
   gap: 6px;
   padding: 28px 16px;
-  color: #83938c;
+  color: #838c93;
   text-align: center;
 }
 .waitlist-empty h3 {
   margin: 4px 0 0;
-  color: #3b5145;
+  color: #3b4751;
   font-size: 14px;
 }
 .waitlist-empty p {
@@ -308,7 +308,7 @@
   gap: 9px;
 }
 .waitlist-pager b {
-  color: #63766c;
+  color: #636d76;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -326,18 +326,18 @@
 .waitlist-detail-grid > div {
   min-width: 0;
   padding: 12px;
-  border: 1px solid #e8efeb;
+  border: 1px solid #e8ecef;
   border-radius: 12px;
   background: #fbfdfb;
 }
 .waitlist-detail-grid dt {
   margin-bottom: 6px;
-  color: #819087;
+  color: #818990;
   font-size: 10px;
 }
 .waitlist-detail-grid dd {
   margin: 0;
-  color: #263b30;
+  color: #26323b;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -351,7 +351,7 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  color: #6c7f75;
+  color: #6c767f;
   font-size: 11px;
 }
 .waitlist-edit-grid input,
@@ -359,10 +359,10 @@
   width: 100%;
   min-width: 0;
   padding: 10px 11px;
-  border: 1px solid #dfe8e2;
+  border: 1px solid #dfe4e8;
   border-radius: 10px;
   background: #fff;
-  color: #263b30;
+  color: #26323b;
   font: inherit;
   font-size: 12px;
 }

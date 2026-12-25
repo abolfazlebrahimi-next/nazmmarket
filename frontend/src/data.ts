@@ -1,3 +1,4 @@
+import { addressInServiceArea } from "./utils/customerCoverage.mjs";
 import type { LucideIcon } from "lucide-react";
 import {
   Apple,
@@ -86,6 +87,7 @@ export type Store = {
   fee: number;
   area: string;
   tags: string[];
+  freeDeliveryMin?: number | null;
   offText?: string;
   gradient: string;
   initial: string;
@@ -134,7 +136,7 @@ export const discountCodes: DiscountCode[] = [];
 export type FirstOffer = {
   productId: number;
   storeId: number;
-  /** درصد تخفیفِ یک واحد، ۲۵ تا ۱۰۰. */
+  /** درصد تخفیفِ یک واحد، ۱۵ تا ۱۰۰. */
   percent: number;
   /** حداقل مبلغ سبد از همان فروشگاه تا تخفیف اعمال شود. */
   minBasket: number;
@@ -187,7 +189,7 @@ export const normText = (s: string) =>
     .toLowerCase();
 
 /**
- * True when every word of the query appears somewhere in the joined haystacks,
+ * True when any word of the query appears somewhere in the joined haystacks,
  * regardless of order — so «کوکا نوشابه» finds «نوشابه کوکاکولا» and a missing
  * field can never throw the match away.
  */
@@ -198,11 +200,12 @@ export function matchWords(
   const words = normText(q).split(" ").filter(Boolean);
   if (!words.length) return true;
   const hay = normText(haystacks.filter(Boolean).join(" "));
-  return words.every((w) => hay.includes(w));
+  return words.some((w) => hay.includes(w));
 }
 
 export type CartState = { storeId: number | null; items: Record<number, number> };
 export type User = {
+  createdAt?: string;
   id?: number;
   phone: string;
   firstName: string;
@@ -226,7 +229,12 @@ export type Order = {
   /** Part coming from the first-order offer. */
   firstOfferDiscount?: number;
   delivery?: number;
+  collectAtDoor?: number;
+  giftedShipping?: number;
   total: number;
+  walletContribution?: number;
+  customerVat?: number;
+  customerCommissionRate?: number;
   addressTitle: string;
   slot: string;
   payment?: "online" | "cash" | "wallet";
@@ -248,14 +256,14 @@ export type Address = {
   detail: string;
   phone: string;
   type: "home" | "work";
-  /** شهر/منطقه — «نظرآباد»، «آبیک»، «هشتگرد» یا خارج از محدوده. */
+  /** شهر/منطقه؛ مجاز بودن ارسال فقط از چندضلعی پوشش تعیین می‌شود. */
   city?: string;
   lat?: number;
   lng?: number;
 };
 
-/** محدودهٔ ارسال: فقط نظرآباد، آبیک و هشتگرد. */
-export const ZONE_CITIES = ["نظرآباد", "آبیک", "هشتگرد"];
+/** عنوان شهر؛ محدودهٔ واقعی از مختصات و چندضلعی مشترک محاسبه می‌شود. */
+export const ZONE_CITIES = ["نظرآباد"];
 export const PLATFORM_CITY = "نظرآباد";
 export const OTHER_CITY = "سایر شهرها";
 
@@ -266,10 +274,9 @@ export function cityOfAddress(a?: Address | null): string {
   return "";
 }
 
-/** نشانی بدون شهر/ناشناخته برای سازگاری قدیمی مجاز فرض می‌شود. */
+/** نشانی باید مختصات معتبر داخل محدودهٔ سرویس داشته باشد. */
 export function inDeliveryZone(a?: Address | null): boolean {
-  const c = cityOfAddress(a);
-  return !c || ZONE_CITIES.includes(c);
+  return addressInServiceArea(a);
 }
 
 export const discountOf = (p: Product) =>

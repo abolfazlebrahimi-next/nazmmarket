@@ -1,3 +1,5 @@
+import CustomerWallet from "./CustomerWallet";
+import FreeDeliveryGrant from "./FreeDeliveryGrant";
 import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
@@ -55,7 +57,9 @@ const query = ({
  * they spent and when they last bought. Search, filter and sort run on the
  * server so the list stays complete rather than only the first page.
  */
-export default function Customers({ api }: { api: Api }) {
+export default function Customers({ api, walletMode=false }: { api: Api; walletMode?:boolean }) {
+  const [walletUser,setWalletUser]=useState<{id:number;name:string}|null>(null);
+  const [giftUser,setGiftUser]=useState<{id:number;name:string}|null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -156,6 +160,7 @@ export default function Customers({ api }: { api: Api }) {
 
   return (
     <section className="panel directory">
+      <section className="panel"><h2>{walletMode?'مدیریت کیف پول مشتریان':'کیف پول مشتریان'}</h2><p>مشتری را با نام یا شماره پیدا کنید و «مدیریت موجودی» را بزنید؛ افزایش، کاهش و مشاهدهٔ گردش با ثبت دلیل انجام می‌شود.</p></section>
       <header className="panel-head">
         <h2>
           <Users size={17} /> فهرست مشتریان
@@ -249,11 +254,12 @@ export default function Customers({ api }: { api: Api }) {
         </p>
       )}
 
-      <div className="table-scroll">
+      {walletMode&&<div className="wallet-customer-cards">{rows.map(u=><article className="panel" key={u.id}><h3>{label(u)}</h3><p dir="ltr">{u.phone}</p><p>موجودی: <strong>{money(u.wallet)} تومان</strong></p><button type="button" className="primary" onClick={()=>setWalletUser({id:u.id,name:label(u)})}>افزایش / کاهش موجودی و گردش حساب</button></article>)}{!rows.length&&<p>{loading?'در حال دریافت مشتریان…':'مشتری‌ای با این مشخصات پیدا نشد.'}</p>}</div>}
+      {!walletMode&&<div className="table-scroll">
         <table>
           <thead>
             <tr>
-              <th>مشتری</th>
+              <th>مشتری</th><th>ارسال رایگان</th>
               <th>موبایل</th>
               <th>سفارش‌ها</th>
               <th>مبلغ خرید</th>
@@ -261,7 +267,7 @@ export default function Customers({ api }: { api: Api }) {
               <th>آخرین سفارش</th>
               <th>عضویت</th>
               <th>موجودی کیف‌پول</th>
-              <th>وضعیت</th>
+              <th>حضور (۵ دقیقهٔ اخیر)</th><th>آخرین ورود</th><th>آخرین فعالیت</th>
             </tr>
           </thead>
           <tbody>
@@ -271,6 +277,7 @@ export default function Customers({ api }: { api: Api }) {
                   <b>{label(u)}</b>
                   <small>شناسه {toPersianDigits(u.id)}</small>
                 </td>
+                <td><button type="button" onClick={()=>setGiftUser({id:u.id,name:label(u)})}>هدیهٔ ارسال رایگان</button></td>
                 <td dir="ltr" className="mono">
                   {u.phone}
                 </td>
@@ -300,12 +307,14 @@ export default function Customers({ api }: { api: Api }) {
                   )}
                 </td>
                 <td className="date-cell">{formatJalaliDay(u.created_at)}</td>
-                <td>{Number(u.wallet ?? 0) > 0 ? `${money(u.wallet)} تومان` : "—"}</td>
+                <td><strong>{money(u.wallet)} تومان</strong><button className="primary" type="button" onClick={()=>setWalletUser({id:u.id,name:label(u)})}>مدیریت موجودی</button></td>
                 <td>
                   <span className={`badge ${u.active ? "approved" : "pending"}`}>
-                    {u.active ? "فعال" : "غیرفعال"}
+                    {u.active ? "آنلاین" : "آفلاین"}
                   </span>
                 </td>
+                <td>{u.last_login_at ? formatJalali(u.last_login_at) : "ثبت نشده"}</td>
+                <td>{u.last_seen_at ? formatJalali(u.last_seen_at) : "ثبت نشده"}</td>
               </tr>
             ))}
           </tbody>
@@ -318,7 +327,7 @@ export default function Customers({ api }: { api: Api }) {
           </div>
         )}
         {loading && !rows.length && <p className="loading">در حال بارگذاری…</p>}
-      </div>
+      </div>}
 
       {pages > 1 && (
         <footer className="pager">
@@ -337,12 +346,14 @@ export default function Customers({ api }: { api: Api }) {
         </footer>
       )}
       <p className="definition">
-        «فعال» یعنی کاربر در ۳۰ روز اخیر وارد شده است. مبلغ خرید، جمع سبد
+        «آنلاین» یعنی کاربر در ۵ دقیقهٔ اخیر فعالیت احرازشده داشته است. مبلغ خرید، جمع سبد
         سفارش‌های تکمیل‌شده است و هزینهٔ ارسال هم در آن محاسبه می‌شود.
         «کدهای مصرفی» هر دو خانوادهٔ کد (فروشگاه و سراسری) را می‌شمارد؛ مبلغ آن،
         جمع تخفیفی است که روی سفارش همان مشتری اعمال شده و با لغو سفارش به صفر
         بازمی‌گردد.
       </p>
+      {walletUser&&<CustomerWallet api={api} user={walletUser} onClose={()=>setWalletUser(null)} onUpdated={wallet=>setRows(current=>current.map(u=>u.id===walletUser.id?{...u,wallet}:u))}/>}
+      {giftUser&&<FreeDeliveryGrant api={api} user={giftUser} onClose={()=>setGiftUser(null)}/>}
     </section>
   );
 }

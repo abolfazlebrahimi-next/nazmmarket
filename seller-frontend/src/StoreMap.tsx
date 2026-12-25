@@ -1,3 +1,4 @@
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -15,7 +16,8 @@ export default function StoreMap({
     marker = useRef<L.CircleMarker | null>(null),
     pick = useRef(onPick);
   pick.current = onPick;
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const [rtlError,setRtlError]=useState('');
   useEffect(() => {
     if (!host.current) return;
     const m = L.map(host.current).setView(
@@ -23,18 +25,10 @@ export default function StoreMap({
       14,
     );
     map.current = m;
-    const layer = L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { maxZoom: 19, attribution: "&copy; OpenStreetMap" },
-    ).addTo(m);
-    let errors = 0;
-    layer.on("tileload", () => setError(false));
-    layer.on("tileerror", () => {
-      errors++;
-      if (errors === 3)
-        layer.setUrl("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png");
-      if (errors >= 6) setError(true);
-    });
+    const layer = parsimapLayer().addTo(m);
+    layer.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
+    layer.on('tileload',()=>setError(''));
+    layer.on('tileerror',event=>setError((event as L.LeafletEvent & {reason?:string}).reason||'نقشه بارگذاری نشد.'));
     m.on("click", (e) =>
       pick.current(e.latlng.lat.toFixed(6), e.latlng.lng.toFixed(6)),
     );
@@ -54,7 +48,7 @@ export default function StoreMap({
     if (!marker.current)
       marker.current = L.circleMarker(p, {
         radius: 10,
-        color: "#16865b",
+        color: "#0076c8",
         fillOpacity: 0.8,
       }).addTo(map.current);
     else marker.current.setLatLng(p);
@@ -73,10 +67,9 @@ export default function StoreMap({
           zIndex: 0,
         }}
       />
-      {error && (
+      {(error||rtlError) && (
         <p className="map-error">
-          سرویس نقشه در شبکه شما در دسترس نیست. مختصات را دستی وارد کنید یا از
-          دکمه موقعیت من استفاده کنید.
+          {error||rtlError}
         </p>
       )}
     </div>

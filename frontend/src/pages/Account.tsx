@@ -1,8 +1,12 @@
+import {rawNumber,formatNumber} from "../../../shared/numberFormat.mjs";
+import {requestId as newRequestId} from "../../../shared/financialRequestId";
+import { openOnlineSupport } from "../../../shared/goftino";
+import { SUPPORT_PHONES } from "../support";
 import { useEffect, useState } from "react";
 import {
   Check,
-  Copy,
-  Gift,
+  Plus,
+  Minus,
   Headphones,
   Heart,
   Info,
@@ -15,7 +19,6 @@ import {
   ShieldCheck,
   TicketPercent,
   UserRound,
-  Users,
   Wallet,
 } from "lucide-react";
 import { Empty, pd, ScreenHeader, Sheet } from "../components/ui";
@@ -36,8 +39,8 @@ import { formatJalaliDay } from "../../../shared/persianDate";
 export function AccountView({ c }: { c: AppCtx }) {
   const fullName = [c.user?.firstName, c.user?.lastName]
     .filter(Boolean)
-    .join(" ");
-  const name = fullName || (c.isGuest ? "کاربر مهمان" : "کاربر ناز");
+    .join(" ").trim();
+  const name = fullName || (c.isGuest ? "کاربر مهمان" : "بدون نام");
   const phone = c.user?.phone ? pd(c.user.phone) : "بدون شماره";
 
   const rows: {
@@ -62,14 +65,6 @@ export function AccountView({ c }: { c: AppCtx }) {
       pill: "ویرایش",
       pillCls: "bg-[#f4f3f0] text-ink",
       sheet: "profile",
-    },
-    {
-      icon: Users,
-      label: "دعوت دوستان",
-      desc: "اشتراک‌گذاری کد و لینک دعوت",
-      pill: "دعوت",
-      pillCls: "bg-brand-soft text-brand-dark",
-      sheet: "invite",
     },
     {
       icon: Wallet,
@@ -209,130 +204,11 @@ export function AccountView({ c }: { c: AppCtx }) {
 }
 
 export function AccountSheetHost({ c }: { c: AppCtx }) {
-  const [shareFallback, setShareFallback] = useState(false);
   const sheet = c.sheet;
   if (!sheet) return null;
   const close = () => c.setSheet(null);
-  const copy = (t: string) => {
-    try {
-      navigator.clipboard?.writeText(t);
-    } catch {
-      /* ignore */
-    }
-    c.toast("کپی شد");
-  };
-  const referralCode = c.user?.id
-    ? `NAZ-${c.user.id}`
-    : c.user?.phone
-      ? `NAZ-${c.user.phone}`
-      : "NAZ-NAZARABAD";
-  const referralLink = `${window.location.origin}/?ref=${encodeURIComponent(referralCode)}`;
-  const referralMessage = `با لینک من از نظرآباد شاپ خرید کن؛ کد دعوت ${referralCode}: ${referralLink}`;
-  const shareReferral = async () => {
-    const shareApi = navigator as Navigator & {
-      share?: (data: {
-        title?: string;
-        text?: string;
-        url?: string;
-      }) => Promise<void>;
-    };
-    try {
-      if (shareApi.share && window.isSecureContext) {
-        await shareApi.share({
-          title: "دعوت به نظرآباد شاپ",
-          text: referralMessage,
-          url: referralLink,
-        });
-        setShareFallback(false);
-      } else {
-        setShareFallback(true);
-      }
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === "AbortError"))
-        setShareFallback(true);
-    }
-  };
-
+  if(/^wallet:\d+$/.test(sheet))return <WalletSheet key={sheet} c={c} close={close} initialAmount={Number(sheet.split(':')[1])} checkout />;
   switch (sheet) {
-    case "invite":
-      return (
-        <Sheet title="دعوت دوستان" onClose={close}>
-          <div className="rounded-3xl bg-gradient-to-l from-[#eaf4ee] to-[#f5f8f5] p-5 text-center">
-            <Gift className="mx-auto h-10 w-10 text-brand" />
-            <p className="mt-3 text-[14px] font-black text-ink">
-              با هر دعوت موفق، هر دو نفر تخفیف می‌گیرید!
-            </p>
-            <p className="mx-auto mt-1.5 max-w-64 text-[11px] font-medium leading-5 text-muted">
-              کد دعوت خود را برای دوستانتان در نظرآباد بفرستید؛ بعد از اولین
-              خرید آن‌ها، کد تخفیف به حساب شما اضافه می‌شود.
-            </p>
-            <div className="mx-auto mt-4 flex max-w-72 items-center gap-2 rounded-2xl bg-white p-2 shadow-sm">
-              <span
-                dir="ltr"
-                className="flex-1 text-[12px] font-black tracking-wider text-ink"
-              >
-                {referralCode}
-              </span>
-              <button
-                type="button"
-                onClick={() => copy(referralCode)}
-                className="flex items-center gap-1 rounded-xl bg-brand-soft px-3 py-2 text-[11px] font-black text-brand-dark"
-              >
-                <Copy className="h-3.5 w-3.5" /> کپی کد
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => copy(referralLink)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 py-3 text-[11px] font-bold text-ink"
-            >
-              <Copy className="h-4 w-4" /> کپی لینک دعوت
-            </button>
-            <button
-              type="button"
-              onClick={shareReferral}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 text-[11px] font-black text-white"
-            >
-              <Users className="h-4 w-4" /> اشتراک‌گذاری
-            </button>
-          </div>
-          {shareFallback && (
-            <div className="mt-3 rounded-2xl border border-line bg-[#f8faf8] p-3">
-              <p className="mb-2 text-[10px] font-bold text-muted">
-                ارسال با یکی از برنامه‌ها
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  {
-                    label: "واتساپ",
-                    href: `https://wa.me/?text=${encodeURIComponent(referralMessage)}`,
-                  },
-                  {
-                    label: "تلگرام",
-                    href: `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(`کد دعوت من ${referralCode}`)}`,
-                  },
-                  {
-                    label: "پیامک",
-                    href: `sms:?body=${encodeURIComponent(referralMessage)}`,
-                  },
-                ].map((app) => (
-                  <a
-                    key={app.label}
-                    href={app.href}
-                    target={app.label === "پیامک" ? undefined : "_blank"}
-                    rel="noreferrer"
-                    className="rounded-xl bg-white px-2 py-2.5 text-center text-[11px] font-black text-brand-dark shadow-sm"
-                  >
-                    {app.label}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </Sheet>
-      );
     case "wallet":
       return <WalletSheet c={c} close={close} />;
     case "support":
@@ -347,7 +223,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
               برای ارتباط مستقیم با پشتیبانی با یکی از شماره‌های زیر تماس
               بگیرید:
             </p>
-            {["09935377426", "09905312639"].map((number) => (
+            {SUPPORT_PHONES.map((number) => (
               <a
                 key={number}
                 href={`tel:${number}`}
@@ -363,7 +239,7 @@ export function AccountSheetHost({ c }: { c: AppCtx }) {
             <button
               type="button"
               onClick={() =>
-                c.toast("گفت‌وگوی آنلاین با اتصال بک‌اند فعال می‌شود")
+                openOnlineSupport()
               }
               className="flex w-full items-center gap-3 rounded-2xl border border-line p-3.5 text-ink"
             >
@@ -586,7 +462,7 @@ export function AccountDetailPage({
                       {o.storeName}
                     </p>
                     <p className="mt-1 text-[10px] font-medium text-muted">
-                      سفارش ناز-{pd(o.id.replace("NM-", ""))} · {o.time}
+                      سفارش {pd(o.id.replace("NM-", ""))} · {o.time}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-[#f4f3f0] px-2 py-1 text-[9px] font-bold text-muted">
@@ -621,8 +497,14 @@ export function AccountDetailPage({
 }
 
 /* ---------------- wallet ---------------- */
-function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
+function WalletSheet({ c, close, initialAmount=0,checkout=false }: { c: AppCtx; close: () => void; initialAmount?:number; checkout?:boolean }) {
   const [tx, setTx] = useState<WalletTx[] | null>(null);
+  const [amount,setAmount]=useState(initialAmount?String(Math.max(1000,initialAmount)):''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const [requestId,setRequestId]=useState(()=>newRequestId('WT'));
+  const [topups,setTopups]=useState<{id:string;amount_rial:number;settled_at:string|null;created_at:string}[]>([]);
+  useEffect(()=>{void api.wallet.topUps().then(r=>setTopups(r.rows)).catch(()=>setMessage('دریافت سوابق شارژ انجام نشد.'));},[]);
+  const start=async(resumeAmount=Number(amount),resumeId=requestId)=>{setBusy(true);setMessage('');try{const r=await api.wallet.topUp(resumeAmount,resumeId);if(checkout){try{sessionStorage.setItem('naz-wallet-return',r.id);sessionStorage.setItem('naz-wallet-delivery',c.orderDeliveryMode);sessionStorage.setItem('naz-wallet-door',String(c.deliveryPayAtDoor));}catch{/* checkout can still be resumed manually */}}window.location.assign(r.checkoutUrl);}catch(e){setMessage(e instanceof Error?e.message:'شروع پرداخت انجام نشد.');}finally{setBusy(false);}};
+
   useEffect(() => {
     let alive = true;
     api.wallet
@@ -633,27 +515,32 @@ function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
         c.setWallet(res.wallet);
       })
       .catch(() => {
-        if (alive) setTx([]);
+        if (alive) {setTx([]);setMessage("دریافت گردش کیف پول انجام نشد؛ دوباره باز کنید.");}
       });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const updateAmount=(value:number)=>{setAmount(value>0?String(Math.min(200000000,value)):'');setRequestId(newRequestId('WT'));};
   return (
-    <Sheet title="کیف پول نظرآباد شاپ" onClose={close}>
-      <div className="rounded-3xl bg-ink p-5 text-white">
-        <p className="text-[11px] font-bold text-white/55">موجودی ثبت‌شده</p>
-        <p className="mt-1 text-[24px] font-black">{faNum(c.wallet)} تومان</p>
-      </div>
-      <p className="mt-4 rounded-2xl bg-[#f4f3f0] p-3 text-[11px] font-medium leading-5 text-muted">
-        مبلغ سفارش‌هایی که فروشگاه لغو کند به کیف پول شما بازگردانده می‌شود و
-        تا وقتی با آن خرید نکنید، همین‌جا می‌ماند. از موجودی کیف پول می‌توانید
-        هنگام ثبت سفارش استفاده کنید. افزایش اعتبار تا زمان اتصال درگاه پرداخت
-        غیرفعال است.
-      </p>
-      <div className="mt-4">
-        <p className="text-[11px] font-black text-ink">گردش کیف پول</p>
+    <Sheet title="افزایش موجودی" onClose={close} className="wallet-sheet">
+      <div className="wallet-balance-row"><span>موجودی فعلی</span><strong>{faNum(c.wallet)} <small>تومان</small></strong></div>
+      <div className="wallet-charge-content">
+        {checkout&&<p className="wallet-deficit">برای تکمیل خرید، <strong>{faNum(initialAmount)} تومان</strong> کسری دارید. پس از شارژ، خرید را تأیید کنید.</p>}
+        <div className="wallet-presets" aria-label="مبالغ پیشنهادی شارژ">{[100000,200000,500000].map(value=><button type="button" key={value} disabled={busy} onClick={()=>updateAmount((Number(amount)||0)+value)}><span>+ {faNum(value)}</span><small>تومان</small></button>)}</div>
+        <div className="wallet-amount-control">
+          <button type="button" className="wallet-step wallet-step-plus" aria-label="افزایش مبلغ به اندازه صد هزار تومان" disabled={busy||Number(amount)>=200000000} onClick={()=>updateAmount((Number(amount)||0)+100000)}><Plus size={26}/></button>
+          <label className="wallet-amount-label"><span className="sr-only">مبلغ شارژ — تومان</span><input aria-label="مبلغ شارژ به تومان" autoComplete="off" type="text" inputMode="numeric" dir="ltr" value={amount?formatNumber(amount):''} disabled={busy} onChange={e=>{const digits=rawNumber(e.target.value).replace(/[^0-9]/g,'').slice(0,9);setAmount(digits);setRequestId(newRequestId('WT'));}} placeholder="سایر مبالغ"/>{amount&&<span className="wallet-amount-unit">تومان</span>}</label>
+          <button type="button" className="wallet-step" aria-label="کاهش مبلغ به اندازه صد هزار تومان" disabled={busy||!Number(amount)} onClick={()=>updateAmount(Math.max(0,Number(amount)-100000))}><Minus size={26}/></button>
+        </div>
+        <p className="wallet-limit">مبالغ به تومان · حداقل ۱٬۰۰۰ و حداکثر ۲۰۰٬۰۰۰٬۰۰۰ تومان</p>
+        {message&&<p role="status" className="wallet-charge-message">{message}</p>}
+        <button type="button" disabled={busy||Number(amount)<1000||Number(amount)>200000000} onClick={()=>void start()} className="wallet-charge-submit">{busy?<><LoaderCircle className="animate-spin" size={20}/>در حال اتصال…</>:'شارژ حساب'}</button>
+        {checkout&&c.wallet>=c.payable&&<button type="button" className="wallet-back-checkout" onClick={close}>بازگشت به تأیید خرید با کیف پول</button>}
+        <details className="wallet-history"><summary><ReceiptText size={16}/>سوابق شارژ و گردش کیف پول</summary><div className="wallet-history-content">
+        {topups.map(t=><div key={t.id} className="rounded-xl border p-3 text-xs">شارژ {faNum(Number(t.amount_rial)/10)} تومان · {new Date(t.created_at).toLocaleString('fa-IR')} · {!t.settled_at&&<button disabled={busy} onClick={()=>void start(Number(t.amount_rial)/10,t.id)}>ادامه پرداخت · </button>}{t.settled_at?'تأیید شده':<button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await api.wallet.verifyTopUp(t.id);c.setWallet(r.wallet);setMessage(r.paid?'شارژ تأیید شد.':'هنوز پرداخت تأیید نشده است.');const updated=await api.wallet.topUps();setTopups(updated.rows);const movements=await api.wallet.get();setTx(movements.tx);}catch(e){setMessage(e instanceof Error?e.message:'بررسی انجام نشد.');}finally{setBusy(false);}}}>بررسی وضعیت پرداخت</button>}</div>)}
+        <h4 className="mt-4 mb-2 text-xs font-bold">گردش کیف پول</h4>
         {tx === null ? (
           <p className="mt-2 text-[11px] text-muted">در حال دریافت…</p>
         ) : tx.length ? (
@@ -692,6 +579,7 @@ function WalletSheet({ c, close }: { c: AppCtx; close: () => void }) {
             هنوز گردشی در کیف پول شما ثبت نشده است.
           </p>
         )}
+        </div></details>
       </div>
     </Sheet>
   );
@@ -763,7 +651,7 @@ function ProfileSheet({ c, close }: { c: AppCtx; close: () => void }) {
               setFirst(e.target.value);
               setError("");
             }}
-            placeholder="مثلاً سارا"
+            placeholder="نام شما"
             aria-label="نام"
             className="w-full rounded-2xl border border-line px-4 py-3 text-[13px] font-bold outline-none transition focus:border-brand"
           />
@@ -776,7 +664,7 @@ function ProfileSheet({ c, close }: { c: AppCtx; close: () => void }) {
               setLast(e.target.value);
               setError("");
             }}
-            placeholder="مثلاً محمدی"
+            placeholder="نام خانوادگی شما"
             aria-label="نام خانوادگی"
             className="w-full rounded-2xl border border-line px-4 py-3 text-[13px] font-bold outline-none transition focus:border-brand"
           />

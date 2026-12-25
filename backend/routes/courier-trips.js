@@ -1,3 +1,6 @@
+import { courierLedgerAmount } from "../delivery-collection.js";
+import {activityStart} from "../activity-fees.js";
+import { commissionRate } from "../../shared/commission.mjs";
 import { notifyCourier } from "../courier-notifications.js";
 import { Router } from "express";
 import { db, mapOrder } from "../db.js";
@@ -36,9 +39,8 @@ router.post("/orders/:id/claim", async (req, res) => {
         );
       // پذیرش سفارش نباید به کلید فعالیت وابسته باشد؛ با پذیرش، سفیر آنلاین می‌شود.
       if (!c?.active || c.verification_status !== "approved") return false;
-      // پیک‌های پلتفرم فقط سفارش‌های نظرآباد را برمی‌دارند؛
-      // نه فاصله (کیلومتر) مهم است نه تازگی موقعیت.
-      if (o.address_city && o.address_city !== "نظرآباد") return false;
+      // Accepted courier orders are not filtered by the typed city label.
+
       if (
         Number(o.status) !== 3 ||
         o.delivery_mode !== "courier" ||
@@ -62,6 +64,7 @@ router.post("/orders/:id/claim", async (req, res) => {
       await tx.run("UPDATE courier_accounts SET online=1 WHERE id=?", [
         req.courier.id,
       ]);
+      await tx.run("UPDATE orders SET courier_commission_rate=? WHERE id=?", [commissionRate(await activityStart(tx,"courier",c.id)), o.id]);
       await tx.run(
         "INSERT INTO order_deliveries (order_id,courier_id,claimed_at,trip_status) VALUES (?,?,?,'accepted')",
         [o.id, req.courier.id, new Date().toISOString()],
@@ -200,7 +203,7 @@ router.post("/orders/:id/complete", async (req, res) => {
     );
     await tx.run(
       "INSERT INTO courier_ledger (courier_id,order_id,amount,gross_amount,commission_amount,created_at) VALUES (?,?,?,?,?,?)",
-      [req.courier.id, o.id, gross - commission, gross, commission, now],
+      [req.courier.id, o.id, courierLedgerAmount(o, gross, commission), gross, commission, now],
     );
     await event(tx, o.id, req.courier.id, "completed");
     await recordOrderEvent(tx, o.id, 5, "courier", req.courier.id);

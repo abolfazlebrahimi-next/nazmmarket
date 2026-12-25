@@ -1,3 +1,10 @@
+import {unbindNotificationSession} from "../notifications-service.js";
+import {ensureSellerDeliveryProof,verifySellerDeliveryProof} from "../seller-delivery-proof.js";
+import {addressInServiceArea as insideNazarabad} from "../../shared/serviceArea.mjs";
+import {sellerDeliveryFee} from "../seller-delivery-fee.js";
+import {consumePanelSignup} from "../panel-signup.js";
+import {sellerWallet} from "../seller-wallet.js";
+import {normalizeIban,validIban} from "../bank-account.js";
 import { dispatchStatus } from "../dispatch-status.js";
 import { promoDateBound, releasePromo } from "../promos.js";
 import { sellerPrice } from "../product-rules.js";
@@ -87,8 +94,8 @@ const parseItems = (v) => {
   }
 };
 
-async function sellerStore(sellerId, tx = db) {
-  return tx.get("SELECT * FROM stores WHERE seller_id = ? LIMIT 1", [sellerId]);
+async function sellerStore(sellerId, storeId, tx = db) {
+  return storeId ? tx.get("SELECT * FROM stores WHERE seller_id=? AND id=?",[sellerId,storeId]) : tx.get("SELECT * FROM stores WHERE seller_id = ? ORDER BY id LIMIT 1", [sellerId]);
 }
 function sellerPayload(account, store) {
   return {
@@ -198,6 +205,7 @@ async function registerSeller(req, res, next) {
     const createdAt = new Date().toISOString();
     const sessionToken = crypto.randomBytes(32).toString("hex");
     const result = await db.transaction(async (tx) => {
+      if(!await consumePanelSignup(tx,body.signupToken,phone,"seller"))throw Object.assign(new Error("مهلت تکمیل ثبت‌نام گذشته است؛ دوباره با رمز عبور یا کد وارد شوید."),{status:401,code:"signup_verification_required"});
       const sellerResult = await tx.run(
         "INSERT INTO seller_accounts (phone, password_hash, owner_name, national_id_enc, iban_enc, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         [
@@ -259,6 +267,7 @@ async function registerSeller(req, res, next) {
       );
     if (error?.code === "seller_encryption_not_configured")
       return fail(res, 503, error.code, error.message);
+    if(error.status)return fail(res,error.status,error.code,error.message);
     next(error);
   }
 }
@@ -293,19 +302,41 @@ router.post("/auth/login", loginThrottle, async (req, res) => {
   res.json({ token, seller: sellerPayload(account, store) });
 });
 router.post("/auth/logout", requireSellerAuth, async (req, res) => {
-  await db.run("DELETE FROM seller_sessions WHERE token = ?", [
-    req.sellerToken,
-  ]);
+  await unbindNotificationSession(req.sellerToken,"seller");
   res.json({ ok: true });
 });
 router.get("/auth/me", requireSellerAuth, async (req, res) => {
   const account = await db.get("SELECT * FROM seller_accounts WHERE id = ?", [
     req.seller.id,
   ]);
-  res.json(responseFor(account, await sellerStore(req.seller.id)));
+  res.json(responseFor(account, await sellerStore(req.seller.id,req.seller.storeId)));
 });
 
 router.use(requireSellerAuth);
+router.get("/stores",async(req,res)=>res.json({stores:(await db.all("SELECT * FROM stores WHERE seller_id=? ORDER BY id",[req.seller.id])).map(mapStore)}));
+router.post("/stores",async(req,res)=>{
+  const b=req.body||{},name=text(b.name,255),address=text(b.address,500),category=text(b.category,40);
+  if(!name||!address||!storeCategories.has(category))return fail(res,400,"invalid_store","نام، دسته و نشانی فروشگاه را کامل وارد کنید.");
+  const result=await db.transaction(async tx=>{
+    await tx.get("SELECT id FROM seller_accounts WHERE id=? FOR UPDATE",[req.seller.id]);
+    const count=await tx.get("SELECT COUNT(*) n FROM stores WHERE seller_id=?",[req.seller.id]);
+    if(Number(count.n)>=20)throw Object.assign(new Error("حداکثر ۲۰ فروشگاه قابل ثبت است."),{status:400});
+    const id=await allocateId(tx,"store");
+    await tx.run("INSERT INTO stores (id,name,type,category,seller_id,address,area,tags,initial,is_active,is_open,min_basket) VALUES (?,?,?,?,?,?,?,'[]',?,0,0,100000)",[id,name,category==="hypermarket"?"hypermarket":"supermarket",category,req.seller.id,address,address.slice(0,180),name.slice(0,1)]);
+    return tx.get("SELECT * FROM stores WHERE id=?",[id]);
+  });res.status(201).json({store:mapStore(result)});
+});
+// Scope ID-based mutations too; ownership alone is insufficient after switching stores.
+router.use(async(req,res,next)=>{
+  const match=req.path.match(/^\/(products|promotions)\/(\d+)$/);
+  if(!match)return next();
+  const store=await sellerStore(req.seller.id,req.seller.storeId);
+  const table=match[1]==="products"?"products":"seller_promos";
+  const owned=await db.get(`SELECT id FROM ${table} WHERE id=? AND seller_id=? AND store_id=?`,[Number(match[2]),req.seller.id,store?.id??0]);
+  if(!owned)return fail(res,404,"not_found","این مورد در فروشگاه انتخاب‌شده پیدا نشد.");
+  next();
+});
+
 /** اطلاعات حساب فروشنده: شبا/کارت برای مالک قابل مشاهده و تغییر است. */
 router.get("/account", async (req, res) => {
   const account = await db.get("SELECT * FROM seller_accounts WHERE id = ?", [
@@ -313,7 +344,7 @@ router.get("/account", async (req, res) => {
   ]);
   const [earnings, ledger] = await Promise.all([
     db.get(
-      "SELECT COALESCE(SUM(amount),0) AS deliveryEarnings, COUNT(*) AS deliveryCount FROM seller_ledger WHERE seller_id=? AND kind='delivery_fee'",
+      "SELECT COALESCE(SUM(l.amount),0) AS deliveryEarnings, COUNT(*) AS deliveryCount FROM seller_ledger l JOIN orders o ON o.id COLLATE utf8mb4_unicode_ci=l.order_id COLLATE utf8mb4_unicode_ci WHERE l.seller_id=? AND l.kind='delivery_fee' AND o.delivery_mode='seller' AND o.status=5 AND o.payment_status='paid'",
       [req.seller.id],
     ),
     db.all(
@@ -330,7 +361,25 @@ router.get("/account", async (req, res) => {
     deliveryEarnings: Number(earnings?.deliveryEarnings ?? 0),
     deliveryCount: Number(earnings?.deliveryCount ?? 0),
     ledger,
+    wallet: await sellerWallet(req.seller.id),
+    withdrawals: await db.all("SELECT * FROM seller_withdrawals WHERE seller_id=? ORDER BY id DESC LIMIT 100",[req.seller.id]),
   });
+});
+router.post("/withdrawals", async (req,res)=>{
+  const amount=Number(req.body.amount),iban=normalizeIban(req.body.iban);
+  if(!Number.isSafeInteger(amount)||amount<50000||!validIban(iban))return fail(res,400,"invalid_withdrawal","حداقل برداشت ۵۰ هزار تومان و شبای معتبر الزامی است.");
+  const ok=await db.transaction(async tx=>{
+    const owner=await tx.get("SELECT active FROM seller_accounts WHERE id=? FOR UPDATE",[req.seller.id]);
+    const store=await tx.get("SELECT is_active FROM stores WHERE seller_id=? AND is_active=1 LIMIT 1",[req.seller.id]);
+    if(!owner?.active) return "account_inactive";
+    if(!store?.is_active) return "store_unapproved";
+    const wallet=await sellerWallet(req.seller.id,tx);
+    if(amount>wallet.available)return "insufficient";
+    await tx.run("INSERT INTO seller_withdrawals (seller_id,amount,iban,status,created_at) VALUES (?,?,?,'pending',?)",[req.seller.id,amount,iban,new Date().toISOString()]);
+    return true;
+  });
+  if(ok!==true)return fail(res,409,"withdrawal_unavailable",ok==="store_unapproved"?"برای برداشت، فروشگاه باید توسط مدیریت تأیید شود.":ok==="account_inactive"?"حساب فروشنده فعال نیست؛ با پشتیبانی تماس بگیرید.":"مبلغ درخواستی بیشتر از موجودی قابل برداشت است؛ فروش‌های تکمیل‌شده و برداشت‌های در انتظار را بررسی کنید.");
+  res.status(201).json({ok:true});
 });
 router.patch("/account", async (req, res) => {
   const sets = [];
@@ -366,17 +415,15 @@ router.patch("/account", async (req, res) => {
   res.json({ ok: true });
 });
 router.get("/dashboard", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store)
     return fail(res, 404, "store_missing", "پروفایل فروشگاه ثبت نشده است.");
   const [productCount, activeProducts, pendingOrders, allOrders, sales] =
     await Promise.all([
-      db.get("SELECT COUNT(*) AS n FROM products WHERE seller_id = ?", [
-        req.seller.id,
-      ]),
+      db.get("SELECT COUNT(*) AS n FROM products WHERE seller_id = ? AND store_id=?", [req.seller.id,store.id]),
       db.get(
-        "SELECT COUNT(*) AS n FROM products WHERE seller_id = ? AND active = 1",
-        [req.seller.id],
+        "SELECT COUNT(*) AS n FROM products WHERE seller_id = ? AND store_id=? AND active = 1",
+        [req.seller.id,store.id],
       ),
       db.get(
         "SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status IN (1,2)",
@@ -384,7 +431,7 @@ router.get("/dashboard", async (req, res) => {
       ),
       db.get("SELECT COUNT(*) AS n FROM orders WHERE store_id = ?", [store.id]),
       db.get(
-        "SELECT COALESCE(SUM(total), 0) AS n FROM orders WHERE store_id = ? AND status = 5",
+        "SELECT COALESCE(SUM(LEAST(seller_net_amount,GREATEST(0,subtotal-COALESCE(seller_discount,0)))), 0) AS n FROM orders WHERE store_id = ? AND status = 5 AND payment_status='paid'",
         [store.id],
       ),
     ]);
@@ -400,14 +447,14 @@ router.get("/dashboard", async (req, res) => {
   });
 });
 router.get("/store", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   res.json({ store: mapStore(store) });
 });
 /* ثبت فقط موقعیت فروشگاه — بدون نیاز به پر بودن بقیهٔ فرم؛
    برای دکمهٔ «ثبت موقعیت» و «انتخاب روی نقشه». */
 router.patch("/store/location", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const lat = Number((req.body ?? {}).lat),
     lng = Number((req.body ?? {}).lng);
@@ -430,7 +477,7 @@ router.patch("/store/location", async (req, res) => {
    جدیدی به فروشگاه نمی‌رسد و در واگذاری خودکار سفارش‌های بی‌پاسخ هم نادیده
    گرفته می‌شود. */
 router.patch("/store/open", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const open = Boolean((req.body ?? {}).open);
   await db.run("UPDATE stores SET is_open=? WHERE id=? AND seller_id=?", [
@@ -438,13 +485,13 @@ router.patch("/store/open", async (req, res) => {
     store.id,
     req.seller.id,
   ]);
-  const updated = await sellerStore(req.seller.id);
+  const updated = await sellerStore(req.seller.id,req.seller.storeId);
   res.json({ store: mapStore(updated) });
 });
-/* پیکربندی «خرید اول» فروشگاه: چند کالا، درصد تخفیف (۲۵٪ به بالا) و حداقل
+/* پیکربندی «خرید اول» فروشگاه: چند کالا، درصد تخفیف (۱۵٪ به بالا) و حداقل
    مبلغ سبد. مشتری فقط یکی از این کالاها را با تخفیف انتخاب می‌کند. */
 router.get("/first-offer", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const offer = await db.get(
     "SELECT * FROM store_first_offers WHERE store_id=?",
@@ -452,7 +499,7 @@ router.get("/first-offer", async (req, res) => {
   );
   const rows = offer
     ? await db.all(
-        "SELECT product_id FROM store_first_offer_products WHERE offer_id=?",
+        "SELECT product_id,percent FROM store_first_offer_products WHERE offer_id=?",
         [offer.id],
       )
     : [];
@@ -463,12 +510,21 @@ router.get("/first-offer", async (req, res) => {
           minBasket: Number(offer.min_basket),
           active: Boolean(offer.active),
           productIds: rows.map((r) => Number(r.product_id)),
+          productPercents: Object.fromEntries(rows.map(r=>[r.product_id,Number(r.percent ?? offer.percent)])),
         }
       : null,
   });
 });
+router.put("/free-delivery", async (req,res) => {
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
+  if(!store)return fail(res,404,"store_missing","فروشگاه پیدا نشد.");
+  const value = req.body?.enabled ? Number(req.body.minBasket) : null;
+  if(value!==null && (!Number.isSafeInteger(value)||value<=0))return fail(res,400,"invalid_min_basket","حداقل خرید معتبر وارد کنید.");
+  await db.run("UPDATE stores SET free_delivery_min=? WHERE id=? AND seller_id=?",[value,store.id,req.seller.id]);
+  res.json({store:mapStore({...store,free_delivery_min:value})});
+});
 router.put("/first-offer", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const b = req.body ?? {};
   const percent = Math.floor(Number(b.percent));
@@ -477,12 +533,12 @@ router.put("/first-offer", async (req, res) => {
   const productIds = [...new Set((Array.isArray(b.productIds) ? b.productIds : []).map(Number))].filter(
     (id) => Number.isInteger(id) && id > 0,
   );
-  if (!Number.isInteger(percent) || percent < 25 || percent > 100)
+  if (!Number.isInteger(percent) || percent < 15 || percent > 100)
     return fail(
       res,
       400,
       "invalid_percent",
-      "درصد تخفیف خرید اول باید بین ۲۵ تا ۱۰۰ باشد.",
+      "درصد تخفیف خرید اول باید بین ۱۵ تا ۱۰۰ باشد.",
     );
   if (!Number.isInteger(minBasket) || minBasket < 0)
     return fail(res, 400, "invalid_min_basket", "حداقل خرید معتبر نیست.");
@@ -500,11 +556,13 @@ router.put("/first-offer", async (req, res) => {
       "too_many_products",
       "حداکثر ۳۰ کالا برای خرید اول می‌توان انتخاب کرد.",
     );
+  const productPercents = Object.fromEntries(productIds.map(id => [id, Number(b.productPercents?.[id] ?? percent)]));
+  if(Object.values(productPercents).some(value => !Number.isInteger(value) || value < 15 || value > 100))return fail(res,400,"invalid_percent","تخفیف هر کالا باید بین ۱۵ تا ۱۰۰ درصد باشد.");
   const placeholders = productIds.map(() => "?").join(",");
-  const owned = await db.all(
+  const owned = productIds.length ? await db.all(
     `SELECT id FROM products WHERE seller_id=? AND store_id=? AND id IN (${placeholders})`,
     [req.seller.id, store.id, ...productIds],
-  );
+  ) : [];
   if (owned.length !== productIds.length)
     return fail(
       res,
@@ -535,13 +593,13 @@ router.put("/first-offer", async (req, res) => {
     ]);
     for (const productId of productIds)
       await tx.run(
-        "INSERT INTO store_first_offer_products (offer_id, product_id) VALUES (?, ?)",
-        [offer.id, productId],
+        "INSERT INTO store_first_offer_products (offer_id, product_id, percent) VALUES (?, ?, ?)",
+        [offer.id, productId, productPercents[productId]],
       );
     return result;
   });
   res.json({
-    offer: { percent, minBasket, active, productIds },
+    offer: { percent, minBasket, active, productIds, productPercents },
   });
 });
 router.put("/store", (req, res, next) =>
@@ -552,7 +610,7 @@ router.put("/store", (req, res, next) =>
 async function updateStore(req, res, next) {
   const files = req.files ?? {};
   try {
-    const store = await sellerStore(req.seller.id);
+    const store = await sellerStore(req.seller.id,req.seller.storeId);
     if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
     const b = req.body ?? {},
       name = text(b.name, 160),
@@ -613,7 +671,7 @@ async function updateStore(req, res, next) {
         req.seller.id,
       ],
     );
-    const updated = await sellerStore(req.seller.id);
+    const updated = await sellerStore(req.seller.id,req.seller.storeId);
     res.json({ store: mapStore(updated) });
   } catch (error) {
     removeFiles(files);
@@ -623,8 +681,8 @@ async function updateStore(req, res, next) {
 
 router.get("/products", async (req, res) => {
   const rows = await db.all(
-    "SELECT * FROM products WHERE seller_id = ? ORDER BY id DESC",
-    [req.seller.id],
+    "SELECT * FROM products WHERE seller_id = ? AND store_id=? ORDER BY id DESC",
+    [req.seller.id,(await sellerStore(req.seller.id,req.seller.storeId))?.id??0],
   );
   res.json({ products: rows.map(mapProduct) });
 });
@@ -650,7 +708,7 @@ router.post("/products/bulk", async (req, res) => {
       "invalid_selection",
       "بین یک تا صد کالا انتخاب کنید.",
     );
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const products = await db.transaction(async (tx) => {
     const added = [];
@@ -724,7 +782,7 @@ router.post("/products", async (req, res) => {
     "SELECT * FROM master_products WHERE id=? AND active=1",
     [masterId],
   );
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!master || !store)
     return fail(res, 404, "missing", "کالا یا فروشگاه پیدا نشد.");
   try {
@@ -773,20 +831,21 @@ router.patch("/products/:id", async (req, res) => {
   const b = req.body ?? {};
   if (
     Object.keys(b).some(
-      (k) => !["price", "discountPercent", "stock"].includes(k),
+      (k) => !["price", "discountPercent", "discountAmount", "stock", "category"].includes(k),
     )
   )
     return fail(
       res,
       400,
       "forbidden_fields",
-      "فقط قیمت، تخفیف و موجودی قابل تغییر است.",
+      "فقط قیمت، تخفیف، دسته و موجودی قابل تغییر است.",
     );
   if (
     b.stock !== undefined &&
     (!Number.isSafeInteger(Number(b.stock)) || Number(b.stock) < 0)
   )
     return fail(res, 400, "invalid_stock", "موجودی معتبر نیست.");
+  if(b.category !== undefined && !await db.get("SELECT id FROM master_products WHERE category=? LIMIT 1",[String(b.category)]))return fail(res,400,"invalid_category","دستهٔ کالا معتبر نیست.");
   const product = await db.get(
     "SELECT * FROM products WHERE id=? AND seller_id=?",
     [req.params.id, req.seller.id],
@@ -807,17 +866,23 @@ router.patch("/products/:id", async (req, res) => {
         "SELECT * FROM products WHERE id=? AND seller_id=? FOR UPDATE",
         [product.id, req.seller.id],
       );
-      const { price, oldPrice } = sellerPrice(
+      let { price, oldPrice } = sellerPrice(
         Number(b.price ?? live.old_price ?? live.price),
         Number(b.discountPercent ?? 0),
         Number(master.max_discount),
       );
+      if(b.discountAmount !== undefined){
+        const base=Number(b.price ?? live.old_price ?? live.price),amount=Number(b.discountAmount);
+        if(!Number.isSafeInteger(amount)||amount<0||amount>=base||amount*100>base*Number(master.max_discount))throw Object.assign(new Error("مبلغ تخفیف از سقف مجاز بیشتر است."),{status:400,code:"invalid_price"});
+        price=base-amount;oldPrice=amount?base:null;
+      }
       await tx.run(
-        "UPDATE products SET price=?,old_price=?,stock=? WHERE id=? AND seller_id=?",
+        "UPDATE products SET price=?,old_price=?,stock=?,category=? WHERE id=? AND seller_id=?",
         [
           price,
           oldPrice,
           Number(b.stock ?? live.stock),
+          b.category ?? live.category,
           product.id,
           req.seller.id,
         ],
@@ -841,13 +906,13 @@ router.delete("/products/:id", (_req, res) =>
 
 router.get("/promotions", async (req, res) => {
   const rows = await db.all(
-    "SELECT * FROM seller_promos WHERE seller_id = ? ORDER BY created_at DESC",
-    [req.seller.id],
+    "SELECT * FROM seller_promos WHERE seller_id = ? AND store_id=? ORDER BY created_at DESC",
+    [req.seller.id,(await sellerStore(req.seller.id,req.seller.storeId))?.id??0],
   );
   res.json({ promotions: rows.map(mapPromo) });
 });
 router.post("/promotions", async (req, res) => {
-  const store = await sellerStore(req.seller.id),
+  const store = await sellerStore(req.seller.id,req.seller.storeId),
     b = req.body ?? {};
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const code = text(b.code, 40)
@@ -947,13 +1012,13 @@ router.delete("/promotions/:id", async (req, res) => {
 });
 
 router.get("/orders", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const rows = await db.all(
     `SELECT o.*, s.lat AS store_lat,s.lng AS store_lng, (SELECT d.courier_id FROM order_deliveries d WHERE d.order_id=o.id) AS assigned_courier_id,
      COALESCE(o.dispatch_started_at,(SELECT MIN(e.created_at) FROM order_events e WHERE e.order_id COLLATE utf8mb4_unicode_ci=o.id COLLATE utf8mb4_unicode_ci AND e.status=3),o.created_at) AS search_started_at,
      u.phone AS customer_phone, CONCAT_WS(' ', u.first_name, u.last_name) AS customer_name
-     FROM orders o JOIN stores s ON s.id=o.store_id JOIN users u ON u.id=o.user_id WHERE o.store_id=? ORDER BY o.created_at DESC`,
+     FROM orders o JOIN stores s ON s.id=o.store_id JOIN users u ON u.id=o.user_id WHERE o.store_id=? AND o.status>=0 ORDER BY o.created_at DESC`,
     [store.id],
   );
   const couriers = await db.all(
@@ -980,13 +1045,14 @@ router.get("/orders", async (req, res) => {
       addressLat: r.destination_lat == null ? null : Number(r.destination_lat),
       addressLng: r.destination_lng == null ? null : Number(r.destination_lng),
       addressCity: r.address_city ?? "",
+      outsideNazarabad: !insideNazarabad({lat:r.destination_lat,lng:r.destination_lng}),
       paymentStatus: r.payment_status ?? "unpaid",
       customer: { name: r.customer_name || "مشتری", phone: r.customer_phone },
     })),
   });
 });
 router.patch("/orders/:id/status", async (req, res) => {
-  const store = await sellerStore(req.seller.id),
+  const store = await sellerStore(req.seller.id,req.seller.storeId),
     next = Number(req.body?.status);
   if (![2, 3].includes(next))
     return fail(
@@ -1008,13 +1074,6 @@ router.patch("/orders/:id/status", async (req, res) => {
       ],
     );
     if (result.affectedRows) {
-      // سفارش‌های خارج از نظرآباد به «پیک‌های پلتفرم» پیشنهاد نمی‌شوند؛
-      // فروشنده خودش ارسال می‌کند یا سفارش را رد می‌کند.
-      if (next === 3)
-        await tx.run(
-          "UPDATE orders SET dispatch_paused=1 WHERE id=? AND delivery_mode='courier' AND address_city NOT IN ('','نظرآباد')",
-          [req.params.id],
-        );
       await recordOrderEvent(tx, req.params.id, next, "seller", req.seller.id);
     }
     return result.affectedRows;
@@ -1050,7 +1109,7 @@ const rejectReasons = {
  * transaction and stays there until the customer spends it.
  */
 router.post("/orders/:id/reject", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   const key = String(req.body?.reason ?? "").trim();
   const note = String(req.body?.note ?? "")
     .trim()
@@ -1104,7 +1163,7 @@ router.post("/orders/:id/reject", async (req, res) => {
     // The order's money belongs to the customer: it is credited to the wallet
     // and remains there until the customer spends it on another order. The
     // ledger row is unique per (order, kind), so a retry can never credit twice.
-    await walletMovement(tx, {
+    if(row.payment_status === "paid")await walletMovement(tx, {
       userId: Number(row.user_id),
       orderId: row.id,
       kind: "cancel_refund",
@@ -1132,7 +1191,7 @@ router.post("/orders/:id/reject", async (req, res) => {
 router.post("/orders/:id/dispatch", async (req, res) => {
   if (!["retry", "stop"].includes(req.body?.action))
     return fail(res, 400, "invalid_action", "عملیات نامعتبر است.");
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   const ok = await db.transaction(async (tx) => {
     const o = await tx.get(
       "SELECT * FROM orders WHERE id=? AND store_id=? FOR UPDATE",
@@ -1184,7 +1243,7 @@ router.post("/orders/:id/dispatch", async (req, res) => {
 
 // Self delivery is an explicit store choice, never a courier trip or earnings event.
 router.post("/orders/:id/self-delivery", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   const ok = await db.transaction(async (tx) => {
     const o = await tx.get(
       "SELECT * FROM orders WHERE id=? AND store_id=? FOR UPDATE",
@@ -1193,12 +1252,13 @@ router.post("/orders/:id/self-delivery", async (req, res) => {
     if (!o) return false;
     if (o.delivery_mode === "seller" && [4, 5].includes(Number(o.status)))
       return true;
-    if (Number(o.status) !== 3) return false;
+    if (Number(o.status) !== 3 || o.payment_status!=='paid') return false;
     const d = await tx.get(
       "SELECT order_id FROM order_deliveries WHERE order_id=? FOR UPDATE",
       [o.id],
     );
     if (d) return false;
+    await ensureSellerDeliveryProof(tx,o.id);
     await tx.run(
       "UPDATE orders SET delivery_mode='seller',status=4 WHERE id=?",
       [o.id],
@@ -1224,7 +1284,7 @@ router.post("/orders/:id/self-delivery", async (req, res) => {
   });
 });
 router.post("/orders/:id/self-delivery/complete", async (req, res) => {
-  const store = await sellerStore(req.seller.id);
+  const store = await sellerStore(req.seller.id,req.seller.storeId);
   const ok = await db.transaction(async (tx) => {
     const o = await tx.get(
       "SELECT * FROM orders WHERE id=? AND store_id=? FOR UPDATE",
@@ -1237,9 +1297,14 @@ router.post("/orders/:id/self-delivery/complete", async (req, res) => {
     if (o.delivery_mode === "pickup") {
       if (![3, 4].includes(Number(o.status))) return false;
     } else if (Number(o.status) !== 4) return false;
+    if(o.delivery_mode==='seller'){
+      if(o.payment_status!=='paid')return {message:'پرداخت سفارش هنوز تأیید نشده است.'};
+      const message=await verifySellerDeliveryProof(tx,o.id,req.body?.code);
+      if(message)return {message};
+    }
     await tx.run("UPDATE orders SET status=5 WHERE id=?", [o.id]);
     // هزینهٔ پیکِ سفارش‌های «خودم ارسال می‌کنم» به حساب فروشنده می‌نشیند.
-    const fee = Number(o.courier_fee ?? o.delivery ?? 0);
+    const fee = sellerDeliveryFee(o);
     if (o.delivery_mode === "seller" && Number.isSafeInteger(fee) && fee > 0)
       await tx.run(
         "INSERT IGNORE INTO seller_ledger (seller_id, order_id, kind, amount, created_at) VALUES (?, ?, 'delivery_fee', ?, ?)",
@@ -1248,6 +1313,7 @@ router.post("/orders/:id/self-delivery/complete", async (req, res) => {
     await recordOrderEvent(tx, o.id, 5, "seller", req.seller.id);
     return true;
   });
+  if(ok?.message)return fail(res,400,"invalid_delivery_code",ok.message);
   if (!ok)
     return fail(
       res,

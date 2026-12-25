@@ -1,3 +1,6 @@
+import {unbindNotificationSession} from "../notifications-service.js";
+import {consumePanelSignup} from "../panel-signup.js";
+import { commissionRate } from "../../shared/commission.mjs";
 import courierOperations from "./courier-operations.js";
 import { distanceKm, validPoint } from "../delivery.js";
 import { validateCourierProfile } from "../courier-profile.js";
@@ -44,6 +47,8 @@ const fail = (res, status, code, message) =>
   res.status(status).json({ error: { code, message } });
 const shapeCourier = (row) => ({
   id: Number(row.id),
+  createdAt: row.created_at,
+  firstActivityAt: row.first_activity_at,
   fullName: row.full_name,
   phone: row.phone,
   vehicle: row.vehicle,
@@ -106,16 +111,25 @@ router.post("/auth/register", async (req, res) => {
       "نام، شماره موبایل معتبر، رمز حداقل ۱۰ نویسه و وسیلهٔ موتورسیکلت الزامی است.",
     );
   try {
-    const result = await db.run(
+    const result = await db.transaction(async tx=>{
+      if(!await consumePanelSignup(tx,req.body?.signupToken,phone,"courier"))throw Object.assign(new Error("مهلت تکمیل ثبت‌نام گذشته است؛ دوباره با رمز عبور یا کد وارد شوید."),{status:401});
+      const inserted = await tx.run(
       "INSERT INTO courier_accounts (phone, password_hash, full_name, vehicle, active, created_at) VALUES (?, ?, ?, 'motorcycle', 0, ?)",
       [phone, hashPassword(password), fullName, new Date().toISOString()],
     );
+      const token=crypto.randomBytes(32).toString("hex");
+      await tx.run("INSERT INTO courier_sessions (token,courier_id,created_at) VALUES (?,?,?)",[token,inserted.insertId,new Date().toISOString()]);
+      return {insertId:inserted.insertId,token};
+    });
     return res.status(201).json({
+      token:result.token,
+      courier:shapeCourier(await db.get("SELECT * FROM courier_accounts WHERE id=?",[result.insertId])),
       pendingApproval: true,
       message: "درخواست ثبت شد و پس از بررسی مدارک توسط مدیریت فعال می‌شود.",
       courierId: Number(result.insertId),
     });
   } catch (error) {
+    if(error.status)return fail(res,error.status,"signup_verification_required",error.message);
     if (error?.code === "ER_DUP_ENTRY")
       return fail(
         res,
@@ -158,9 +172,7 @@ router.post("/auth/login", loginThrottle, async (req, res) => {
 
 router.use(requireCourier);
 router.post("/auth/logout", async (req, res) => {
-  await db.run("DELETE FROM courier_sessions WHERE token=?", [
-    req.courierToken,
-  ]);
+  await unbindNotificationSession(req.courierToken,"courier");
   res.json({ ok: true });
 });
 router.get("/auth/me", (req, res) => res.json({ courier: req.courier }));
@@ -302,7 +314,7 @@ router.get("/orders", async (req, res) => {
     `SELECT o.*,s.address AS store_address,s.area AS store_area,s.lat AS store_lat,s.lng AS store_lng,d.courier_id,d.claimed_at,d.completed_at,d.trip_status,d.arrived_at,d.picked_up_at,u.phone AS customer_phone,sa.phone AS store_phone,
       EXISTS (SELECT 1 FROM courier_declined_orders declined WHERE declined.order_id COLLATE utf8mb4_unicode_ci=o.id COLLATE utf8mb4_unicode_ci AND declined.courier_id=?) AS declined_by_me
      FROM orders o JOIN stores s ON s.id=o.store_id JOIN users u ON u.id=o.user_id LEFT JOIN seller_accounts sa ON sa.id=s.seller_id LEFT JOIN order_deliveries d ON d.order_id=o.id
-     WHERE (o.status=3 AND o.delivery_mode='courier' AND o.dispatch_paused=0 AND (o.address_city='' OR o.address_city='نظرآباد') AND COALESCE(o.dispatch_started_at,o.created_at)>? AND d.order_id IS NULL) OR (d.courier_id=? AND o.status IN (3,4,5))
+     WHERE (o.status=3 AND o.delivery_mode='courier' AND o.dispatch_paused=0 AND COALESCE(o.dispatch_started_at,o.created_at)>? AND d.order_id IS NULL) OR (d.courier_id=? AND o.status IN (3,4,5))
      ORDER BY o.created_at DESC LIMIT 500`,
     [
       req.courier.id,
@@ -324,14 +336,14 @@ router.get("/orders", async (req, res) => {
         grossFare: Number(r.courier_fee ?? r.delivery),
         commission: Math.round(
           (Number(r.courier_fee ?? r.delivery) *
-            Number(r.courier_commission_rate || 0)) /
+            (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.firstActivityAt))) /
             100,
         ),
         netEarnings:
           Number(r.courier_fee ?? r.delivery) -
           Math.round(
             (Number(r.courier_fee ?? r.delivery) *
-              Number(r.courier_commission_rate || 0)) /
+              (mine ? Number(r.courier_commission_rate || 0) : commissionRate(req.courier.firstActivityAt))) /
               100,
           ),
         courierFee: Number(

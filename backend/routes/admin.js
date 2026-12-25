@@ -1,14 +1,20 @@
+import adminNotifications from "./admin-notifications.js";
+import { readHomeSections, validateHomeSections } from "../home-sections.js";
+import { freeDeliveryBalance } from "../free-deliveries.js";
+import { decryptSellerValue } from "../seller-security.js";
+import adminSms from "./admin-sms.js";
+import {controlOrder} from "../admin-order-control.js";
+import {adminPhone,requestAdminChallenge,consumeAdminChallenge,validAdminPassword} from "../admin-mfa.js";
 import adminOperations from "./admin-operations.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { createDeliveryCode } from "../trip-security.js";
 import { notifyCourier } from "../courier-notifications.js";
 import { readDocument, decryptPrivateJSON } from "../private-documents.js";
 import multer from "multer";
 import { uploadDir } from "../storage-paths.js";
-import { db, mapOrder } from "../db.js";
-import { bearerToken, loginThrottle, verifyPassword } from "../auth.js";
+import { db, mapOrder, walletMovement } from "../db.js";
+import { bearerToken, loginThrottle, normalizePhone, isValidPhone } from "../auth.js";
 import { normalizeImage } from "../images.js";
 export const ADMIN_SESSION_TTL_MS = 8 * 3600 * 1000;
 const unauthorized = (res, message) =>
@@ -16,15 +22,16 @@ const unauthorized = (res, message) =>
 
 /* The session is renewed while the admin keeps working, so an expired token is
    never what breaks a dashboard mid-task; after eight idle hours it still dies.
-   Rows written by older code carry no usable expiry and stay accepted. */
+   Login is password-only; phone-change verification is a separate operation. */
 export const requireAdmin = async (req, res, next) => {
   const token = bearerToken(req) || "";
   if (!token) return unauthorized(res, "ورود مدیر الزامی است.");
   const row = await db.get(
-    "SELECT token, expires_at FROM admin_sessions WHERE token=?",
+    "SELECT token, expires_at, mfa_verified FROM admin_sessions WHERE token=?",
     [token],
   );
   if (!row) return unauthorized(res, "ورود مدیر الزامی است.");
+
   const expiresAt = Date.parse(row.expires_at ?? "");
   if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
     try {
@@ -48,32 +55,60 @@ export const requireAdmin = async (req, res, next) => {
 const router = Router();
 const fail = (res, status, message) =>
   res.status(status).json({ error: { message } });
-/* اگر ADMIN_USERNAME/ADMIN_PASSWORD_HASH در .env تنظیم نشده باشد، ورود با
-   اطلاعات پیش‌فرض فعال می‌شود تا پنل ادمین از اولین اجرا قابل استفاده باشد.
-   برای امنیت، هر وقت خواستید آن را با hash-admin-password.js تغییر دهید. */
-const FALLBACK_ADMIN = { username: "admin", password: "NazAdmin@1404" };
-if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD_HASH)
-  console.warn(
-    "[admin] ADMIN_USERNAME/ADMIN_PASSWORD_HASH تنظیم نشده؛ ورود ادمین با admin / NazAdmin@1404 فعال است. برای تغییر، backend/hash-admin-password.js را اجرا و نتیجه را در backend/.env بگذارید.",
-  );
-router.post("/login", loginThrottle, async (req, res) => {
-  const username = String(req.body?.username || "");
-  const password = String(req.body?.password || "");
-  const ok = process.env.ADMIN_PASSWORD_HASH && process.env.ADMIN_USERNAME
-    ? username === process.env.ADMIN_USERNAME &&
-      verifyPassword(password, process.env.ADMIN_PASSWORD_HASH)
-    : username === FALLBACK_ADMIN.username &&
-      password === FALLBACK_ADMIN.password;
-  if (!ok) return fail(res, 401, "اطلاعات ورود مدیر معتبر نیست.");
-  const token = crypto.randomBytes(32).toString("hex");
-  await db.run("INSERT INTO admin_sessions (token,expires_at) VALUES (?,?)", [
-    token,
-    new Date(Date.now() + ADMIN_SESSION_TTL_MS).toISOString(),
-  ]);
-  res.json({ token });
+router.post("/login", loginThrottle, async (req,res)=>{
+ if(!validAdminPassword(String(req.body?.username||""),String(req.body?.password||"")))return fail(res,401,"اطلاعات ورود مدیر معتبر نیست یا حساب مدیر پیکربندی نشده است.");
+ const token=crypto.randomBytes(32).toString("hex");
+ await db.run("INSERT INTO admin_sessions (token,expires_at,mfa_verified) VALUES (?,?,1)",[token,new Date(Date.now()+ADMIN_SESSION_TTL_MS).toISOString()]);
+ res.json({token});
+});
+router.post("/login/otp",loginThrottle,async(req,res)=>{
+ const phone=normalizePhone(req.body?.phone||'');
+ if(!isValidPhone(phone)||phone!==await adminPhone(db))return fail(res,401,'شماره موبایل مدیر معتبر نیست.');
+ try{res.json(await requestAdminChallenge(db,'login'));}catch(e){return fail(res,e.status||503,e.status?e.message:'ارسال کد انجام نشد.');}
+});
+router.post("/login/verify",loginThrottle,async(req,res)=>{
+ const token=await db.transaction(async tx=>{
+  const challenge=await consumeAdminChallenge(tx,req.body?.challenge,normalizePhone(req.body?.code||''),'login');
+  if(!challenge)return null;
+  const token=crypto.randomBytes(32).toString('hex');
+  await tx.run('INSERT INTO admin_sessions (token,expires_at,mfa_verified) VALUES (?,?,1)',[token,new Date(Date.now()+ADMIN_SESSION_TTL_MS).toISOString()]);
+  return token;
+ });
+ if(!token)return fail(res,401,'کد تأیید نادرست یا منقضی شده است.');
+ res.json({token});
 });
 router.use(requireAdmin);
+router.use("/notifications",adminNotifications);
+router.get("/home-sections",async(_req,res)=>res.json({sections:await readHomeSections(db)}));
+router.get("/home-sections/products",async(_req,res)=>res.json({products:await db.all("SELECT p.id,p.name,p.category,p.active,p.stock,p.image_url AS imageUrl,p.price,p.old_price AS oldPrice,s.name AS storeName FROM products p JOIN stores s ON s.id=p.store_id WHERE p.seller_id IS NOT NULL ORDER BY p.id DESC")}));
+router.put("/home-sections",async(req,res)=>{
+ let sections;try{sections=validateHomeSections(req.body?.sections);}catch(e){return fail(res,400,e.message);}
+ const ids=[...new Set(sections.flatMap(s=>s.productIds))];
+ if(ids.length){const rows=await db.all(`SELECT id FROM products WHERE id IN (${ids.map(()=>'?').join(',')})`,ids);if(rows.length!==ids.length)return fail(res,400,"بعضی کالاها حذف شده‌اند؛ فهرست را تازه کنید.");}
+ await db.run("INSERT INTO home_sections_config (id,payload,updated_at) VALUES (1,?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_at=VALUES(updated_at)",[JSON.stringify(sections),new Date().toISOString()]);res.json({sections});
+});
+router.get("/security",async(_req,res)=>res.json({phone:await adminPhone(db)}));
+router.post("/security/phone/request",loginThrottle,async(req,res)=>{
+ if(!validAdminPassword(String(req.body?.username||""),String(req.body?.password||"")))return fail(res,401,"نام کاربری و رمز مدیر معتبر نیست.");
+ const phone=normalizePhone(req.body?.phone||"");
+ if(!isValidPhone(phone))return fail(res,400,"شماره موبایل معتبر وارد کنید.");
+ try{res.json(await requestAdminChallenge(db,"phone_change",bearerToken(req),phone));}catch(e){return fail(res,e.status||503,e.status?e.message:"ارسال کد انجام نشد.");}
+});
+router.post("/security/phone/confirm",loginThrottle,async(req,res)=>{
+ const ok=await db.transaction(async tx=>{
+  // Use the same lock order as the request path for safe phone changes.
+  await tx.get("SELECT phone FROM admin_security WHERE id=1 FOR UPDATE");
+  const challenge=await consumeAdminChallenge(tx,req.body?.challenge,normalizePhone(req.body?.code||""),"phone_change",bearerToken(req));
+  if(!challenge)return false;
+  await tx.run("UPDATE admin_security SET phone=? WHERE id=1",[challenge.new_phone]);
+  await tx.run("DELETE FROM admin_mfa_challenges");
+  await tx.run("DELETE FROM admin_sessions");return true;
+ });
+ if(!ok)return fail(res,401,"کد تغییر شماره نادرست یا منقضی شده است.");
+ res.json({ok:true,loginRequired:true});
+});
 router.use(adminOperations);
+router.use(adminSms);
 router.post("/logout", async (req, res) => {
   await db.run("DELETE FROM admin_sessions WHERE token=?", [bearerToken(req)]);
   res.json({ ok: true });
@@ -113,6 +148,24 @@ router.get("/orders", async (req, res) => {
     page,
     size,
   });
+});
+router.get("/users/:id/free-deliveries",async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  if(!await db.get("SELECT id FROM users WHERE id=?",[req.params.id]))return fail(res,404,"مشتری پیدا نشد.");
+  res.json({available:await freeDeliveryBalance(db,req.params.id)});
+});
+router.post("/users/:id/free-deliveries",async(req,res)=>{
+  const quantity=Number(req.body?.quantity),reason=String(req.body?.reason||"").trim(),key=String(req.body?.requestKey||"");
+  if(!Number.isInteger(quantity)||quantity<1||quantity>1000||reason.length<3||reason.length>300||!/^[a-f0-9-]{36}$/i.test(key))return fail(res,400,"تعداد ۱ تا ۱۰۰۰، توضیح و شناسهٔ درخواست معتبر الزامی است.");
+  const result=await db.transaction(async tx=>{
+    const user=await tx.get("SELECT id FROM users WHERE id=? FOR UPDATE",[req.params.id]);
+    if(!user)return null;
+    const prior=await tx.get("SELECT user_id,quantity,reason FROM free_delivery_grants WHERE request_key=?",[key]);
+    if(prior&&(Number(prior.user_id)!==Number(user.id)||Number(prior.quantity)!==quantity||prior.reason!==reason))throw Object.assign(new Error("شناسهٔ درخواست برای عملیات دیگری استفاده شده است."),{status:409});
+    if(!prior)await tx.run("INSERT INTO free_delivery_grants (user_id,quantity,reason,request_key,created_at) VALUES (?,?,?,?,?)",[user.id,quantity,reason,key,new Date().toISOString()]);
+    return {available:await freeDeliveryBalance(tx,user.id)};
+  });
+  if(!result)return fail(res,404,"مشتری پیدا نشد.");res.json(result);
 });
 router.get("/users", async (req, res) => {
   const page = Math.max(
@@ -166,19 +219,38 @@ router.get("/users", async (req, res) => {
   );
   res.json({
     rows: await db.all(
-      `SELECT u.id,u.phone,u.first_name,u.last_name,u.created_at,u.wallet,
+      `SELECT u.id,u.phone,u.first_name,u.last_name,u.created_at,u.wallet,u.last_seen_at,u.last_login_at,
         COALESCE(stat.orders,0) AS orders, COALESCE(stat.spend,0) AS spend,
         stat.last_order AS lastOrder,
         COALESCE(codes.code_uses, 0) AS codeUses,
         COALESCE(codes.code_discount, 0) AS codeDiscount,
-        EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=u.id AND s.created_at>=?) AS active
+        (u.last_seen_at>=? AND EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=u.id)) AS active
        ${select}${clause} ${orderClause} LIMIT ${size} OFFSET ${(page - 1) * size}`,
-      [since, ...values],
+      [new Date(Date.now()-5*60000).toISOString(), ...values],
     ),
     total,
     page,
     size,
   });
+});
+router.get('/users/:id/wallet',async(req,res)=>{
+ const user=await db.get('SELECT id,wallet FROM users WHERE id=?',[req.params.id]);
+ if(!user)return res.status(404).json({error:{message:'کاربر یافت نشد.'}});
+ res.json({wallet:Number(user.wallet),tx:await db.all('SELECT * FROM wallet_transactions WHERE user_id=? ORDER BY id DESC LIMIT 50',[user.id])});
+});
+router.post('/users/:id/wallet',async(req,res)=>{
+ const amount=Number(req.body.amount),reason=String(req.body.reason||'').trim(),requestId=String(req.body.requestId||'');
+ if(!Number.isSafeInteger(amount)||!amount||Math.abs(amount)>200000000||reason.length<3||reason.length>180||!/^WA-[a-f0-9-]{36}$/.test(requestId))return res.status(400).json({error:{message:'مبلغ معتبر، دلیل و شناسهٔ درخواست لازم است.'}});
+ const result=await db.transaction(async tx=>{
+  const user=await tx.get('SELECT id,wallet FROM users WHERE id=? FOR UPDATE',[req.params.id]);
+  if(!user)throw Object.assign(new Error('کاربر یافت نشد.'),{status:404});
+  const previous=await tx.get("SELECT user_id,amount FROM wallet_transactions WHERE order_id=? AND kind='admin_adjustment'",[requestId]);
+  if(previous){if(Number(previous.user_id)!==Number(user.id)||Number(previous.amount)!==amount)throw Object.assign(new Error('شناسهٔ درخواست تکراری است.'),{status:409});return {wallet:Number(user.wallet)};}
+  if(Number(user.wallet)+amount<0)throw Object.assign(new Error('موجودی کیف پول نمی‌تواند منفی شود.'),{status:409});
+  const changed=await walletMovement(tx,{userId:Number(user.id),orderId:requestId,kind:'admin_adjustment',amount,note:`اصلاح توسط مدیر: ${reason}`});
+  if(!changed)throw Object.assign(new Error('شناسهٔ درخواست قبلاً استفاده شده است.'),{status:409});
+  return {wallet:Number(user.wallet)+amount};
+ });res.json(result);
 });
 router.get("/dashboard", async (_req, res) => {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -253,7 +325,7 @@ router.get("/dashboard", async (_req, res) => {
       ),
     ]);
   const financial = await db.get(
-    "SELECT COALESCE(SUM(platform_commission),0) commission,COALESCE(SUM(first_offer_discount + platform_discount),0) subsidy,COALESCE(SUM(delivery),0) delivery FROM orders WHERE status=5",
+    "SELECT COALESCE(SUM(platform_commission + customer_vat),0) commission,COALESCE(SUM(first_offer_discount + platform_discount),0) subsidy,COALESCE(SUM(delivery),0) delivery FROM orders WHERE status=5",
   );
   const payout = Number(
     (await db.get("SELECT COALESCE(SUM(amount),0) n FROM courier_ledger")).n,
@@ -453,17 +525,21 @@ router.get("/couriers", async (_req, res) =>
     ),
   }),
 );
+router.get("/stores/:id/profile", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const row = await db.get("SELECT a.owner_name,a.phone,a.national_id_enc,a.iban_enc,a.created_at,s.name,s.address FROM stores s JOIN seller_accounts a ON a.id=s.seller_id WHERE s.id=?", [req.params.id]);
+  if (!row) return fail(res, 404, "فروشنده پیدا نشد.");
+  res.json({profile:{fullName:row.owner_name,phone:row.phone,nationalId:decryptSellerValue(row.national_id_enc),iban:decryptSellerValue(row.iban_enc),storeName:row.name,address:row.address,createdAt:row.created_at}});
+});
 router.get("/couriers/:id/profile", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const row = await db.get(
-    "SELECT personal_details FROM courier_accounts WHERE id=?",
+    "SELECT c.personal_details,c.phone,c.full_name,c.plate,c.vehicle_info,c.created_at,(SELECT w.iban FROM courier_withdrawals w WHERE w.courier_id=c.id ORDER BY w.id DESC LIMIT 1) AS iban FROM courier_accounts c WHERE c.id=?",
     [req.params.id],
   );
   if (!row) return fail(res, 404, "سفیر پیدا نشد.");
   res.json({
-    profile: row.personal_details
-      ? decryptPrivateJSON(row.personal_details)
-      : null,
+    profile: { ...(row.personal_details ? decryptPrivateJSON(row.personal_details) : {}), fullName: row.full_name, phone: row.phone, iban:row.iban, plate: row.plate, vehicleInfo: row.vehicle_info, createdAt: row.created_at },
   });
 });
 router.get("/couriers/:id/documents/:kind", async (req, res) => {
@@ -558,23 +634,23 @@ router.patch("/stores/:id", async (req, res) => {
   ]);
   res.json({ ok: true });
 });
-router.post("/orders/:id/reset-delivery-code", async (req, res) => {
-  const code = createDeliveryCode();
-  const changed = await db.run(
-    "UPDATE order_deliveries d JOIN orders o ON o.id=d.order_id SET d.delivery_otp=?,d.otp_attempts=0,d.otp_expires_at=? WHERE o.id=? AND o.status=4 AND d.completed_at IS NULL",
-    [
-      code.encrypted,
-      new Date(Date.now() + 86400000).toISOString(),
-      req.params.id,
-    ],
-  );
-  if (!changed.affectedRows) return fail(res, 409, "سفر در مرحلهٔ تحویل نیست.");
-  res.json({ ok: true });
+router.get("/orders/:id/control",async(req,res)=>{
+ const order=await db.get("SELECT * FROM orders WHERE id=?",[req.params.id]);
+ if(!order)return fail(res,404,"سفارش پیدا نشد.");
+ res.json({order:mapOrder(order),delivery:await db.get("SELECT courier_id,trip_status FROM order_deliveries WHERE order_id=?",[order.id]),couriers:await db.all("SELECT c.id,c.full_name FROM courier_accounts c WHERE c.active=1 AND c.verification_status='approved' AND NOT EXISTS (SELECT 1 FROM order_deliveries d WHERE d.courier_id=c.id AND d.completed_at IS NULL AND d.trip_status NOT IN ('cancelled','failed')) ORDER BY c.full_name LIMIT 300"),audit:await db.all("SELECT action,reason,from_status,to_status,created_at FROM admin_order_actions WHERE order_id=? ORDER BY id DESC LIMIT 100",[order.id])});
+});
+router.post("/orders/:id/control",async(req,res)=>{
+ try{res.json(await db.transaction(tx=>controlOrder(tx,String(req.params.id),req.body||{},bearerToken(req))));}
+ catch(e){if(e.status)return fail(res,e.status,e.message);if(e.code==='ER_DUP_ENTRY'||e.code==='ER_LOCK_DEADLOCK'||e.code==='ER_LOCK_WAIT_TIMEOUT')return fail(res,409,"اطلاعات سفارش هم‌زمان تغییر کرده؛ جزئیات را تازه کنید.");throw e;}
+});
+router.post("/orders/:id/reset-delivery-code", async (req,res)=>{
+ try{res.json(await db.transaction(tx=>controlOrder(tx,String(req.params.id),{...req.body,action:"reset_code",expectedStatus:4},bearerToken(req))));}
+ catch(e){if(e.status)return fail(res,e.status,e.message);throw e;}
 });
 router.get("/orders/:id/events", async (req, res) =>
   res.json({
     events: await db.all(
-      "SELECT * FROM order_events WHERE order_id=? ORDER BY id",
+      `SELECT e.*,CASE e.actor_role WHEN 'customer' THEN (SELECT CONCAT(first_name,' ',last_name) FROM users WHERE id=e.actor_id) WHEN 'seller' THEN (SELECT owner_name FROM seller_accounts WHERE id=e.actor_id) WHEN 'courier' THEN (SELECT full_name FROM courier_accounts WHERE id=e.actor_id) WHEN 'admin' THEN 'مدیریت' END AS actor_name FROM order_events e WHERE e.order_id=? ORDER BY e.id`,
       [req.params.id],
     ),
   }),

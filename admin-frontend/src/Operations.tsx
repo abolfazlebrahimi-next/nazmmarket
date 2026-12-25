@@ -1,3 +1,4 @@
+import AdminSecurity from "./AdminSecurity";
 import { useEffect, useState, type FormEvent } from "react";
 type Row = Record<string, any>;
 export default function Operations({
@@ -8,6 +9,7 @@ export default function Operations({
   const [data, setData] = useState<Row>({
       settings: { weather: "normal", commissionPercent: 0 },
       withdrawals: [],
+      sellerWithdrawals: [],
       tickets: [],
       expenses: [],
     }),
@@ -49,6 +51,7 @@ export default function Operations({
   }
   return (
     <div className="report-grid">
+      <AdminSecurity api={api} />
       {error && (
         <p className="alert error" role="alert">
           {error}
@@ -69,40 +72,16 @@ export default function Operations({
               <option value="snow">برفی · تا ۱۰۰ هزار تومان</option>
             </select>
           </label>
-          <label className="naz-floating-field">
-            <span className="naz-floating-label">کارمزد پلتفرم از فروش (%)</span>
-            <input
-              required
-              placeholder=" "
-              type="number"
-              name="commissionPercent"
-              min="0"
-              max="30"
-              step="0.1"
-              defaultValue={data.settings.commissionPercent}
-            />
-          </label>
-          <label className="naz-floating-field">
-            <span className="naz-floating-label">کمیسیون از کرایهٔ سفیر (%)</span>
-            <input
-              name="courierCommissionPercent"
-              placeholder=" "
-              type="number"
-              required
-              min="0"
-              max="30"
-              step="0.1"
-              defaultValue={data.settings.courierCommissionPercent ?? 0}
-            />
-          </label>
+          <p>درصد هر نقش ۵٪ است؛ فروشنده از اولین فروش پرداخت‌شده و سفیر از اولین پذیرش سفر ۳۰ روز معاف‌اند. خرید اول مشتری بدون هزینه پیک و ارزش افزوده است؛ معافیت ۳۰روزه ثبت‌نام مشتری نیز حفظ می‌شود.</p>
+          <input type="hidden" name="commissionPercent" value="5" />
+          <input type="hidden" name="courierCommissionPercent" value="5" />
           <button disabled={busy} className="primary">
             ذخیره برای سفارش‌های جدید
           </button>
         </form>
         <p className="definition">
           سود عملیاتی = کارمزد + کرایه دریافتی − دستمزد سفیر − یارانه خرید اول −
-          هزینه ثبت‌شده. مالیات و هزینه ثبت‌نشده در این عدد نیست. کارمزد پیش‌فرض
-          صفر است.
+          هزینه ثبت‌شده. مالیات و هزینه ثبت‌نشده در این عدد نیست. درصد هر نقش پس از معافیت ۳۰روزه ۵٪ است.
         </p>
       </section>
       <section className="panel">
@@ -128,12 +107,12 @@ export default function Operations({
         ))}
       </section>
       <section className="panel">
-        <h2>درخواست‌های برداشت سفیر</h2>
+        <h2>درخواست‌های برداشت فروشنده و سفیر</h2><p>پیش از پرداخت، مالک شبا را با نام صاحب حساب تطبیق دهید؛ اعتبار ساختار شبا به معنی تأیید مالکیت نیست.</p>
         {data.withdrawals.length === 0 && <p>درخواستی ثبت نشده است.</p>}
-        {data.withdrawals.map((w: Row) => (
-          <article className="finance-row" key={w.id}>
+        {[...data.withdrawals.map((w:Row)=>({...w,role:"courier"})),...(data.sellerWithdrawals||[]).map((w:Row)=>({...w,role:"seller"}))].map((w: Row) => (
+          <article className="finance-row" key={`${w.role}-${w.id}`}>
             <b>
-              {w.full_name} · {Number(w.amount).toLocaleString("fa-IR")} تومان
+              {w.role === "seller" ? "فروشنده" : "سفیر"} · {w.full_name} · {Number(w.amount).toLocaleString("fa-IR")} تومان
             </b>
             <small>
               {w.iban} ·{" "}
@@ -150,8 +129,8 @@ export default function Operations({
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
                   await send(
-                    `/withdrawals/${w.id}`,
-                    Object.fromEntries(f),
+                    `/${w.role === "seller" ? "seller-withdrawals" : "withdrawals"}/${w.id}`,
+                    {...Object.fromEntries(f),ownerVerified:f.get("ownerVerified")==="on"},
                     "PATCH",
                   );
                 }}
@@ -171,6 +150,7 @@ export default function Operations({
                   <span className="naz-floating-label">دلیل رد درخواست</span>
                   <input name="reason" placeholder="در صورت رد، دلیل را بنویسید" />
                 </label>
+                <label><input type="checkbox" name="ownerVerified" /> مالک شبا را با نام صاحب حساب تطبیق داده‌ام (برای پرداخت الزامی)</label>
                 <button disabled={busy}>ثبت نتیجه</button>
               </form>
             )}

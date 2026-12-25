@@ -23,6 +23,7 @@ export function verifyPassword(password, stored) {
 export async function createSession(userId) {
   const token = crypto.randomBytes(32).toString("hex");
   await db.run("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", [token, userId, new Date().toISOString()]);
+  await db.run("UPDATE users SET last_login_at=?,last_seen_at=? WHERE id=?", [new Date().toISOString(),new Date().toISOString(),userId]);
   return token;
 }
 export async function destroySession(token) {
@@ -42,6 +43,7 @@ export async function requireAuth(req, res, next) {
     const token = bearerToken(req);
     const user = await userByToken(token);
     if (!user) return res.status(401).json({ error: { code: "unauthorized", message: "برای این کار باید وارد حساب شوید." } });
+    await db.run("UPDATE users SET last_seen_at=? WHERE id=? AND (last_seen_at IS NULL OR last_seen_at<?)", [new Date().toISOString(),user.id,new Date(Date.now()-60000).toISOString()]);
     req.user = user;
     req.token = token;
     next();

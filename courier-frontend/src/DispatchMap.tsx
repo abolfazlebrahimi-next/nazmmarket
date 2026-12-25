@@ -1,3 +1,5 @@
+import {courierLeg} from "./courierLeg.mjs";
+import {parsimapLayer} from "./parsimap";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as L from "leaflet";
 import {
@@ -17,18 +19,7 @@ const valid = (lat: unknown, lng: unknown) =>
   Number.isFinite(Number(lng)) &&
   Math.abs(Number(lat)) <= 90 &&
   Math.abs(Number(lng)) <= 180;
-const providers = [
-  {
-    name: "OpenStreetMap",
-    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: "&copy; OpenStreetMap",
-  },
-  {
-    name: "CARTO Voyager",
-    url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-  },
-];
+const providers = [{name:'پارسی‌مپ'}];
 // An explicitly labelled coordinate grid, not invented roads, when tile services
 // are unreachable. Leaflet markers/zoom still work at their actual coordinates.
 function coordinateGrid() {
@@ -37,9 +28,9 @@ function coordinateGrid() {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 256;
       const c = canvas.getContext("2d")!;
-      c.fillStyle = "#e5eee8";
+      c.fillStyle = "#e5eaee";
       c.fillRect(0, 0, 256, 256);
-      c.strokeStyle = "#c3d6cb";
+      c.strokeStyle = "#c3cdd6";
       c.lineWidth = 1;
       for (let i = 0; i <= 256; i += 64) {
         c.beginPath();
@@ -55,7 +46,7 @@ function coordinateGrid() {
           180) /
         Math.PI;
       c.font = "11px sans-serif";
-      c.fillStyle = "#729580";
+      c.fillStyle = "#728595";
       c.fillText(`${lat.toFixed(3)}°, ${lng.toFixed(3)}°`, 10, 20);
       return canvas;
     }
@@ -80,6 +71,8 @@ export default function DispatchMap({
     map = useRef<L.Map | null>(null),
     markers = useRef<L.LayerGroup | null>(null),
     fitKey = useRef("");
+  const [rtlError,setRtlError]=useState('');
+  const [failureReason,setFailureReason]=useState('');
   const [provider, setProvider] = useState(0),
     [retry, setRetry] = useState(0),
     [state, setState] = useState<"loading" | "ready" | "coordinates">(
@@ -107,8 +100,8 @@ export default function DispatchMap({
     );
     map.current = m;
     L.control.zoom({ position: "bottomleft" }).addTo(m);
-    // Keep a truthful coordinate base visible during slow tile loads/provider changes.
-    coordinateGrid().addTo(m);
+    // Do not mount a raster grid over the MapLibre canvas: its positive
+    // Leaflet tile z-index would permanently cover the vector basemap.
     markers.current = L.layerGroup().addTo(m);
     const observer = new ResizeObserver(() =>
       m.invalidateSize({ pan: false, debounceMoveend: true }),
@@ -131,34 +124,29 @@ export default function DispatchMap({
       loaded = false,
       failures = 0;
     setState("loading");
-    const config = providers[provider];
-    const tiles = L.tileLayer(config.url, {
-      maxZoom: 19,
-      attribution: config.attribution,
-      crossOrigin: true,
-    }).addTo(m);
+    setFailureReason('');
+    const tiles=parsimapLayer().addTo(m);
+    tiles.on('rtlerror',()=>setRtlError('پشتیبانی نوشتار فارسی نقشه بارگذاری نشد؛ صفحه را تازه‌سازی کنید.'));
     let fallback: L.GridLayer | null = null;
     const fail = () => {
       if (disposed || loaded) return;
-      if (provider === 0) {
-        setProvider(1);
-        return;
-      }
       if (!fallback) {
-        m.removeLayer(tiles);
+        // Keep the provider alive so a slow connection can still recover.
         fallback = coordinateGrid().addTo(m);
         setState("coordinates");
       }
     };
-    const timer = setTimeout(fail, 10000);
+    const timer = setTimeout(fail, 20000);
     tiles.on("tileload", () => {
       if (!disposed) {
         loaded = true;
+        if(fallback){m.removeLayer(fallback);fallback=null;}
         clearTimeout(timer);
         setState("ready");
       }
     });
-    tiles.on("tileerror", () => {
+    tiles.on("tileerror", (event) => {
+      setFailureReason((event as L.LeafletEvent & {reason?:string}).reason||'');
       if (++failures >= 3) fail();
     });
     return () => {
@@ -211,6 +199,12 @@ export default function DispatchMap({
             "⌂",
           );
       });
+    const next=orders.find(o=>o.claimedByMe&&o.status!==5)||orders.find(o=>o.status===3&&!o.declinedByMe);
+    const leg=courierLeg(courier,next);
+    if(hasPosition&&leg&&leg.km!==null){
+      const label=document.createElement('span');label.textContent=`${leg.km.toLocaleString('fa-IR',{maximumFractionDigits:1})} کیلومتر · فاصله مستقیم تقریبی`;
+      L.polyline([[Number(courier.lat),Number(courier.lng)],[Number(leg.destination.lat),Number(leg.destination.lng)]],{color:'#0076c8',weight:4,dashArray:'7 9'}).addTo(group).bindTooltip(label,{permanent:true,direction:'center'});
+    }
     // A location update or reordered polling response must not reset a map the
     // rider is using. Fit only for changed entities or an explicit locate action.
     const key = JSON.stringify([
@@ -285,6 +279,7 @@ export default function DispatchMap({
       >
         <Navigation size={20} />
       </button>
+      {state === "ready" && rtlError && <div className="map-warning" role="status">{rtlError}</div>}
       {state === "loading" && (
         <span className="map-loading" role="status">
           در حال دریافت نقشه…
@@ -294,8 +289,7 @@ export default function DispatchMap({
         <div className="map-warning" role="status">
           <WifiOff size={16} />
           <span>
-            سرویس خیابان‌ها در دسترس نیست؛ فقط شبکهٔ مختصات و نقاط واقعی نمایش
-            داده می‌شود.
+            {failureReason||'سرویس خیابان‌ها در دسترس نیست.'} فقط شبکهٔ مختصات و نقاط واقعی نمایش داده می‌شود.
           </span>
           <button
             onClick={() => {

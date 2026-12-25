@@ -24,11 +24,12 @@ export type Sub =
     }
   | { name: "favorites" }
   | { name: "order-history" }
+  | {name:"notification-order";id:string}
   | { name: "account-detail"; id: "codes" | "payments" }
   | { name: "map" }
   | { name: "stores" }
   | { name: "address" }
-  | { name: "address-form" }
+  | { name: "address-form";id?:number }
   | { name: "checkout" }
   | { name: "done"; order: Order }
   | null;
@@ -105,12 +106,17 @@ export interface AppCtx {
   /** What `appliedCode` is worth on its own, before the first-order offer. */
   codeDiscount: number;
   discountAmount: number;
+  freeDeliveryCredits: number;
   deliveryFee: number;
+  deliveryPayAtDoor: boolean;
+  setDeliveryPayAtDoor(value: boolean): void;
   payable: number;
+  customerVat: number;
   applyCode(c: string): void;
   placeOrder(extra?: {
     slot?: string;
     payment?: "online" | "cash" | "wallet";
+    useWallet?: boolean;
     deliveryMode?: "courier" | "pickup";
   }): Promise<void>;
   /** «ارسال با پیک» یا «دریافت حضوری» — در همهٔ مراحل خرید اعمال می‌شود. */

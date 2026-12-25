@@ -1,4 +1,6 @@
-import { useState } from "react";
+import PaymentPending from "../components/PaymentPending";
+import { api } from "../api/client";
+import { useEffect, useState } from "react";
 import {
   Banknote,
   Bike,
@@ -12,7 +14,6 @@ import {
   Trash2,
   Wallet,
   X,
-  Zap,
 } from "lucide-react";
 import {
   BackButton,
@@ -50,6 +51,7 @@ function Receipt({ order }: { order: Order }) {
   ].filter(Boolean);
   return (
     <dl className="mx-auto mt-6 w-full max-w-xs space-y-1.5 rounded-3xl border border-line bg-white p-4 text-[11.5px] font-bold shadow-sm">
+      <div className="flex items-center justify-between"><dt>ارزش افزوده</dt><dd>{fa(Number(order.customerVat || 0))} تومان</dd></div>
       <div className="flex items-center justify-between gap-3">
         <dt className="text-muted">جمع کالاها</dt>
         <dd className="text-ink">{fa(Number(order.subtotal ?? 0))} تومان</dd>
@@ -333,7 +335,7 @@ export function CartBody({
             c.openSub({ name: "checkout" });
           }}
           disabled={!c.cartStore || minLeft > 0}
-          className="mt-3 w-full rounded-2xl bg-brand py-3.5 text-[13px] font-black text-white shadow-lg shadow-brand/30 transition enabled:active:scale-[0.99] disabled:bg-[#a9cbb8] disabled:shadow-none"
+          className="mt-3 w-full rounded-2xl bg-brand py-3.5 text-[13px] font-black text-white shadow-lg shadow-brand/30 transition enabled:active:scale-[0.99] disabled:bg-[#a9bccb] disabled:shadow-none"
         >
           تکمیل خرید
         </button>
@@ -391,11 +393,14 @@ export function CheckoutView({ c }: { c: AppCtx }) {
   const [step, setStep] = useState<CheckoutStep>(
     needsStore ? "store" : "address",
   );
-  const [slot, setSlot] = useState("now");
-  const [payment, setPayment] = useState<"online" | "cash" | "wallet">("cash");
+  const [payment, setPayment] = useState<"online" | "wallet">(()=>{try{return sessionStorage.getItem('naz-checkout-payment')==='wallet'?'wallet':'online';}catch{return 'online';}});
+  useEffect(()=>{try{sessionStorage.removeItem('naz-checkout-payment');}catch{/* optional navigation hint */}},[]);
+  const [onlineEnabled,setOnlineEnabled]=useState(false);
+  useEffect(()=>{let live=true;void api.payments.config().then(r=>{if(live)setOnlineEnabled(r.onlineEnabled)}).catch(()=>{});return()=>{live=false}},[]);
   const [codeInput, setCodeInput] = useState("");
   const [placing, setPlacing] = useState(false);
   const pickup = c.orderDeliveryMode === "pickup";
+  const deliveryBlocked = !pickup && !inDeliveryZone(c.selectedAddress);
 
   const items = Object.entries(c.cart.items)
     .map(([id, qty]) => {
@@ -426,13 +431,14 @@ export function CheckoutView({ c }: { c: AppCtx }) {
       c.openStorePicker();
       return c.toast("ابتدا فروشگاه را انتخاب کنید");
     }
-    if (payment === "wallet" && c.wallet < c.payable)
-      return c.toast(
-        "موجودی کیف پول کافی نیست؛ روش پرداخت دیگری را انتخاب کنید.",
-      );
+    if (payment === 'wallet' && c.wallet < c.payable){
+      c.setSheet(`wallet:${Math.max(0,c.payable-c.wallet)}`);
+      return;
+    }
+    if (deliveryBlocked) return c.toast("نشانی خارج از محدوده است؛ موقعیت معتبر روی نقشه انتخاب کنید.");
     setPlacing(true);
     await c.placeOrder({
-      slot: slot === "now" ? (pickup ? "دریافت حضوری" : "ارسال فوری") : slot,
+      slot: pickup ? "دریافت حضوری" : "ارسال فوری",
       payment,
       deliveryMode: c.orderDeliveryMode,
     });
@@ -457,7 +463,12 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               سبد شما هنوز به فروشگاهی وصل نیست؛ فروشگاه مدنظر را انتخاب کنید.
             </p>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {stores.map((s) => (
+              {c.selectedAddress && !inDeliveryZone(c.selectedAddress) && (
+                <button type="button" onClick={() => c.openAddress("checkout")} className="rounded-2xl bg-brand-soft p-4 text-[12px] font-bold text-brand">
+                  خارج از محدودهٔ پوشش؛ تغییر آدرس
+                </button>
+              )}
+              {(c.selectedAddress && !inDeliveryZone(c.selectedAddress) ? [] : stores).map((s) => (
                 <button
                   key={s.id}
                   type="button"
@@ -548,7 +559,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                   <p className="mt-1 text-[10px] font-medium leading-5 text-muted">
                     {c.cartStore?.name} · {c.cartStore?.address || c.cartStore?.area}
                   </p>
-                  <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-700">
+                  <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-[10px] font-bold text-sky-700">
                     برای دریافت حضوری هزینه‌ای بابت ارسال گرفته نمی‌شود.
                   </p>
                 </div>
@@ -560,59 +571,16 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 <Timer className="h-4.5 w-4.5 text-brand" />{" "}
                 {pickup ? "زمان مراجعه" : "زمان تحویل"}
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSlot("now")}
-                  aria-pressed={slot === "now"}
-                  className={`rounded-2xl border p-3 text-right transition ${slot === "now" ? "border-brand bg-brand-soft" : "border-line"}`}
-                >
-                  <p className="flex items-center gap-1 text-[12px] font-black text-ink">
-                    <Zap className="h-3.5 w-3.5 text-brand" />{" "}
-                    {pickup ? "در اولین فرصت" : "ارسال فوری"}
-                  </p>
-                  <p className="mt-1 text-[10px] font-medium text-muted">
-                    تا {pd(c.cartStore?.minutes ?? 45)} دقیقه دیگر
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSlot("۱۲ تا ۱۴")}
-                  aria-pressed={slot !== "now"}
-                  className={`rounded-2xl border p-3 text-right transition ${slot !== "now" ? "border-brand bg-brand-soft" : "border-line"}`}
-                >
-                  <p className="flex items-center gap-1 text-[12px] font-black text-ink">
-                    <Timer className="h-3.5 w-3.5 text-brand" /> زمان‌بندی‌شده
-                  </p>
-                  <p className="mt-1 text-[10px] font-medium text-muted">
-                    انتخاب بازه
-                  </p>
-                </button>
-              </div>
-              {slot !== "now" && (
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {["۱۲ تا ۱۴", "۱۴ تا ۱۶", "۱۶ تا ۱۸", "۱۸ تا ۲۰"].map(
-                    (s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setSlot(s)}
-                        className={`min-w-0 rounded-xl px-1 py-2 text-[11px] font-extrabold transition ${slot === s ? "bg-ink text-white" : "bg-[#f4f3f0] text-ink"}`}
-                      >
-                        {s}
-                      </button>
-                    ),
-                  )}
-                </div>
-              )}
+              <p className="mt-3 rounded-2xl bg-brand-soft p-3 text-[12px] font-bold text-brand">
+                {pickup ? "دریافت در اولین فرصت" : "ارسال فوری پس از تأیید فروشگاه"}
+              </p>
             </div>
 
               {!pickup &&
                 c.selectedAddress &&
                 !inDeliveryZone(c.selectedAddress) && (
                   <p className="mt-3 rounded-2xl bg-red-50 px-3.5 py-2.5 text-[10.5px] font-bold leading-5 text-red-600">
-                    این منطقه خارج از محدودهٔ ارسال (نظرآباد، آبیک و هشتگرد)
-                    است؛ برای ادامه، آدرس را تغییر دهید.
+                    این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ برای ادامه، آدرس را تغییر دهید.
                   </p>
                 )}
 
@@ -633,6 +601,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                     );
                   setStep("done");
                 }}
+                disabled={deliveryBlocked}
                 className="flex-1 rounded-2xl bg-brand py-3.5 text-[13px] font-black text-white shadow-lg shadow-brand/30 transition active:scale-[0.99]"
               >
                 ادامه: پایان خرید
@@ -655,11 +624,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 </p>
                 <p>
                   زمان:{" "}
-                  {slot === "now"
-                    ? pickup
-                      ? "دریافت در اولین فرصت"
-                      : "ارسال فوری"
-                    : slot}
+                  {pickup ? "دریافت در اولین فرصت" : "ارسال فوری"}
                 </p>
               </div>
 
@@ -721,12 +686,13 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                         },
                       ]
                     : []),
+                  {label: "ارزش افزوده", value: `${fa(c.customerVat)} تومان`, green: false},
                   {
                     label: pickup
                       ? "هزینه ارسال (دریافت حضوری)"
                       : c.deliveryFee === 0
                         ? "هزینه ارسال"
-                        : "ارسال (پرداخت با مشتری)",
+                        : c.deliveryPayAtDoor ? "کرایه (پرداخت درب منزل)" : "ارسال (پرداخت با مشتری)",
                     value:
                       c.deliveryFee === 0
                         ? "رایگان"
@@ -757,6 +723,14 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               </div>
             </div>
 
+            {!pickup && c.deliveryFee > 0 && (
+              <label className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 text-[13px] font-bold">
+                <input type="checkbox" checked={c.deliveryPayAtDoor} onChange={e => c.setDeliveryPayAtDoor(e.target.checked)} />
+                <span>پرداخت هزینهٔ پیک درب منزل
+                  <small className="mt-1 block font-normal text-muted">{fa(c.deliveryFee)} تومان به پیک پرداخت می‌کنید؛ مبلغ کالا جداگانه پرداخت می‌شود.</small>
+                </span>
+              </label>
+            )}
             {/* روش پرداخت */}
             <div className="rounded-3xl border border-line bg-white p-4">
               <p className="flex items-center gap-2 text-[13px] font-black text-ink">
@@ -765,24 +739,16 @@ export function CheckoutView({ c }: { c: AppCtx }) {
               <div className="mt-3 space-y-2">
                 {(
                   [
-                    {
-                      key: "cash",
-                      label: pickup ? "پرداخت در فروشگاه" : "پرداخت در محل",
-                      desc: pickup
-                        ? "پرداخت هنگام دریافت سفارش از فروشگاه."
-                        : "پرداخت به فروشنده هنگام تحویل؛ درگاه آنلاین هنوز فعال نیست.",
-                      icon: Banknote,
-                      disabled: false,
-                    },
+                    {key:"online",label:"پرداخت با بزن‌به‌کارت",desc:onlineEnabled?"بعد از تأیید سفارش وارد صفحهٔ پرداخت می‌شوید؛ ارسال سفارش پس از تأیید پرداخت آغاز می‌شود.":"پرداخت آنلاین هنوز فعال نشده است.",icon:Banknote,disabled:!onlineEnabled},
                     {
                       key: "wallet",
                       label: "پرداخت از کیف پول",
                       desc:
                         c.wallet >= c.payable
                           ? "پرداخت از موجودی کیف پول؛ اگر سفارش لغو شود، مبلغ به کیف پول برمی‌گردد."
-                          : "موجودی کیف پول برای این سفارش کافی نیست.",
+                          : `ابتدا ${fa(Math.max(0,c.payable-c.wallet))} تومان کیف پول را شارژ کنید؛ سپس خرید را تأیید کنید.`,
                       icon: Wallet,
-                      disabled: c.wallet < c.payable,
+                      disabled: false,
                     },
                   ] as const
                 ).map((m) => (
@@ -830,15 +796,15 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                 <TicketPercent className="h-4.5 w-4.5 text-brand" /> کد تخفیف
               </p>
               {c.appliedCode ? (
-                <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl bg-emerald-50 px-3.5 py-3">
+                <div className="mt-3 flex items-start justify-between gap-3 rounded-2xl bg-sky-50 px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-[12px] font-black text-emerald-700">
+                    <p className="text-[12px] font-black text-sky-700">
                       {c.appliedCode} اعمال شد · {fa(c.codeDiscount)} تومان
                       تخفیف
                     </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-emerald-700/80">
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-sky-700/80">
                       {!!c.appliedPromo && (
-                        <span className="rounded-lg bg-white/70 px-1.5 py-0.5 text-[9px] font-black text-emerald-700">
+                        <span className="rounded-lg bg-white/70 px-1.5 py-0.5 text-[9px] font-black text-sky-700">
                           {codeFamilyLabel(c.appliedPromo)}
                         </span>
                       )}
@@ -860,7 +826,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                       c.setAppliedCode(null);
                     }}
                     aria-label="حذف کد تخفیف"
-                    className="shrink-0 text-emerald-700"
+                    className="shrink-0 text-sky-700"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -872,7 +838,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                     <input
                       value={codeInput}
                       onChange={(e) => setCodeInput(e.target.value)}
-                      placeholder="مثلاً NAZ20"
+                      placeholder="کد تخفیف را وارد کنید"
                       dir="ltr"
                       aria-label="کد تخفیف"
                       className="min-w-0 w-full rounded-2xl border border-line px-3.5 py-3 text-left text-[12px] font-bold uppercase outline-none focus:border-brand"
@@ -896,10 +862,10 @@ export function CheckoutView({ c }: { c: AppCtx }) {
             <button
               type="button"
               onClick={submit}
-              disabled={placing}
+              disabled={placing || deliveryBlocked}
               className="w-full rounded-2xl bg-brand py-4 text-[14px] font-black text-white shadow-lg shadow-brand/40 transition enabled:active:scale-[0.99] disabled:opacity-60"
             >
-              {placing ? "در حال ثبت سفارش..." : "ثبت سفارش"}
+              {placing ? 'در حال ثبت سفارش...' : payment==='wallet'&&c.wallet<c.payable ? 'شارژ کسری کیف پول و ادامه خرید' : 'ثبت سفارش'}
             </button>
             <button
               type="button"
@@ -921,14 +887,15 @@ export function CheckoutView({ c }: { c: AppCtx }) {
 
 /* ---------------- Done ---------------- */
 export function DoneView({ c, order }: { c: AppCtx; order: Order }) {
+  if(order.status===-1)return <div className="mx-auto max-w-lg p-6"><h1 className="mb-4 text-xl font-black">سفارش در انتظار پرداخت</h1><PaymentPending c={c} order={order}/><button className="mt-4 text-brand" onClick={()=>{c.go("orders");c.closeSub();}}>سفارش‌های من</button></div>;
   return (
     <div className="fade-rise flex min-h-[360px] flex-col items-center justify-center px-6 py-16 text-center lg:min-h-0">
       <div className="relative h-24 w-24">
         <span
-          className="absolute inset-0 rounded-full bg-emerald-100"
+          className="absolute inset-0 rounded-full bg-sky-100"
           style={{ animation: "success-ring 1.6s ease-out infinite" }}
         />
-        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xl">
+        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-sky-500 text-white shadow-xl">
           <Check className="h-11 w-11" strokeWidth={3} />
         </span>
       </div>
@@ -979,8 +946,7 @@ export function CartDrawer({ c }: { c: AppCtx }) {
         className="fade-in absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
       />
       <div className="drawer-in absolute inset-y-0 left-0 flex w-full max-w-[420px] flex-col border-r border-line bg-white shadow-2xl md:rounded-r-[28px]">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h3 className="text-[15px] font-black text-ink">سبد خرید</h3>
+        <div className="flex items-center justify-end border-b border-line px-5 py-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-brand px-2 text-[11px] font-black text-white">
               {pd(c.cartCount)}

@@ -1,8 +1,17 @@
+import {splitOrderPayment,refundUnpaidWallet} from "../wallet-funding.js";
+import {ensureSellerDeliveryProof} from "../seller-delivery-proof.js";
+import { freeDeliveryBalance, reserveFreeDelivery } from "../free-deliveries.js";
+import { sellerShippingDiscount } from "../shipping-promotion.js";
+import {checkoutBenefits} from "../checkout-benefits.js";
+import {activityStart} from "../activity-fees.js";
+import {paymentConfig} from "../bezanbecard.js";
+import { commissionBreakdown } from "../../shared/commission.mjs";
 import { deliveryQuote, platformSettings } from "../delivery.js";
+import { notifySellerOrder } from "../seller-order-sms.js";
 import { readDeliveryCode } from "../trip-security.js";
 import { firstOffer } from "../product-rules.js";
 import { recordOrderEvent } from "../order-workflow.js";
-import { isZoneCity, resolveCity } from "../zones.js";
+import { serviceCity, addressInServiceArea } from "../service-area.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import { db, mapOrder, walletMovement } from "../db.js";
@@ -40,6 +49,12 @@ router.get("/orders", requireAuth, async (req, res) => {
 });
 router.get("/orders/:id/delivery-code", requireAuth, async (req, res) => {
   res.set("Cache-Control", "no-store");
+  const sellerProof=await db.transaction(async tx=>{
+    const order=await tx.get("SELECT id,delivery_mode FROM orders WHERE id=? AND user_id=? AND status=4 FOR UPDATE",[req.params.id,req.user.id]);
+    if(order?.delivery_mode!=='seller')return null;
+    return ensureSellerDeliveryProof(tx,order.id);
+  });
+  if(sellerProof)return res.json({code:readDeliveryCode(sellerProof.code_encrypted),expiresAt:sellerProof.expires_at});
   const row = await db.get(
     "SELECT d.delivery_otp,d.otp_expires_at FROM orders o JOIN order_deliveries d ON d.order_id=o.id WHERE o.id=? AND o.user_id=? AND o.status=4",
     [req.params.id, req.user.id],
@@ -90,6 +105,8 @@ router.post("/delivery/quote", requireAuth, async (req, res) => {
     "SELECT * FROM addresses WHERE id=? AND user_id=?",
     [Number(req.body.addressId) || 0, req.user.id],
   );
+  if (!addressInServiceArea(address))
+    return res.status(422).json({ error: { code: "out_of_zone", message: "نشانی خارج از محدوده است؛ موقعیت معتبر روی نقشه انتخاب کنید." } });
   let weightKg = 0;
   for (const [id, qty] of Object.entries(req.body.items || {})) {
     const p = await db.get(
@@ -101,14 +118,15 @@ router.post("/delivery/quote", requireAuth, async (req, res) => {
         Number(p.weight_kg) * Math.max(0, Math.min(99, Number(qty) || 0));
   }
   const settings = await platformSettings(db);
-  res.json({
-    quote: deliveryQuote({
+  const previous=await db.get("SELECT id FROM orders WHERE user_id=? AND status<>0 LIMIT 1",[req.user.id]);
+  const quote=deliveryQuote({
       from: store,
       to: address,
       weightKg,
       weather: settings.weather,
-    }),
-  });
+    });
+  const freeCredits=await freeDeliveryBalance(db,req.user.id);
+  res.json({quote:{...quote,fee:previous && freeCredits===0 ? quote.fee : 0,freeDeliveryCredits:freeCredits,firstPurchaseFree:!previous}});
 });
 router.post("/orders", requireAuth, async (req, res) => {
   try {
@@ -263,38 +281,27 @@ router.post("/orders", requireAuth, async (req, res) => {
           message: "نشانی تحویل سفارش لازم است.",
         },
       });
-    // محدودهٔ ارسال: نظرآباد، آبیک و هشتگرد؛ سفارش خارج از این سه شهر
-    // پذیرفته نمی‌شود («خارج از محدوده»).
-    const addressCity =
-      deliveryMode === "pickup"
-        ? ""
-        : String(addressRow?.city ?? "").trim() ||
-          resolveCity(addressText, addressRow?.lat, addressRow?.lng) ||
-          "";
-    if (deliveryMode !== "pickup" && !isZoneCity(addressCity))
+    // Only the approved polygon is accepted, regardless of the typed city name.
+    const addressCity = deliveryMode === "pickup" ? "" : serviceCity(addressRow?.lat, addressRow?.lng) || "";
+    if (deliveryMode !== "pickup" && !addressInServiceArea(addressRow))
       return res.status(422).json({
         error: {
           code: "out_of_zone",
-          message: "این منطقه خارج از محدودهٔ ارسال (نظرآباد، آبیک و هشتگرد) است.",
+          message: "این نقطه خارج از محدودهٔ پوشش نظرآباد است؛ آدرس را تغییر دهید.",
         },
       });
-    // A real payment gateway is not connected yet; do not mark a simulated online payment as paid.
-    if (body.payment === "online")
-      return res.status(400).json({
-        error: {
-          code: "payment_gateway_unavailable",
-          message:
-            "درگاه پرداخت هنوز فعال نیست؛ پرداخت در محل یا از کیف پول را انتخاب کنید.",
-        },
-      });
-    const payment = body.payment === "wallet" ? "wallet" : "cash",
+    if(body.payment && !["online","wallet"].includes(body.payment))return res.status(400).json({error:{code:"invalid_payment_method",message:"فقط پرداخت آنلاین یا کیف پول مجاز است."}});
+    if((body.payment ?? "online") === "online"){
+      try{paymentConfig();}catch{return res.status(503).json({error:{code:"payment_gateway_unavailable",message:"پرداخت بزن‌به‌کارت هنوز در تنظیمات سرور فعال نشده است."}});}
+    }
+    let payment = body.payment === "wallet" ? "wallet" : "online",
       id = `NM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const createdAt = new Date().toISOString(),
-      slot = String(body.slot ?? "ارسال فوری").slice(0, 60);
+      slot = deliveryMode === "pickup" ? "دریافت حضوری" : "ارسال فوری";
     const row = await db.transaction(async (tx) => {
       // Serialize simultaneous first orders for this account so the one-time offer cannot be redeemed twice.
       const account = await tx.get(
-        "SELECT id, wallet FROM users WHERE id=? FOR UPDATE",
+        "SELECT id, wallet, created_at FROM users WHERE id=? FOR UPDATE",
         [req.user.id],
       );
       const liveStore = await tx.get(
@@ -328,7 +335,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           );
       }
       const priorOrder = await tx.get(
-        "SELECT id FROM orders WHERE user_id=? LIMIT 1",
+        "SELECT id FROM orders WHERE user_id=? AND status<>0 LIMIT 1",
         [req.user.id],
       );
       const redeemed = await tx.get(
@@ -340,7 +347,7 @@ router.post("/orders", requireAuth, async (req, res) => {
       // واحد از یکی از آن‌ها را تخفیف می‌گیرد.
       const offerRow = firstOrderProductId
         ? await tx.get(
-            `SELECT o.percent, o.min_basket FROM store_first_offers o
+            `SELECT COALESCE(f.percent,o.percent) AS percent, o.min_basket FROM store_first_offers o
                JOIN store_first_offer_products f ON f.offer_id=o.id
               WHERE o.store_id=? AND o.active=1 AND f.product_id=?`,
             [storeId, firstOrderProductId],
@@ -374,8 +381,25 @@ router.post("/orders", requireAuth, async (req, res) => {
               ),
               weather: settings.weather,
             });
-      const delivery = quote.fee;
-      const total = Math.max(0, subtotal - discount + delivery);
+      let {delivery,customerFee}=checkoutBenefits({goods:Math.max(0,subtotal-discount),quotedDelivery:quote.fee,hasPriorOrder:Boolean(priorOrder),registeredAt:account?.created_at});
+      const sellerShipping = sellerShippingDiscount(storeRow, subtotal-discount, delivery, deliveryMode);
+      if(sellerShipping>0) delivery=0;
+      quote.sellerShipping = sellerShipping;
+      const giftedShipping=deliveryMode === "courier" && delivery>0 && await freeDeliveryBalance(tx,req.user.id)>0 ? delivery : 0;
+      if(giftedShipping>0) delivery=0;
+      quote.giftedShipping=giftedShipping;
+      const sellerStart = payment === "wallet" ? await activityStart(tx,"seller",storeRow.seller_id) : null;
+      // Platform-funded promotions do not reduce the seller's entitlement.
+      let sellerFee = commissionBreakdown(Math.max(0, subtotal - sellerDiscount), sellerStart);
+      const payDeliveryAtDoor = deliveryMode === "courier" && body.deliveryPayment === "door" && delivery > 0;
+      quote.deliveryPayment = payDeliveryAtDoor ? "door" : "prepaid";
+      quote.collectAtDoor = payDeliveryAtDoor ? delivery : 0;
+      const prepaidDelivery = payDeliveryAtDoor ? 0 : delivery;
+      const total = Math.max(0, subtotal - discount + prepaidDelivery + customerFee.amount);
+      const split=payment==='online'?splitOrderPayment(total,account?.wallet,body.useWallet===true):{contribution:0,remaining:0};
+      if(payment==='online'&&split.remaining===0){payment='wallet';sellerFee=commissionBreakdown(Math.max(0,subtotal-sellerDiscount),await activityStart(tx,'seller',storeRow.seller_id));}
+      quote.walletContribution=payment==='wallet'?total:split.contribution;
+      if(payment==='online'&&(!Number.isSafeInteger(split.remaining*10)||split.remaining*10<10000||split.remaining*10>2000000000))throw error(400,'invalid_payment_amount','مبلغ باقی‌مانده خارج از بازهٔ پرداخت است.');
       // Wallet payment settles the order up-front: the balance is debited in
       // this same transaction (the account row is already locked above) and the
       // order is marked paid. If the store later cancels, the money is credited
@@ -395,6 +419,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           note: `پرداخت سفارش ${id} از کیف پول`,
         });
       }
+      if(payment==='online'&&split.contribution>0)await walletMovement(tx,{userId:req.user.id,orderId:id,kind:'mixed_payment',amount:-split.contribution,note:`سهم کیف پول سفارش ${id}`});
       for (const item of items) {
         const changed = await tx.run(
           "UPDATE products SET stock=stock-? WHERE id=? AND seller_id=? AND stock>=?",
@@ -407,7 +432,7 @@ router.post("/orders", requireAuth, async (req, res) => {
         `INSERT INTO orders (id, user_id, store_id, store_name, items, subtotal, discount, delivery, total,
           address_title, address_text, address_city, slot, payment, payment_status, promo_code, status, time, created_at,
           reassign_started_at, reassign_count, reassign_history, delivery_mode)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 0, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         [
           id,
           req.user.id,
@@ -416,7 +441,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           JSON.stringify(items),
           subtotal,
           discount,
-          delivery,
+          prepaidDelivery,
           total,
           addressTitle,
           addressText,
@@ -425,6 +450,7 @@ router.post("/orders", requireAuth, async (req, res) => {
           payment,
           payment === "wallet" ? "paid" : "unpaid",
           promoCode,
+          payment === "online" ? -1 : 1,
           orderTime(),
           createdAt,
           createdAt,
@@ -435,7 +461,7 @@ router.post("/orders", requireAuth, async (req, res) => {
         ],
       );
       await tx.run(
-        "UPDATE orders SET destination_lat=?,destination_lng=?,fare_details=?,courier_fee=?,courier_commission_rate=?,platform_commission=?,first_offer_discount=?,seller_discount=?,platform_discount=? WHERE id=?",
+        "UPDATE orders SET destination_lat=?,destination_lng=?,fare_details=?,courier_fee=?,courier_commission_rate=?,platform_commission=?,first_offer_discount=?,seller_discount=?,platform_discount=?,customer_vat=?,customer_commission_rate=?,seller_commission_rate=?,seller_net_amount=? WHERE id=?",
         [
           deliveryMode === "pickup"
             ? storeRow.lat ?? null
@@ -444,18 +470,21 @@ router.post("/orders", requireAuth, async (req, res) => {
             ? storeRow.lng ?? null
             : addressRow?.lng ?? null,
           JSON.stringify(quote),
-          quote.fee,
-          settings.courierCommissionPercent,
-          Math.round(
-            ((subtotal - sellerDiscount) * settings.commissionPercent) / 100,
-          ),
+          Number(quote.fee || 0),
+          0, // The actual courier rate is fixed when that courier claims the trip.
+          sellerFee.amount,
           firstOrderDiscount,
           sellerDiscount,
           platformDiscount,
+          customerFee.amount,
+          customerFee.rate,
+          sellerFee.rate,
+          sellerFee.net - sellerShipping,
           id,
         ],
       );
-      await recordOrderEvent(tx, id, 1, "customer", req.user.id);
+      if(giftedShipping>0) await reserveFreeDelivery(tx,req.user.id,id);
+      await recordOrderEvent(tx, id, payment === "online" ? -1 : 1, "customer", req.user.id);
       if (promo)
         await consumePromo(tx, {
           promo,
@@ -476,6 +505,7 @@ router.post("/orders", requireAuth, async (req, res) => {
       );
       return tx.get("SELECT * FROM orders WHERE id=?", [id]);
     });
+    if(payment!=="online")await notifySellerOrder(db, storeRow.seller_id, row);
     res.status(201).json({ order: mapOrder(row) });
   } catch (err) {
     if (err?.code === "ER_DUP_ENTRY" && promoCode)
@@ -543,7 +573,7 @@ router.patch("/orders/:id/reassign", requireAuth, async (req, res) => {
   }
 });
 router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
-  const row = await db.get("SELECT * FROM orders WHERE id=? AND user_id=?", [
+  let row = await db.get("SELECT * FROM orders WHERE id=? AND user_id=?", [
     req.params.id,
     req.user.id,
   ]);
@@ -551,7 +581,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
     return res
       .status(404)
       .json({ error: { code: "not_found", message: "سفارش پیدا نشد." } });
-  if (Number(row.status) !== 1)
+  if (![1,-1].includes(Number(row.status)))
     return res.status(409).json({
       error: {
         code: "not_cancelable",
@@ -559,8 +589,10 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
       },
     });
   await db.transaction(async (tx) => {
+    row=await tx.get("SELECT * FROM orders WHERE id=? AND user_id=? FOR UPDATE",[req.params.id,req.user.id]);
+    if(!row||![1,-1].includes(Number(row.status)))throw error(409,"not_cancelable","وضعیت سفارش تغییر کرده است.");
     const changed = await tx.run(
-      "UPDATE orders SET status=0 WHERE id=? AND user_id=? AND status=1",
+      "UPDATE orders SET status=0 WHERE id=? AND user_id=? AND status IN (-1,1)",
       [row.id, req.user.id],
     );
     if (!changed.affectedRows)
@@ -572,6 +604,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
     await recordOrderEvent(tx, row.id, 0, "customer", req.user.id);
     // A cancelled order returns its single-use discount code to the account.
     await releasePromo(tx, row.id);
+    if(Number(row.status)===-1)await tx.run("DELETE FROM first_offer_redemptions WHERE order_id=?",[row.id]);
     const items = Array.isArray(row.items)
       ? row.items
       : JSON.parse(row.items || "[]");
@@ -582,6 +615,7 @@ router.patch("/orders/:id/cancel", requireAuth, async (req, res) => {
       ]);
     // Money already captured for this order (wallet payment) is credited back
     // to the wallet and stays there until the customer spends it again.
+    await refundUnpaidWallet(tx,row);
     if (row.payment_status === "paid") {
       await walletMovement(tx, {
         userId: req.user.id,

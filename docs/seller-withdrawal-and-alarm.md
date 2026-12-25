@@ -1,0 +1,9 @@
+# Seller withdrawal request and order chime
+
+Withdrawal bug: sellerApi.withdraw pre-serialized its body, then call() serialized it again. Express strict JSON rejects the resulting root JSON string with bad_json before the withdrawal route runs. Pass the object into call() instead. Amount, IBAN, balance, account-active and store-approval checks remain intact. This is a frontend fix; publish a fresh seller bundle and reload the page. It does not resolve a genuine balance/IBAN validation failure or prove a live withdrawal succeeded.
+
+Seller orders now refresh every 15 seconds across all signed-in pages, not just Orders. The currently selected store remains the scope. Status 1 orders trigger an immediate three-note chime once browser audio is unlocked and repeat every 15 seconds until accepted/rejected/canceled (a refreshed or locally updated list clears pending status). Status 2 preparation and completed/canceled orders do not trigger reminders. The header has a persistent sound on/off toggle; preferences are stored locally. An outstanding-order banner links to Orders and offers audio activation when necessary. The alarm interval is cleaned up on logout, no pending orders, mute, or unmount. No backend scheduler or push service was added.
+
+Browser restrictions: a user gesture is required for audio on many devices. Hidden/sleeping tabs can be throttled or suspended; closing the panel stops reminders. This is not a guaranteed background notification system. Keep the panel open and sound enabled. Incoming orders become visible on the next 15-second poll; a failed poll retains the last known list.
+
+Verification: compiled actual seller API tested with a mocked fetch to ensure a single object JSON payload; alarm wiring/timer guards checked; two wallet accounting tests passed. Seller TypeScript and Vite production build passed. Live production withdrawal, real audio playback and mobile/background behavior were not end-to-end tested.

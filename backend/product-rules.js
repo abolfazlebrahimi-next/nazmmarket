@@ -16,7 +16,7 @@ export function sellerPrice(base, percent, maximum) {
   };
 }
 /**
- * «خرید اول» فروشگاهی: فروشنده چند کالا با درصد تخفیف (۲۵٪ به بالا) و حداقل
+ * «خرید اول» فروشگاهی: فروشنده چند کالا با درصد تخفیف (۱۵٪ به بالا) و حداقل
  * مبلغ سبد تعیین می‌کند. مشتری فقط یکی از آن کالاها را انتخاب می‌کند و فقط
  * «یک واحد» از همان کالا تخفیف می‌گیرد؛ مابقی سبد (کالاهای دیگر همان فروشگاه)
  * با قیمت عادی محاسبه می‌شود. تخفیف از همان لحظهٔ انتخاب اعمال می‌شود و حداقل
@@ -33,7 +33,7 @@ export function firstOffer(items, productId, used, offer) {
       code: "first_offer_used",
     });
   const percent = Number(offer?.percent ?? 0);
-  if (!Number.isFinite(percent) || percent < 25 || percent > 100)
+  if (!Number.isFinite(percent) || percent < 15 || percent > 100)
     throw Object.assign(
       new Error("پیشنهاد خرید اول برای این کالا فعال نیست."),
       { status: 400, code: "first_offer_invalid" },

@@ -1,7 +1,8 @@
+import {unbindNotificationSession} from "../notifications-service.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import { db, mapAddress, mapUser } from "../db.js";
-import { bearerToken, createSession, destroySession, hashPassword, isValidPhone, loginThrottle, normalizePhone, requireAuth, verifyPassword } from "../auth.js";
+import { bearerToken, createSession, hashPassword, isValidPhone, loginThrottle, normalizePhone, requireAuth, verifyPassword } from "../auth.js";
 const router = Router();
 const bad = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 const sanitizeName = (v) => String(v ?? "").trim().slice(0, 40);
@@ -17,6 +18,16 @@ const OTP_PURPOSE_SIGNUP = "signup";
 const otpRequestAttempts = new Map();
 const otpSendingPhones = new Set();
 const genericOtpMessage = "اگر شماره معتبر باشد، کد پیامکی ارسال می‌شود.";
+
+// Failed attempts must be visible alongside accepted attempts in the admin
+// SMS diagnostics, without persisting a phone number or an OTP value.
+async function recordOtpFailure(requestId,purpose,httpStatus,status){
+  try{await db.run("INSERT INTO otp_dispatches (request_id,purpose,http_status,provider_id,status,created_at) VALUES (?,?,?,?,?,?)",[requestId,purpose,httpStatus,null,status,new Date().toISOString()]);}
+  catch{console.warn("[auth:otp] dispatch audit unavailable",{requestId});}
+}
+function otpFailure(res,status,code,message,requestId){
+  return res.status(status).json({error:{code,message,requestId}});
+}
 
 function otpRequestThrottle(req, res, next) {
   const now = Date.now();
@@ -152,12 +163,31 @@ router.post("/register", (_req, res) =>
   bad(res, 410, "otp_verification_required", "برای ساخت حساب، ابتدا شماره موبایل را با کد پیامکی تأیید کنید."),
 );
 
+// Phone-first UI routing: no session, personal information or signup proof is issued.
+const discoveryAttempts = new Map();
+router.post("/entry-method", (req,res,next)=>{
+  const now=Date.now(),key=req.ip||"unknown",windowMs=15*60000;
+  for(const [ip,row] of discoveryAttempts)if(now-row.at>=windowMs)discoveryAttempts.delete(ip);
+  const row=discoveryAttempts.get(key)||{at:now,count:0};
+  if(row.count>=40)return bad(res,429,"too_many_attempts","تعداد بررسی شماره زیاد است؛ کمی بعد دوباره تلاش کنید.");
+  row.count++;discoveryAttempts.set(key,row);next();
+}, async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  const phone=normalizePhone(req.body?.phone),role=req.body?.role??"customer";
+  const table={customer:"users",seller:"seller_accounts",courier:"courier_accounts"}[role];
+  if(!isValidPhone(phone)||!Object.hasOwn({customer:1,seller:1,courier:1},role))return bad(res,400,"invalid_request","شماره موبایل و نوع حساب معتبر وارد کنید.");
+  const account=await db.get(`SELECT id FROM ${table} WHERE phone=?`,[phone]);
+  res.json({method:account?"password":"otp"});
+});
 router.post("/otp/request", otpRequestThrottle, async (req, res) => {
   const phone = normalizePhone(req.body?.phone ?? "");
-  const purpose = req.body?.purpose ?? OTP_PURPOSE_LOGIN;
+  const role = req.body?.role;
+  if (role !== undefined && !["seller", "courier"].includes(role))
+    return bad(res, 400, "invalid_otp_role", "نوع حساب معتبر نیست.");
+  const purpose = role ? `${role}_login` : req.body?.purpose ?? OTP_PURPOSE_LOGIN;
   if (!isValidPhone(phone))
     return bad(res, 400, "invalid_phone", "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.");
-  if (![OTP_PURPOSE_LOGIN, OTP_PURPOSE_PASSWORD_RESET].includes(purpose))
+  if (![OTP_PURPOSE_LOGIN, OTP_PURPOSE_PASSWORD_RESET, "seller_login", "courier_login"].includes(purpose))
     return bad(res, 400, "invalid_otp_purpose", "نوع درخواست کد معتبر نیست.");
   const endpoint = melipayamakOtpUrl();
   if (!endpoint || !otpHashConfigured())
@@ -190,6 +220,7 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
 
   otpSendingPhones.add(phone);
   let stage = "provider_request";
+  const requestId = crypto.randomUUID(), startedAt = Date.now();
   try {
     const providerResponse = await fetch(endpoint, {
       method: "POST",
@@ -210,6 +241,7 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
         ? providerPayload.status
         : undefined;
       console.warn("[auth:otp] provider response rejected", {
+        requestId, elapsedMs: Date.now() - startedAt, deliveryConfirmed: false,
         httpStatus: providerResponse.status,
         contentType: providerResponse.headers.get("content-type")?.split(";")[0] ?? "unknown",
         codeType: rawCode === undefined ? "missing" : rawCode === null ? "null" : typeof rawCode,
@@ -217,7 +249,8 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
         statusType: rawStatus === undefined ? "missing" : rawStatus === null ? "null" : typeof rawStatus,
         statusPreview: safeProviderStatus(rawStatus, endpoint, phone, code),
       });
-      return bad(res, 502, "otp_send_failed", "ارسال کد پیامکی انجام نشد؛ کمی بعد دوباره تلاش کنید.");
+      await recordOtpFailure(requestId,purpose,providerResponse.status,providerResponse.ok?"invalid_response":"rejected");
+      return otpFailure(res, 502, "otp_send_failed", "سرویس پیامک ارسال کد را تأیید نکرد؛ کمی بعد دوباره تلاش کنید.",requestId);
     }
 
     stage = "otp_storage";
@@ -235,22 +268,59 @@ router.post("/otp/request", otpRequestThrottle, async (req, res) => {
     const rawStatus = providerPayload && typeof providerPayload === "object"
       ? providerPayload.status
       : undefined;
+    const receipt=String(providerPayload?.recId ?? providerPayload?.messageId ?? "");
+    const providerId=/^[a-zA-Z0-9_-]{1,80}$/.test(receipt)?receipt:null;
+    try{await db.run("INSERT INTO otp_dispatches (request_id,purpose,http_status,provider_id,status,created_at) VALUES (?,?,?,?,?,?)",[requestId,purpose,providerResponse.status,providerId,"accepted",new Date().toISOString()]);}catch{console.warn("[auth:otp] dispatch audit unavailable",{requestId});}
     console.info("[auth:otp] provider accepted OTP", {
+      requestId, elapsedMs: Date.now() - startedAt, deliveryConfirmed: false,
       httpStatus: providerResponse.status,
       purpose,
+      providerId,
       codeType: rawCode === undefined ? "missing" : rawCode === null ? "null" : typeof rawCode,
       codeLength: code.length,
       statusPreview: safeProviderStatus(rawStatus, endpoint, phone, code),
     });
     return res.json({ ok: true, message: genericOtpMessage });
   } catch (error) {
-    console.warn("[auth:otp] request failed", { stage, ...safeOtpErrorDetails(error) });
+    console.warn("[auth:otp] request failed", { requestId, elapsedMs: Date.now() - startedAt, stage, ...safeOtpErrorDetails(error) });
+    await recordOtpFailure(requestId,purpose,0,stage === "otp_storage"?"storage_failed":"connection_failed");
     if (stage === "otp_storage")
-      return bad(res, 500, "otp_store_failed", "ثبت کد ورود انجام نشد؛ کمی بعد دوباره تلاش کنید.");
-    return bad(res, 502, "otp_send_failed", "ارسال کد پیامکی انجام نشد؛ کمی بعد دوباره تلاش کنید.");
+      return otpFailure(res, 500, "otp_store_failed", "ثبت کد ورود انجام نشد؛ کمی بعد دوباره تلاش کنید.",requestId);
+    return otpFailure(res, 502, "otp_send_failed", "ارتباط با سرویس پیامک انجام نشد؛ کمی بعد دوباره تلاش کنید.",requestId);
   } finally {
     otpSendingPhones.delete(phone);
   }
+});
+
+// Role-specific consumption cannot mint customer/admin sessions. New numbers
+// receive only a short-lived role-bound registration challenge.
+router.post("/otp/panel/verify", loginThrottle, async (req, res) => {
+  if (!otpHashConfigured()) return bad(res, 503, "otp_unavailable", "ورود پیامکی پیکربندی نشده است.");
+  const role = req.body?.role;
+  if (!["seller", "courier"].includes(role)) return bad(res, 400, "invalid_otp_role", "نوع حساب معتبر نیست.");
+  const phone = normalizePhone(req.body?.phone ?? ""), code = normalizePhone(req.body?.code ?? "");
+  if (!isValidPhone(phone) || !isOtpCode(code)) return bad(res, 400, "invalid_otp", "شماره یا کد معتبر نیست.");
+  const result = await db.transaction(async (tx) => {
+    if (!await consumeOtp(tx, phone, code, `${role}_login`)) return null;
+    const sellerRole = role === "seller";
+    const account = await tx.get(sellerRole
+      ? "SELECT id,active FROM seller_accounts WHERE phone = ? FOR UPDATE"
+      : "SELECT id FROM courier_accounts WHERE phone = ? FOR UPDATE", [phone]);
+    if (!account) {
+      const signupToken=crypto.randomBytes(32).toString("hex"),now=Date.now();
+      await tx.run("DELETE FROM auth_otp_challenges WHERE phone = ? AND purpose = ?",[phone,`${role}_signup`]);
+      await tx.run("INSERT INTO auth_otp_challenges (token_hash, phone, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",[crypto.createHash("sha256").update(signupToken).digest("hex"),phone,`${role}_signup`,now+OTP_CHALLENGE_TTL_MS,now]);
+      return {needsRegistration:true,signupToken};
+    }
+    if (sellerRole && !account.active) return null;
+    const token = crypto.randomBytes(32).toString("hex");
+    await tx.run(sellerRole
+      ? "INSERT INTO seller_sessions (token,seller_id,created_at) VALUES (?,?,?)"
+      : "INSERT INTO courier_sessions (token,courier_id,created_at) VALUES (?,?,?)", [token, account.id, new Date().toISOString()]);
+    return {token};
+  });
+  if (!result) return bad(res, 401, "invalid_otp", "کد ورود نادرست یا منقضی شده است.");
+  res.json(result);
 });
 
 router.post("/otp/verify", loginThrottle, async (req, res) => {
@@ -288,6 +358,7 @@ router.post("/otp/verify", loginThrottle, async (req, res) => {
       "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
       [token, user.id, new Date().toISOString()],
     );
+    await tx.run("UPDATE users SET last_login_at=?,last_seen_at=? WHERE id=?", [new Date().toISOString(),new Date().toISOString(),user.id]);
     return { token, user: mapUser(user), addresses };
   });
 
@@ -341,6 +412,7 @@ router.post("/otp/register", async (req, res) => {
         [token, user.id, createdAt],
       );
       await tx.run("DELETE FROM auth_otp_challenges WHERE token_hash = ?", [tokenHash]);
+      await tx.run("UPDATE users SET last_login_at=?,last_seen_at=? WHERE id=?", [createdAt,createdAt,user.id]);
       return { token, user: mapUser(user), addresses: [] };
     });
   } catch (error) {
@@ -443,7 +515,7 @@ router.post("/login", loginThrottle, async (req, res) => {
   const addresses = (await db.all("SELECT * FROM addresses WHERE user_id = ? ORDER BY id ASC", [row.id])).map(mapAddress);
   res.json({ token, user: mapUser(row), addresses });
 });
-router.post("/logout", async (req, res) => { await destroySession(bearerToken(req)); res.json({ ok: true }); });
+router.post("/logout", async (req, res) => { await unbindNotificationSession(bearerToken(req),"customer"); res.json({ ok: true }); });
 router.get("/me", requireAuth, (req, res) => res.json({ user: req.user }));
 router.patch("/profile", requireAuth, async (req, res) => {
   const firstName = sanitizeName(req.body?.firstName ?? req.user.firstName), lastName = sanitizeName(req.body?.lastName ?? req.user.lastName);

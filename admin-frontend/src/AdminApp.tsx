@@ -1,5 +1,11 @@
+import AdminLogin from "./AdminLogin";
+import Notifications from "./Notifications";
+import HomeSections from "./HomeSections";
+import { userFacingError } from "../../shared/userFacingError.mjs";
+import SmsCenter from "./SmsCenter";
+import OrderControl from "./OrderControl";
+import { apiUrl, apiMedia } from "../../shared/apiBaseLocal";
 import Operations from "./Operations";
-import { askConfirm } from "./confirm";
 import Promotions from "./Promotions";
 import Customers from "./Customers";
 import Waitlist from "./Waitlist";
@@ -17,6 +23,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  MessageSquare,
   X,
   Pencil,
   Menu,
@@ -69,12 +76,15 @@ const pageHints: Record<string, string> = {
   dashboard: "نمای کلی عملکرد امروز",
   orders: "پیگیری و مداخله در چرخهٔ سفارش",
   users: "مشتریان، شماره تماس و سابقهٔ خرید",
+  wallets: "افزایش و کاهش موجودی کیف پول مشتریان و مشاهده گردش حساب",
   waitlist: "مدیریت ثبت‌نام‌های در انتظار از API هاست",
   promotions: "کدهای تخفیف سراسری و اختصاصی",
   products: "بانک مرکزی کالاها",
   stores: "تأیید و کنترل فروشگاه‌ها",
   couriers: "بررسی مدارک و فعال‌سازی سفیرها",
   operations: "کارمزد، برداشت‌ها و پشتیبانی",
+  notifications:"ارسال فوری و زمان‌بندی‌شده، صندوق اعلان و پیگیری پذیرش FCM",
+  sms: "ارسال تکی و انبوه و پیگیری پیامک‌ها",
 };
 type StatGroup = { title: string; note: string; keys: string[]; hero?: string[] };
 const statGroups: StatGroup[] = [
@@ -219,7 +229,7 @@ async function api(path: string, init: RequestInit = {}) {
   if (init.body && !(init.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   const token = adminToken();
-  if (!token && path !== "/login") {
+  if (!token && !["/login", "/login/otp", "/login/verify"].includes(path)) {
     const message = "برای دیدن این بخش، اول وارد حساب مدیر شوید.";
     expireAdminSession(message);
     throw new Error(message);
@@ -227,29 +237,29 @@ async function api(path: string, init: RequestInit = {}) {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   let res: Response;
   try {
-    res = await fetch("/api/admin" + path, { ...init, headers });
+    res = await fetch(apiUrl("/admin" + path), { ...init, headers });
   } catch {
-    throw new Error("ارتباط با سرور مدیریت برقرار نشد؛ دوباره تلاش کنید.");
+    throw new Error(userFacingError(null, 0));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const message = data?.error?.message;
-    if (res.status === 401 && path != "/login")
+    if (res.status === 401 && !["/login", "/login/otp", "/login/verify", "/security/phone/request", "/security/phone/confirm"].includes(path))
       expireAdminSession(
         typeof message === "string" && message.trim()
           ? message
           : "نشست مدیریت تمام شده است؛ دوباره وارد شوید.",
       );
     throw new Error(
-      typeof message === "string" && message.trim()
-        ? message
-        : "درخواست مدیریت انجام نشد؛ اطلاعات را بررسی و دوباره تلاش کنید.",
+      userFacingError(message, res.status),
     );
   }
-  return data;
+  return apiMedia(data);
 }
 export default function AdminApp() {
+  const [controlId,setControlId]=useState<string|null>(null);
   const [logged, setLogged] = useState(!!adminToken());
+
   const [page, setPage] = useState("dashboard"),
     [data, setData] = useState<Row>({
       stats: {},
@@ -278,6 +288,7 @@ export default function AdminApp() {
     [tableLoading, setTableLoading] = useState(true);
   const [review, setReview] = useState<Courier | null>(null),
     [reason, setReason] = useState(""),
+    [reviewError, setReviewError] = useState(""),
     [navOpen, setNavOpen] = useState(false);
   async function load() {
     setBusy(true);
@@ -389,6 +400,7 @@ export default function AdminApp() {
         ["dashboard", "نمای کلی", LayoutDashboard],
         ["orders", "سفارش‌ها", ShoppingBag],
         ["users", "کاربران", Users],
+        ["wallets", "مدیریت کیف پول مشتریان", Wallet],
         ["waitlist", "لیست انتظار", ClipboardList],
       ],
     },
@@ -397,6 +409,7 @@ export default function AdminApp() {
       items: [
         ["promotions", "کدهای تخفیف", TicketPercent],
         ["products", "بانک محصولات", Boxes],
+        ["home-sections", "چیدمان صفحهٔ اصلی", LayoutDashboard],
         ["stores", "فروشندگان", Store],
       ],
     },
@@ -405,6 +418,8 @@ export default function AdminApp() {
       items: [
         ["couriers", "احراز هویت سفیر", Bike],
         ["operations", "مالی و پشتیبانی", ShieldCheck],
+        ["sms", "مرکز پیامک", MessageSquare],
+        ["notifications", "مدیریت اعلان‌ها", MessageSquare],
       ],
     },
   ];
@@ -412,67 +427,7 @@ export default function AdminApp() {
   /* A dashboard that has not answered yet shows placeholders, not zeros: «۰»
      would read as a dead marketplace for the second it takes to load. */
   const ready = Object.keys(data.stats).length > 0;
-  if (!logged)
-    return (
-      <main className="login-wrap">
-        <form
-          className="login-card"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const b = new FormData(e.currentTarget);
-            setBusy(true);
-            try {
-              const r = await api("/login", {
-                method: "POST",
-                body: JSON.stringify(Object.fromEntries(b)),
-              });
-              setAdminToken(r.token);
-              expiring = false;
-              setLogged(true);
-              setError("");
-            } catch (err) {
-              setError((err as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <span className="brand-icon brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
-          </span>
-          <p className="eyebrow">NAZARABAD SHOP / CONTROL CENTER</p>
-          <h1>مدیریت یکپارچه نظرآباد شاپ</h1>
-          <p>ورود مخصوص مدیر مجاز سامانه</p>
-          <label className="naz-floating-field">
-            <span className="naz-floating-label">نام کاربری</span>
-            <input
-              name="username"
-              required
-              autoComplete="username"
-              placeholder=" "
-            />
-          </label>
-          <label className="naz-floating-field">
-            <span className="naz-floating-label">رمز عبور</span>
-            <input
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              placeholder=" "
-            />
-          </label>
-          {error && (
-            <p className="alert error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="primary" disabled={busy}>
-            {busy ? "در حال ورود…" : "ورود به پنل مدیریت"}
-          </button>
-        </form>
-      </main>
-    );
+  if(!logged)return <AdminLogin api={api} onToken={token=>{setAdminToken(token);expiring=false;setLogged(true);setError('');}}/>;
   return (
     <div className={`admin-shell${navOpen ? " nav-open" : ""}`}>
       <button
@@ -484,7 +439,7 @@ export default function AdminApp() {
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-icon brand-logo-frame">
-            <img src="/branding/nazarabad-shop-logo.jpg" alt="" aria-hidden="true" />
+            <img src="/branding/nazarabad-shop-logo.png" alt="" aria-hidden="true" />
           </span>
           <div>
             <b>نظرآباد شاپ</b>
@@ -551,6 +506,12 @@ export default function AdminApp() {
           <LogOut size={17} /> خروج از حساب
         </button>
       </aside>
+      <nav className="admin-mobile-bottom" aria-label="ناوبری موبایل مدیریت">
+        {nav.filter(([id]) => ["dashboard","orders","stores","couriers"].includes(id)).map(([id,label,Icon]) => (
+          <button key={id} type="button" aria-current={page===id?"page":undefined} onClick={() => { setPage(id); setQuery(""); setFilter("all"); setNavOpen(false); }}><Icon size={20}/><span>{label}</span></button>
+        ))}
+        <button type="button" onClick={() => setNavOpen(true)}><Menu size={20}/><span>بیشتر</span></button>
+      </nav>
       <main className="content">
         <header className="topbar">
           <span className="topbar-left">
@@ -599,7 +560,7 @@ export default function AdminApp() {
             {error}
           </div>
         )}
-        {page === "promotions" ? (
+        {page === "home-sections" ? (<HomeSections api={api}/>) : page === "promotions" ? (
           <Promotions api={api} />
         ) : page === "dashboard" ? (
           <>
@@ -711,6 +672,8 @@ export default function AdminApp() {
           </>
         ) : page === "waitlist" ? (
           <Waitlist />
+        ) : page === "notifications" ? (<Notifications api={api}/>) : page === "sms" ? (
+          <SmsCenter api={api} />
         ) : page === "operations" ? (
           <Operations api={api} />
         ) : (
@@ -848,7 +811,7 @@ export default function AdminApp() {
                                   const documentToken = adminToken();
                                   const r = documentToken
                                     ? await fetch(
-                                        `/api/admin/couriers/${c.id}/documents/${kind}`,
+                                        apiUrl(`/admin/couriers/${c.id}/documents/${kind}`),
                                         {
                                           headers: {
                                             Authorization: `Bearer ${documentToken}`,
@@ -886,7 +849,6 @@ export default function AdminApp() {
                           ))}
                         </div>
                       )}
-                      {c.verification_status !== "unsubmitted" && (
                         <button
                           onClick={async () => {
                             try {
@@ -903,12 +865,12 @@ export default function AdminApp() {
                         >
                           مشاهده اطلاعات هویتی و موتور
                         </button>
-                      )}
+
                       {c.verification_status === "pending" && (
                         <button
                           className="primary full"
                           onClick={() => {
-                            setReview(c);
+                            setReviewError(""); setReview(c);
                             setReason("");
                           }}
                         >
@@ -937,13 +899,14 @@ export default function AdminApp() {
                     "وضعیت",
                     "پیگیری",
                     "بازیابی تحویل",
+                    "کنترل مدیریتی",
                   ]}
                   rows={tableRows.map((o: Row) => [
                     o.id,
                     o.storeName,
                     money(o.total) + " تومان",
                     <span className={`badge stage-${o.status}`}>
-                      {statuses[o.status]}
+                      {(o.status===-1?"در انتظار پرداخت":statuses[o.status])}
                     </span>,
                     <button
                       onClick={async () => {
@@ -958,27 +921,8 @@ export default function AdminApp() {
                     >
                       تاریخچه
                     </button>,
-                    o.status === 4 ? (
-                      <button
-                        disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await askConfirm(
-                              "کد تحویل قبلی باطل شود؟ کد جدید فقط در حساب مشتری نمایش داده می‌شود.",
-                              "بله، بازنشانی شود",
-                            )
-                          )
-                            await action(
-                              `/orders/${o.id}/reset-delivery-code`,
-                              {},
-                            );
-                        }}
-                      >
-                        بازنشانی کد تحویل
-                      </button>
-                    ) : (
-                      "—"
-                    ),
+                    o.status === 4 ? <button onClick={()=>setControlId(o.id)}>بازیابی تحویل با دلیل</button> : "—",
+                    <button onClick={()=>setControlId(o.id)}>مدیریت کامل سفارش</button>,
                   ])}
                 />
                 <p className="definition">
@@ -986,14 +930,15 @@ export default function AdminApp() {
                 </p>
               </section>
             )}
-            {page === "users" && <Customers api={api} />}
+            {(page === "users" || page === "wallets") && <Customers api={api} walletMode={page=== "wallets"} />}
             {page === "stores" && (
               <section className="panel">
                 <Table
-                  headings={["فروشگاه", "نشانی", "وضعیت", "مدیریت"]}
+                  headings={["فروشگاه", "نشانی", "اطلاعات", "وضعیت", "مدیریت"]}
                   rows={data.stores.filter(match).map((s: Row) => [
                     s.name,
                     s.address,
+                    <button onClick={async () => { try { const r = await api(`/stores/${s.id}/profile`); setCourierProfile({...r.profile, profileRole:"seller"}); } catch(e) { setError((e as Error).message); } }}>اطلاعات کامل فروشنده</button>,
                     <span
                       className={`badge ${s.is_active ? "approved" : "pending"}`}
                     >
@@ -1158,6 +1103,7 @@ export default function AdminApp() {
             />
             <small>برای رد یا درخواست اصلاح، ثبت دلیل الزامی است.</small>
           </label>
+          {reviewError && <p className="alert error" role="alert">{reviewError}</p>}
           <div className="review-actions">
             {[
               ["approved", "تأیید مدارک"],
@@ -1167,8 +1113,12 @@ export default function AdminApp() {
               <button
                 className={status === "approved" ? "primary" : "secondary"}
                 key={status}
-                disabled={busy || (status !== "approved" && !reason.trim())}
+                disabled={busy}
                 onClick={async () => {
+                  if (status !== "approved" && !reason.trim()) {
+                    setReviewError("برای رد یا درخواست اصلاح، دلیل را در کادر بالا بنویسید.");
+                    return;
+                  }
                   if (
                     await action(`/couriers/${review.id}/review`, {
                       status,
@@ -1184,6 +1134,7 @@ export default function AdminApp() {
           </div>
         </Modal>
       )}
+      {controlId && <OrderControl id={controlId} api={api} onClose={()=>setControlId(null)} onChanged={()=>void load()} />}
       {events && (
         <Modal title="تاریخچه تغییرات سفارش" onClose={() => setEvents(null)}>
           <ol className="timeline">
@@ -1198,10 +1149,12 @@ export default function AdminApp() {
                         seller: "فروشنده",
                         courier: "سفیر",
                         migration: "انتقال اطلاعات",
+                        payment: "تأیید سرویس پرداخت",
+                        admin: "مدیر",
                       } as Row
                     )[e.actor_role]
                   }{" "}
-                  · {new Date(e.created_at).toLocaleString("fa-IR")}
+                  {e.actor_name?.trim() ? ` · ${e.actor_name}` : ""}{e.actor_id ? ` · شناسه ${e.actor_id}` : ""} · {new Date(e.created_at).toLocaleString("fa-IR")}
                 </span>
               </li>
             ))}
@@ -1211,7 +1164,7 @@ export default function AdminApp() {
       )}
       {courierProfile && (
         <Modal
-          title={`اطلاعات محرمانهٔ ${courierProfile.fullName}`}
+          title={`اطلاعات ${courierProfile.fullName}`}
           onClose={() => setCourierProfile(null)}
         >
           {courierProfile.empty ? (
@@ -1221,10 +1174,17 @@ export default function AdminApp() {
             </p>
           ) : (
             <dl>
+              <dt>نام و نام خانوادگی</dt><dd>{courierProfile.fullName || "ثبت نشده"}</dd>
+              <dt>شماره تماس</dt><dd dir="ltr">{courierProfile.phone || "ثبت نشده"}</dd>
+              <dt>شماره شبا</dt><dd dir="ltr">{courierProfile.iban || "ثبت نشده / قابل دریافت نیست"}</dd>
+              <dt>فروشگاه / نشانی</dt><dd>{courierProfile.storeName} {courierProfile.address}</dd>
+              <dt>تاریخ عضویت</dt><dd>{courierProfile.createdAt ? formatJalali(courierProfile.createdAt) : "ثبت نشده"}</dd>
               <dt>کد ملی</dt>
               <dd>{courierProfile.nationalId}</dd>
               <dt>تاریخ تولد</dt>
               <dd>{courierProfile.birthDate}</dd>
+              <dt>پلاک</dt><dd>{courierProfile.plate || "ثبت نشده"}</dd>
+              <dt>مشخصات وسیله</dt><dd>{courierProfile.vehicleInfo || "ثبت نشده"}</dd>
               <dt>موتور</dt>
               <dd>
                 {courierProfile.brand} · {courierProfile.model} ·{" "}

@@ -5,6 +5,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [react()],
+    // shared/* lives outside this app: hooks and renderer must share one React.
+    resolve: { dedupe: ["react", "react-dom"] },
     server: {
       host: true,
       port: 5175,

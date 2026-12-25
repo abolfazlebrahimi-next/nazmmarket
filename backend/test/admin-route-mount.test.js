@@ -20,7 +20,7 @@ const saved = { get: db.get, all: db.all, run: db.run };
 db.get = async (sql, values = []) => {
   if (sql.includes("FROM admin_sessions"))
     return values[0] === "admin-token"
-      ? { token: "admin-token", expires_at: new Date(Date.now() + 3600e3).toISOString() }
+      ? { token: "admin-token", mfa_verified:1, expires_at: new Date(Date.now() + 3600e3).toISOString() }
       : null;
   if (sql.includes("FROM sessions"))
     return values[0] === "customer-token" ? { id: 1, phone: "09123456789" } : null;
@@ -86,4 +86,10 @@ test("customer routes keep their own guard", async () => {
   assert.equal((await call("/api/orders")).status, 401);
   assert.equal((await call("/api/orders", "customer-token")).status, 200);
   assert.equal((await call("/api/promos", "customer-token")).status, 200);
+});
+test("order recovery cannot be invoked without an MFA-verified administrator session",async()=>{
+ for(const token of [null,"customer-token"]){
+  const response=await fetch(base+"/api/admin/orders/O1/control",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({action:"complete",expectedStatus:4,reason:"unauthorized attempt",confirmDelivered:true})});
+  assert.equal(response.status,401);
+ }
 });

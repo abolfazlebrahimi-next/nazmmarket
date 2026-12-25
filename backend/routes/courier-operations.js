@@ -1,3 +1,4 @@
+import {normalizeIban,validIban} from "../bank-account.js";
 import { readDocument, decryptPrivateJSON } from "../private-documents.js";
 import { Router } from "express";
 import { db } from "../db.js";
@@ -24,7 +25,7 @@ export async function courierWallet(courierId, tx = db) {
       )
     ).n,
   );
-  return { earned: credits, available: Math.max(0, credits - reserved) };
+  return { earned: credits, available: credits - reserved };
 }
 router.get("/profile/photo", async (req, res) => {
   const row = await db.get(
@@ -245,13 +246,11 @@ router.get("/wallet", async (req, res) =>
 );
 router.post("/withdrawals", async (req, res) => {
   const amount = Number(req.body.amount),
-    iban = String(req.body.iban || "")
-      .replace(/\s/g, "")
-      .toUpperCase();
+    iban = normalizeIban(req.body.iban);
   if (
     !Number.isSafeInteger(amount) ||
     amount < 50000 ||
-    !/^IR\d{24}$/.test(iban)
+    !validIban(iban)
   )
     return fail(
       res,

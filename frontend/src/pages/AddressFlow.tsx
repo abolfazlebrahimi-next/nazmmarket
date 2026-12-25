@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { CheckCircle2, ChevronLeft, LoaderCircle, LocateFixed, MapPin, MoreVertical, Plus, Trash2, X } from "lucide-react";
+import "./addressFlow.css";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, LoaderCircle, MapPin, Pencil, MoreVertical, Plus, Trash2 } from "lucide-react";
 import MapPicker from "../components/MapPicker";
-import { BackButton, ScreenHeader, pd, toEn } from "../components/ui";
+import { ScreenHeader, pd, toEn } from "../components/ui";
 import type { AppCtx } from "../ctx";
 import {
   OTHER_CITY,
@@ -9,6 +10,14 @@ import {
   inDeliveryZone,
   type Address,
 } from "../data";
+
+/** Leave the address flow after a successful selection, preserving checkout. */
+function finishAddressSelection(c: AppCtx) {
+  c.setPickedPin(null);
+  c.setPickedLabel("");
+  if (c.subReturn === "checkout") c.openSub({ name: "checkout" });
+  else c.go("home");
+}
 
 async function reverseGeocode(lat: number, lng: number): Promise<string> {
   try {
@@ -25,153 +34,29 @@ async function reverseGeocode(lat: number, lng: number): Promise<string> {
 const coordsLabel = (lat: number, lng: number) => `مختصات: ${pd(lat.toFixed(5))}، ${pd(lng.toFixed(5))}`;
 
 /** Address selection — map + saved addresses list (full screen mobile / modal on desktop) */
-export function AddressSelect({ c }: { c: AppCtx }) {
-  const [locating, setLocating] = useState(false);
-  const saveCurrentLocation = () => {
-    if (!navigator.geolocation) return c.toast("موقعیت مکانی در این مرورگر در دسترس نیست");
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const { latitude: lat, longitude: lng } = pos.coords;
-      c.setPickedPin({ lat, lng });
-      const fallback = `مختصات ${lat.toFixed(5)}، ${lng.toFixed(5)}`;
-      const label = await reverseGeocode(lat, lng);
-      const address: Address = {
-        id: Date.now(),
-        title: "موقعیت فعلی",
-        address: label || fallback,
-        detail: "ثبت‌شده با موقعیت مکانی",
-        phone: c.user?.phone || c.addresses[0]?.phone || "",
-        type: "home", lat, lng,
-      };
-      c.setPickedLabel(address.address);
-      c.setAddresses([...c.addresses, address]);
-      c.setSelectedAddressId(address.id);
-      setLocating(false);
-      c.toast("موقعیت فعلی به آدرس‌ها اضافه شد");
-    }, () => {
-      setLocating(false);
-      c.toast("دریافت موقعیت ناموفق بود؛ دسترسی مکان را بررسی کنید");
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
-  };
-  const confirm = () => {
-    c.closeSub();
-    if (c.subReturn === "checkout") c.openSub({ name: "checkout" });
-  };
-
-  const removeAddress = async (id: number) => {
-    // حذف آدرس نیاز به تأیید دوباره دارد.
-    if (!(await c.askConfirm("این آدرس حذف شود؟", "بله، حذف شود"))) return;
-    const next = c.addresses.filter((a) => a.id !== id);
-    c.setAddresses(next);
-    if (c.selectedAddressId === id && next.length) c.setSelectedAddressId(next[0].id);
-    c.toast("آدرس حذف شد");
-  };
-
-  return (
-    <div className="flex flex-1 flex-col">
-      <div className="relative shrink-0">
-        <MapPicker
-          marker={c.pickedPin}
-          onPick={(p) => {
-            c.setPickedPin(p);
-            c.setPickedLabel(coordsLabel(p.lat, p.lng));
-            reverseGeocode(p.lat, p.lng).then((label) => {
-              if (label) c.setPickedLabel(label);
-            });
-          }}
-          height="h-[34dvh] lg:h-80"
-        />
-        <BackButton onBack={()=>c.closeSub()} className="absolute bottom-4 right-4 z-30 bg-white shadow-lg"/>
-
-      </div>
-
-      <div className="relative z-10 -mt-5 flex flex-1 flex-col rounded-t-[26px] bg-white px-5 pb-6 pt-3 shadow-[0_-12px_30px_-18px_rgba(0,0,0,0.35)] lg:overflow-y-auto app-scroll">
-        <div className="mx-auto h-1 w-10 rounded-full bg-line" />
-        <h2 className="mt-3 text-center text-[16px] font-black text-ink">انتخاب آدرس</h2>
-        <button type="button" onClick={saveCurrentLocation} disabled={locating} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-soft px-4 py-3 text-[12px] font-black text-brand-dark transition active:scale-[0.99] disabled:opacity-60">
-          {locating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
-          {locating ? "در حال ثبت موقعیت..." : "ثبت موقعیت فعلی با یک لمس"}
-        </button>
-
-        {c.pickedPin && (
-          <div className="fade-rise mt-4 rounded-2xl border border-brand/30 bg-brand-soft/70 p-3">
-            <p className="flex items-start gap-2 text-[11.5px] font-extrabold leading-5 text-ink">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 fill-brand text-brand" />
-              <span className="min-w-0 flex-1">{c.pickedLabel || "در حال دریافت نشانی..."}</span>
-              <button type="button" onClick={() => { c.setPickedPin(null); c.setPickedLabel(""); }} aria-label="حذف نقطه انتخابی" className="text-muted transition hover:text-brand">
-                <X className="h-4 w-4" />
-              </button>
-            </p>
-            <button
-              type="button"
-              onClick={() => c.openSub({ name: "address-form" })}
-              className="mt-2.5 w-full rounded-xl bg-brand py-2.5 text-[11.5px] font-black text-white transition active:scale-[0.98]"
-            >
-              ثبت این نقطه به عنوان آدرس جدید
-            </button>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => c.openSub({ name: "address-form" })}
-          className="mt-4 flex w-full items-center gap-2 rounded-2xl border border-line px-4 py-3.5 text-right transition hover:border-brand/50 active:scale-[0.99]"
-        >
-          <Plus className="h-5 w-5 text-brand" strokeWidth={2.6} />
-          <span className="flex-1 text-[13px] font-black text-brand">افزودن آدرس جدید</span>
-          <ChevronLeft className="h-4.5 w-4.5 text-brand" />
-        </button>
-
-        <div className="mt-3 space-y-2.5">
-          {c.addresses.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => c.setSelectedAddressId(a.id)}
-              aria-pressed={c.selectedAddressId === a.id}
-              className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-right transition ${c.selectedAddressId === a.id ? "border-ink bg-[#fbfaf8]" : "border-line bg-white"}`}
-            >
-              <MapPin className={`h-5 w-5 shrink-0 ${c.selectedAddressId === a.id ? "fill-ink text-ink" : "text-muted"}`} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-black text-ink">{a.title}</span>
-                <span className="mt-0.5 block truncate text-[11px] font-medium text-muted">
-                  {a.address}، {a.detail}
-                </span>
-                {!inDeliveryZone(a) && (
-                  <span className="mt-1 inline-flex w-fit rounded-lg bg-red-50 px-2 py-0.5 text-[9.5px] font-black text-red-600">
-                    خارج از محدوده
-                  </span>
-                )}
-              </span>
-              {c.selectedAddressId === a.id && <CheckCircle2 className="h-5 w-5 shrink-0 text-mint" />}
-              <MoreVertical className="h-4.5 w-4.5 shrink-0 text-muted" />
-            </button>
-          ))}
-          {c.addresses.length > 1 && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {c.addresses.map((a) => (
-                <button key={`rm-${a.id}`} type="button" onClick={() => removeAddress(a.id)} className="inline-flex items-center gap-1 rounded-lg bg-[#f4f3f0] px-2.5 py-1.5 text-[10px] font-bold text-muted transition hover:bg-red-50 hover:text-red-500">
-                  <Trash2 className="h-3 w-3" /> حذف «{a.title}»
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <button type="button" onClick={confirm} className="mt-auto w-full rounded-2xl bg-[#f4f3f0] py-4 pt-4 text-[13px] font-black text-ink transition hover:bg-line active:scale-[0.99]">
-          تایید و ادامه
-        </button>
-      </div>
-    </div>
-  );
+export function AddressSelect({c}:{c:AppCtx}){
+ const [mapMode,setMapMode]=useState(false),[moving,setMoving]=useState(false),[menu,setMenu]=useState<number|null>(null);
+ const request=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ useEffect(()=>()=>{request.current++;if(timer.current)clearTimeout(timer.current);},[]);
+ const clear=()=>{request.current++;if(timer.current)clearTimeout(timer.current);c.setPickedPin(null);c.setPickedLabel('');};
+ const pick=(p:{lat:number;lng:number})=>{
+  c.setPickedPin(p);c.setPickedLabel(coordsLabel(p.lat,p.lng));const current=++request.current;
+  if(timer.current)clearTimeout(timer.current);
+  timer.current=setTimeout(()=>{void reverseGeocode(p.lat,p.lng).then(label=>{if(current===request.current&&label)c.setPickedLabel(label);});},450);
+ };
+ const remove=async(id:number)=>{if(!await c.askConfirm('این آدرس حذف شود؟','بله، حذف شود'))return;const next=c.addresses.filter(a=>a.id!==id);c.setAddresses(next);if(c.selectedAddressId===id)c.setSelectedAddressId(next[0]?.id??0);setMenu(null);};
+ return <div className={`address-experience ${mapMode?'is-map':'is-list'}`} dir="rtl">
+  {mapMode?<><header className="address-map-header"><button onClick={()=>{clear();setMapMode(false);}} aria-label="بازگشت به آدرس‌ها"><ChevronLeft/></button><h2>انتخاب آدرس</h2></header><div className="address-map-stage"><MapPicker marker={c.pickedPin} onPick={pick} onMovingChange={setMoving} centerPin height="h-full"/></div><footer><button className="address-primary" disabled={!c.pickedPin||moving} onClick={()=>c.openSub({name:'address-form'})}>تأیید</button></footer></>:<><div className="address-sheet-handle"/><h2>انتخاب آدرس</h2><button className="address-add" onClick={()=>{clear();setMapMode(true);}}><Plus size={19}/><span>افزودن آدرس جدید</span><ChevronLeft size={18}/></button><div className="address-saved-list">{!c.addresses.length&&<div className="address-empty"><MapPin size={36}/><p>هنوز آدرسی ثبت نکرده‌اید.</p><small>محل تحویل را روی نقشه انتخاب کنید.</small></div>}{c.addresses.map(a=><article key={a.id} className={c.selectedAddressId===a.id?'is-selected':''}><button className="address-select-row" aria-pressed={c.selectedAddressId===a.id} onClick={()=>{clear();c.setSelectedAddressId(a.id);finishAddressSelection(c);}}><MapPin size={22} fill={c.selectedAddressId===a.id?'currentColor':'none'}/><span><strong>{a.title}</strong><small>{a.address}، {a.detail}</small>{!inDeliveryZone(a)&&<em>خارج از محدوده؛ امکان پذیرش فروشنده کمتر است</em>}</span></button><div className="address-row-actions"><button aria-label={`گزینه‌های آدرس ${a.title}`} aria-expanded={menu===a.id} onClick={()=>setMenu(menu===a.id?null:a.id)}><MoreVertical size={19}/></button><div className={menu===a.id?'is-open':''}><button aria-label={`ویرایش آدرس ${a.title}`} onClick={()=>{c.setPickedPin(a.lat!=null&&a.lng!=null?{lat:a.lat,lng:a.lng}:null);c.setPickedLabel(a.address);c.openSub({name:'address-form',id:a.id});}}><Pencil size={18}/></button><button aria-label={`حذف آدرس ${a.title}`} onClick={()=>void remove(a.id)}><Trash2 size={18}/></button></div></div></article>)}</div><footer><button className="address-back" onClick={()=>{clear();finishAddressSelection(c);}}>بازگشت</button></footer></>}
+ </div>;
 }
 
 /** Address details form — map pin + fields */
 export function AddressForm({ c }: { c: AppCtx }) {
-  const [title, setTitle] = useState<"home" | "work">("home");
-  const [addr, setAddr] = useState(c.pickedLabel.startsWith("مختصات") ? "" : c.pickedLabel);
-  const [detail, setDetail] = useState("");
-  const [phone, setPhone] = useState(c.user?.phone ? pd(c.user.phone) : "");
+  const editing=c.sub?.name==='address-form'&&c.sub.id?c.addresses.find(a=>a.id===(c.sub as {id?:number}).id):undefined;
+  const [title, setTitle] = useState<"home" | "work">(editing?.type==='work'?'work':'home');
+  const [addr, setAddr] = useState(editing?.address||(c.pickedLabel.startsWith("مختصات") ? "" : c.pickedLabel));
+  const [detail, setDetail] = useState(editing?.detail||"");
+  const [phone, setPhone] = useState(editing?.phone?pd(editing.phone):c.user?.phone ? pd(c.user.phone) : "");
   const [saving, setSaving] = useState(false);
   const detectCity = (text: string) =>
     ZONE_CITIES.find((z) => text.includes(z)) ?? "";
@@ -183,7 +68,7 @@ export function AddressForm({ c }: { c: AppCtx }) {
     if (!addr.trim() && !c.pickedPin) return c.toast("نشانی را کامل وارد کنید");
     setSaving(true);
     const a: Address = {
-      id: Date.now(),
+      id: editing?.id??Date.now(),
       title: title === "home" ? "خانه" : "محل کار",
       address: addr.trim() || c.pickedLabel || "محل انتخاب‌شده روی نقشه",
       detail: detail.trim() || "—",
@@ -194,15 +79,17 @@ export function AddressForm({ c }: { c: AppCtx }) {
       lng: c.pickedPin?.lng,
     };
     setSaving(false);
-    c.setAddresses([...c.addresses, a]);
+    c.setAddresses(editing?c.addresses.map(old=>old.id===editing.id?a:old):[...c.addresses,a]);
     c.setSelectedAddressId(a.id);
     c.setPickedPin(null);
     c.setPickedLabel("");
-    c.openSub({ name: "address" });
-    // آدرس ثبت می‌شود؛ اما منطقهٔ خارج از محدوده همان لحظه اعلام می‌شود.
-    if (!inDeliveryZone(a))
+    if (!inDeliveryZone(a)) {
       c.toast("این منطقه خارج از محدوده است؛ ارسال به آن انجام نمی‌شود");
-    else c.toast("آدرس جدید ذخیره شد");
+      c.openSub({ name: "address" });
+    } else {
+      c.toast("آدرس جدید ذخیره شد");
+      finishAddressSelection(c);
+    }
   };
 
   return (
@@ -237,7 +124,7 @@ export function AddressForm({ c }: { c: AppCtx }) {
             value={addr}
             onChange={(e) => setAddr(e.target.value)}
             rows={3}
-            placeholder="مثلاً: نظرآباد، خیابان شهید بهشتی، کوچه شهید رجایی"
+            placeholder="خیابان و کوچه را بنویسید"
             className="w-full resize-none rounded-2xl border border-line px-4 py-3 text-[13px] font-semibold outline-none transition focus:border-brand"
           />
         </label>
@@ -298,7 +185,7 @@ export function AddressForm({ c }: { c: AppCtx }) {
             onChange={(e) => setPhone(toEn(e.target.value).replace(/\D/g, "").slice(0, 11))}
             inputMode="tel"
             dir="ltr"
-            placeholder="09xxxxxxxxx"
+            placeholder="شماره موبایل تحویل‌گیرنده"
             className="w-full rounded-2xl border border-line px-4 py-3.5 text-right text-[13px] font-semibold outline-none transition focus:border-brand"
           />
         </label>

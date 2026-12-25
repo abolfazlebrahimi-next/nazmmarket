@@ -50,6 +50,7 @@ export function FinanceBreakdown({ order }: { order: Row }) {
         <small>درآمد خالص شما از این سفارش</small>
         <b>{money(order.netEarnings ?? order.courierFee)} تومان</b>
       </div>
+      {!!order.collectAtDoor && <strong>دریافت درب منزل: {money(order.collectAtDoor)} تومان؛ کمیسیون از حساب شما کسر می‌شود.</strong>}
       <span>
         کرایه {money(order.grossFare ?? order.courierFee)} · کمیسیون{" "}
         {money(order.commission)}

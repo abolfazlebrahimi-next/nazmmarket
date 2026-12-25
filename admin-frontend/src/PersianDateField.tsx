@@ -141,8 +141,12 @@ export default function PersianDateField({
               ›
             </button>
             <div className="naz-jalali-title">
-              <b>{persianMonthNames[month - 1]}</b>
-              <span>{toPersianDigits(year)}</span>
+              <select aria-label="ماه" value={month} onChange={(e) => setView((v) => ({...v, jm:Number(e.target.value), jd:1}))}>
+                {persianMonthNames.map((name, i) => <option key={name} value={i+1}>{name}</option>)}
+              </select>
+              <select aria-label="سال" value={year} onChange={(e) => setView((v) => ({...v, jy:Number(e.target.value), jd:1}))}>
+                {Array.from({length:151}, (_,i) => today.jy + 10 - i).map((y) => <option key={y} value={y}>{toPersianDigits(y)}</option>)}
+              </select>
             </div>
             <button
               type="button"

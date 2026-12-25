@@ -1,6 +1,12 @@
-const API_BASE_URL = (
-  import.meta.env.VITE_WAITLIST_API_BASE_URL || "https://nazarabadshop.ir/api"
-).replace(/\/+$/, "");
+import { userFacingError } from "../../shared/userFacingError.mjs";
+class WaitlistError extends Error {
+  constructor(message: string) { super(userFacingError(message)); }
+}
+import { API_BASE } from "../../shared/apiBaseLocal";
+// All browser requests use the main API. Its allowlisted relay reaches PHP.
+const API_BASE_URL = API_BASE;
+const networkMessage =
+  "ارتباط با API اصلی برقرار نشد؛ اتصال شبکه، گواهی HTTPS آدرس API و مجوز CORS دامنهٔ پنل را بررسی کنید.";
 
 const ACCESS_TOKEN_KEY = "naz_waitlist_php_access_token";
 const REFRESH_TOKEN_KEY = "naz_waitlist_php_refresh_token";
@@ -24,7 +30,11 @@ type RequestParams = {
 };
 
 export type WaitlistRole = "customer" | "seller" | "courier";
-export type WaitlistStatus = "registered" | "contacted" | "approved" | "rejected";
+export type WaitlistStatus =
+  | "registered"
+  | "contacted"
+  | "approved"
+  | "rejected";
 export type WaitlistUser = {
   id: string | number;
   first_name: string;
@@ -68,13 +78,13 @@ function getTokens(): TokenPair | null {
 
 function storeTokens(tokens: TokenPair) {
   if (!tokens.access_token || !tokens.refresh_token)
-    throw new Error("پاسخ ورود هاست شامل هر دو توکن دسترسی و تمدید نیست.");
+    throw new WaitlistError("پاسخ ورود هاست شامل هر دو توکن دسترسی و تمدید نیست.");
   try {
     window.sessionStorage.setItem(ACCESS_TOKEN_KEY, tokens.access_token);
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
   } catch {
     clearSession();
-    throw new Error("مرورگر اجازهٔ ذخیرهٔ امن نشست موقت را نمی‌دهد.");
+    throw new WaitlistError("مرورگر اجازهٔ ذخیرهٔ امن نشست موقت را نمی‌دهد.");
   }
   expirationDispatched = false;
 }
@@ -105,20 +115,31 @@ function apiUrl(path: string) {
 }
 
 async function readJson(response: Response): Promise<unknown> {
+  if ([502, 503, 504].includes(response.status))
+    throw new WaitlistError(
+      "هاست PHP لیست انتظار در دسترس نیست یا پاسخ نمی‌دهد. آدرس سرویس و شبکهٔ سرور را بررسی کنید؛ تغییر رمز عبور این خطا را رفع نمی‌کند.",
+    );
+  if (response.status === 404)
+    throw new WaitlistError(
+      "مسیر لیست انتظار پیدا نشد. نسخهٔ جدید بک‌اند باید مسیر /api/v1/admin را داشته باشد؛ بک‌اند و پنل ادمین را با هم منتشر کنید.",
+    );
   try {
     return await response.json();
   } catch {
-    throw new Error("پاسخ API هاست JSON معتبر نیست.");
+    throw new WaitlistError("پاسخ API هاست JSON معتبر نیست.");
   }
 }
 
-function envelope<T = unknown>(payload: unknown, response?: Response): ApiEnvelope<T> {
+function envelope<T = unknown>(
+  payload: unknown,
+  response?: Response,
+): ApiEnvelope<T> {
   if (!payload || typeof payload !== "object" || Array.isArray(payload))
-    throw new Error("ساختار پاسخ API هاست معتبر نیست.");
+    throw new WaitlistError("ساختار پاسخ API هاست معتبر نیست.");
   const result = payload as ApiEnvelope<T>;
   if (result.success !== true) {
     const message = result.error?.message;
-    throw new Error(
+    throw new WaitlistError(
       typeof message === "string" && message.trim()
         ? message
         : response?.status === 403
@@ -131,11 +152,17 @@ function envelope<T = unknown>(payload: unknown, response?: Response): ApiEnvelo
 
 function tokenPair(data: unknown): TokenPair {
   if (!data || typeof data !== "object" || Array.isArray(data))
-    throw new Error("ساختار توکن‌های پاسخ API هاست معتبر نیست.");
+    throw new WaitlistError("ساختار توکن‌های پاسخ API هاست معتبر نیست.");
   const value = data as Record<string, unknown>;
-  if (typeof value.access_token !== "string" || typeof value.refresh_token !== "string")
-    throw new Error("پاسخ API هاست شامل access_token و refresh_token نیست.");
-  return { access_token: value.access_token, refresh_token: value.refresh_token };
+  if (
+    typeof value.access_token !== "string" ||
+    typeof value.refresh_token !== "string"
+  )
+    throw new WaitlistError("پاسخ API هاست شامل access_token و refresh_token نیست.");
+  return {
+    access_token: value.access_token,
+    refresh_token: value.refresh_token,
+  };
 }
 
 async function refreshSession(): Promise<TokenPair | null> {
@@ -150,7 +177,10 @@ async function refreshSession(): Promise<TokenPair | null> {
     try {
       const response = await fetch(apiUrl("/v1/admin/auth/refresh"), {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify({ refresh_token: current.refresh_token }),
       });
       const result = envelope(await readJson(response), response);
@@ -174,7 +204,7 @@ async function authenticatedFetch(path: string, init: RequestInit = {}) {
   let tokens = getTokens();
   if (!tokens) {
     announceExpired();
-    throw new Error("نشست مستقل لیست انتظار فعال نیست؛ دوباره وارد شوید.");
+    throw new WaitlistError("نشست مستقل لیست انتظار فعال نیست؛ دوباره وارد شوید.");
   }
 
   const send = (accessToken: string) => {
@@ -190,58 +220,85 @@ async function authenticatedFetch(path: string, init: RequestInit = {}) {
   try {
     response = await send(tokens.access_token);
   } catch {
-    throw new Error("ارتباط با API هاست برقرار نشد؛ شبکه یا تنظیم CORS را بررسی کنید.");
+    throw new WaitlistError(networkMessage);
   }
 
   if (response.status === 401) {
     const latestTokens = getTokens();
-    tokens = latestTokens && latestTokens.access_token !== tokens.access_token
-      ? latestTokens
-      : await refreshSession();
-    if (!tokens) throw new Error("نشست هاست منقضی شد؛ دوباره وارد شوید.");
+    tokens =
+      latestTokens && latestTokens.access_token !== tokens.access_token
+        ? latestTokens
+        : await refreshSession();
+    if (!tokens) throw new WaitlistError("نشست هاست منقضی شد؛ دوباره وارد شوید.");
     try {
       response = await send(tokens.access_token);
     } catch {
-      throw new Error("ارتباط با API هاست برقرار نشد؛ شبکه یا تنظیم CORS را بررسی کنید.");
+      throw new WaitlistError(networkMessage);
     }
     if (response.status === 401) {
       announceExpired();
-      throw new Error("نشست هاست معتبر نیست؛ دوباره وارد شوید.");
+      throw new WaitlistError("نشست هاست معتبر نیست؛ دوباره وارد شوید.");
     }
   }
   return response;
 }
 
-async function authenticatedJson<T = unknown>(path: string, init: RequestInit = {}) {
+async function authenticatedJson<T = unknown>(
+  path: string,
+  init: RequestInit = {},
+) {
   const response = await authenticatedFetch(path, init);
   const result = envelope<T>(await readJson(response), response);
-  if (!response.ok) throw new Error(result.error?.message || "درخواست API هاست انجام نشد.");
+  if (!response.ok)
+    throw new WaitlistError(result.error?.message || "درخواست API هاست انجام نشد.");
   return result;
 }
 
-function requireObject(value: unknown, message: string): Record<string, unknown> {
+function requireObject(
+  value: unknown,
+  message: string,
+): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error(message);
+    throw new WaitlistError(message);
   return value as Record<string, unknown>;
 }
 
 function numericCount(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value)))
+  if (
+    typeof value === "string" &&
+    value.trim() &&
+    Number.isFinite(Number(value))
+  )
     return Number(value);
   return null;
 }
 
 function requireUser(value: unknown): WaitlistUser {
-  const record = requireObject(value, "ساختار کاربر دریافتی از API معتبر نیست.");
+  const record = requireObject(
+    value,
+    "ساختار کاربر دریافتی از API معتبر نیست.",
+  );
   const roles: WaitlistRole[] = ["customer", "seller", "courier"];
-  const statuses: WaitlistStatus[] = ["registered", "contacted", "approved", "rejected"];
-  if ((typeof record.id !== "string" && typeof record.id !== "number") ||
-      typeof record.first_name !== "string" || typeof record.last_name !== "string" ||
-      typeof record.phone !== "string" || !roles.includes(record.role as WaitlistRole) ||
-      !statuses.includes(record.status as WaitlistStatus) || typeof record.created_at !== "string" ||
-      !(record.updated_at === null || typeof record.updated_at === "string"))
-    throw new Error("یک یا چند فیلد کاربر در پاسخ API با قرارداد مستندشده سازگار نیست.");
+  const statuses: WaitlistStatus[] = [
+    "registered",
+    "contacted",
+    "approved",
+    "rejected",
+  ];
+  if (
+    (typeof record.id !== "string" && typeof record.id !== "number") ||
+    typeof record.first_name !== "string" ||
+    typeof record.last_name !== "string" ||
+    typeof record.phone !== "string" ||
+    !roles.includes(record.role as WaitlistRole) ||
+    !statuses.includes(record.status as WaitlistStatus) ||
+    typeof record.created_at !== "string" ||
+    !(record.updated_at === null || typeof record.updated_at === "string")
+  )
+    throw new WaitlistError(
+      "یک یا چند فیلد کاربر در پاسخ API با قرارداد مستندشده سازگار نیست.",
+    );
   return record as unknown as WaitlistUser;
 }
 
@@ -263,7 +320,10 @@ function parseListMeta(value: unknown): Record<string, unknown> {
 }
 
 function detailFromData(data: unknown): WaitlistUser {
-  const record = requireObject(data, "جزئیات کاربر در response.data موجود نیست.");
+  const record = requireObject(
+    data,
+    "جزئیات کاربر در response.data موجود نیست.",
+  );
   const user = record.item ?? record.user ?? data;
   return requireUser(user);
 }
@@ -272,7 +332,11 @@ function exportFilename(response: Response) {
   const disposition = response.headers.get("content-disposition") ?? "";
   const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   if (encoded) {
-    try { return decodeURIComponent(encoded); } catch { return encoded; }
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return encoded;
+    }
   }
   return disposition.match(/filename="?([^";]+)"?/i)?.[1] || "waitlist.csv";
 }
@@ -285,14 +349,18 @@ export const waitlistApi = {
     try {
       response = await fetch(apiUrl("/v1/admin/auth/login"), {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify({ username, password }),
       });
     } catch {
-      throw new Error("ارتباط با API ورود هاست برقرار نشد؛ شبکه یا تنظیم CORS را بررسی کنید.");
+      throw new WaitlistError(networkMessage);
     }
     const result = envelope(await readJson(response), response);
-    if (!response.ok) throw new Error(result.error?.message || "ورود به API هاست ناموفق بود.");
+    if (!response.ok)
+      throw new WaitlistError(result.error?.message || "ورود به API هاست ناموفق بود.");
     const tokens = tokenPair(result.data);
     storeTokens(tokens);
     return tokens;
@@ -304,7 +372,10 @@ export const waitlistApi = {
       if (tokens) {
         await fetch(apiUrl("/v1/admin/auth/logout"), {
           method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
           body: JSON.stringify({ refresh_token: tokens.refresh_token }),
         });
       }
@@ -318,9 +389,12 @@ export const waitlistApi = {
 
   async list(params: RequestParams): Promise<WaitlistPage> {
     const result = await authenticatedJson<unknown>(listUrl(params));
-    const data = requireObject(result.data, "فهرست در response.data موجود نیست.");
+    const data = requireObject(
+      result.data,
+      "فهرست در response.data موجود نیست.",
+    );
     if (!Array.isArray(data.items))
-      throw new Error("فهرست در مسیر response.data.items موجود نیست.");
+      throw new WaitlistError("فهرست در مسیر response.data.items موجود نیست.");
     return {
       items: data.items.map(requireUser),
       meta: parseListMeta(result.meta),
@@ -330,17 +404,23 @@ export const waitlistApi = {
   async stats(): Promise<WaitlistStatsResult> {
     const result = await authenticatedJson<unknown>("/v1/admin/stats");
     const data = result.data;
-    const record = data && typeof data === "object" && !Array.isArray(data)
-      ? data as Record<string, unknown>
-      : null;
-    const source = record?.stats && typeof record.stats === "object" && !Array.isArray(record.stats)
-      ? record.stats as Record<string, unknown>
-      : record;
+    const record =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : null;
+    const source =
+      record?.stats &&
+      typeof record.stats === "object" &&
+      !Array.isArray(record.stats)
+        ? (record.stats as Record<string, unknown>)
+        : record;
     const total = numericCount(source?.total);
     const customers = numericCount(source?.customers);
     const sellers = numericCount(source?.sellers);
     const couriers = numericCount(source?.couriers);
-    const counts = [total, customers, sellers, couriers].some((value) => value === null)
+    const counts = [total, customers, sellers, couriers].some(
+      (value) => value === null,
+    )
       ? null
       : {
           total: total!,
@@ -352,21 +432,35 @@ export const waitlistApi = {
   },
 
   async detail(id: string | number): Promise<WaitlistUser> {
-    const result = await authenticatedJson<unknown>(`/v1/admin/waitlist/${encodeURIComponent(String(id))}`);
+    const result = await authenticatedJson<unknown>(
+      `/v1/admin/waitlist/${encodeURIComponent(String(id))}`,
+    );
     return detailFromData(result.data);
   },
 
-  async update(id: string | number, fields: Pick<WaitlistUser, "first_name" | "last_name" | "phone" | "role" | "status">) {
-    await authenticatedJson(`/v1/admin/waitlist/${encodeURIComponent(String(id))}`, {
-      method: "PATCH",
-      body: JSON.stringify(fields),
-    });
+  async update(
+    id: string | number,
+    fields: Pick<
+      WaitlistUser,
+      "first_name" | "last_name" | "phone" | "role" | "status"
+    >,
+  ) {
+    await authenticatedJson(
+      `/v1/admin/waitlist/${encodeURIComponent(String(id))}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(fields),
+      },
+    );
   },
 
   async remove(id: string | number) {
-    await authenticatedJson(`/v1/admin/waitlist/${encodeURIComponent(String(id))}`, {
-      method: "DELETE",
-    });
+    await authenticatedJson(
+      `/v1/admin/waitlist/${encodeURIComponent(String(id))}`,
+      {
+        method: "DELETE",
+      },
+    );
   },
 
   async exportCsv(): Promise<{ blob: Blob; filename: string }> {
@@ -377,14 +471,20 @@ export const waitlistApi = {
     if (!response.ok) {
       const payload = await readJson(response);
       envelope(payload, response);
-      throw new Error("دریافت خروجی CSV ناموفق بود.");
+      throw new WaitlistError("دریافت خروجی CSV ناموفق بود.");
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
-      const result = envelope<Record<string, unknown>>(await readJson(response), response);
+      const result = envelope<Record<string, unknown>>(
+        await readJson(response),
+        response,
+      );
       if (typeof result.data === "string")
-        return { blob: new Blob([result.data], { type: "text/csv;charset=utf-8" }), filename: "waitlist.csv" };
-      throw new Error("API خروجی را به‌صورت فایل CSV برنگرداند.");
+        return {
+          blob: new Blob([result.data], { type: "text/csv;charset=utf-8" }),
+          filename: "waitlist.csv",
+        };
+      throw new WaitlistError("API خروجی را به‌صورت فایل CSV برنگرداند.");
     }
     return { blob: await response.blob(), filename: exportFilename(response) };
   },
