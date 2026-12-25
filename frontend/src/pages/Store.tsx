@@ -521,7 +521,7 @@ export function ProductModal({ c }: { c: AppCtx }) {
               {p.name}
             </h3>
             <p className="mt-1 text-[11px] font-medium text-muted">
-              {p.unit} · موجودی: {pd(p.stock ?? 0)}
+              قیمت برای هر {p.unit === "کیلو" || p.unit === "کیلوگرم" ? "کیلو" : "عدد"} · موجودی: {pd(p.stock ?? 0)}
             </p>
             {p.description && (
               <p className="mt-3 whitespace-pre-wrap text-[12px] leading-7 text-muted">

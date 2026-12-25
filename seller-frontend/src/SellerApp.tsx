@@ -253,6 +253,7 @@ export default function SellerApp() {
   const [editDiscountMode,setEditDiscountMode]=useState("percent");
   const [editCategory,setEditCategory]=useState("");
   const [categoryOptions,setCategoryOptions]=useState<string[]>([]);
+  const [editUnit,setEditUnit] = useState("عدد");
   const [editStock, setEditStock] = useState("0");
   const [addProduct, setAddProduct] = useState(false);
   const [addPromo, setAddPromo] = useState(false);
@@ -488,6 +489,7 @@ export default function SellerApp() {
     setEditCategory(product.category);
     setEditDiscountMode("percent");
     void sellerApi.bank().then(r=>setCategoryOptions([...new Set(r.products.map(p=>p.category))])).catch(()=>setCategoryOptions([product.category]));
+    setEditUnit(product.unit === "کیلو" || product.unit === "کیلوگرم" ? "کیلو" : "عدد");
     setEditStock(String(product.stock));
     setEditPrice(String(product.oldPrice ?? product.price));
     setEditDiscount(
@@ -1020,6 +1022,7 @@ export default function SellerApp() {
                   {
                     price: Number(editPrice),
                     stock: Number(editStock),
+                    unit: editUnit,
                     ...(editDiscountMode === "percent" ? {discountPercent:Number(editDiscount)} : {discountAmount:Number(editDiscount)}),
                     category:editCategory,
                   },
@@ -1036,7 +1039,9 @@ export default function SellerApp() {
               }
             }}
           >
-            <Field label="قیمت فروش بدون تخفیف (تومان)">
+            <Field label="واحد فروش"><SelectInput value={editUnit} onChange={e=>setEditUnit(e.target.value)}><option value="عدد">عدد</option><option value="کیلو">کیلو</option></SelectInput></Field>
+            <p>قیمت و موجودی بر اساس {editUnit} است؛ مقدار ۳ یعنی ۳ {editUnit}.</p>
+            <Field label={`قیمت هر ${editUnit} بدون تخفیف (تومان)`}>
               <TextInput
                 type="number"
                 required
@@ -1045,7 +1050,7 @@ export default function SellerApp() {
                 onChange={(e) => setEditPrice(e.target.value)}
               />
             </Field>
-            <Field label="موجودی فروشگاه (تعداد)">
+            <Field label={`موجودی فروشگاه (${editUnit})`}>
               <TextInput
                 type="number"
                 min="0"
@@ -1091,10 +1096,10 @@ export default function SellerApp() {
             bank={bank}
             existing={products}
             busy={busy}
-            onAdd={async (ids) => {
+            onAdd={async (ids,units) => {
               setBusy(true);
               try {
-                const r = await sellerApi.bulkProducts(ids);
+                const r = await sellerApi.bulkProducts(ids,units);
                 setProducts((old) => [...r.products, ...old]);
                 setAddProduct(false);
                 toast(
@@ -1903,7 +1908,7 @@ function OrdersPage({
                   {order.items.map((item) => (
                     <div key={item.id}>
                       <OrderItemPhoto src={item.imageUrl || products.find(product=>product.id===item.id)?.imageUrl} name={item.name}/>
-                      <span className="item-qty">{money(item.qty)}×</span>
+                      <span className="item-qty">{money(item.qty)} {item.unit || "عدد"}</span>
                       <b className="order-item-name">{item.name}</b>
                       <span>{money(item.price * item.qty)} تومان</span>
                     </div>
@@ -2267,7 +2272,7 @@ function ProductsPage({
                   <strong>
                     {money(p.price)} <small>تومان</small>
                   </strong>
-                  <span>موجودی: {money(p.stock)}</span>
+                  <span>موجودی: {money(p.stock)} {p.unit || "عدد"} · قیمت هر {p.unit || "عدد"}</span>
                 </div>
               </div>
             </article>

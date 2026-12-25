@@ -1024,10 +1024,10 @@ export default function AdminApp() {
             <div className="form-grid">
               <label className="naz-floating-field">
                 <span className="naz-floating-label">واحد فروش</span>
-                <input name="unit" placeholder=" " defaultValue={editing?.unit} />
+                <select name="unit" defaultValue={editing?.unit === "کیلو" || editing?.unit === "کیلوگرم" ? "کیلو" : "عدد"}><option value="عدد">عدد</option><option value="کیلو">کیلو</option></select>
               </label>
               <label className="naz-floating-field">
-                <span className="naz-floating-label">قیمت پایه (تومان)</span>
+                <span className="naz-floating-label">قیمت پایه هر عدد / کیلو (تومان)</span>
                 <input
                   name="base_price"
                   type="number"
@@ -1038,7 +1038,7 @@ export default function AdminApp() {
                 />
               </label>
               <label className="naz-floating-field">
-                <span className="naz-floating-label">وزن هر واحد (کیلوگرم)</span>
+                <span className="naz-floating-label">وزن هر عدد (کیلوگرم؛ برای فروش کیلویی همیشه ۱)</span>
                 <input
                   name="weight_kg"
                   type="number"

@@ -74,7 +74,7 @@ export type SellerOrder = {
   sellerNetAmount?: number | null;
   id: string;
   storeName: string;
-  items: { id: number; name: string; qty: number; price: number; imageUrl?: string }[];
+  items: { id: number; name: string; unit?: string; qty: number; price: number; imageUrl?: string }[];
   total: number;
   subtotal: number;
   addressTitle: string;
@@ -275,16 +275,16 @@ export const sellerApi = {
     call<{ store: SellerStore }>("/store", { method: "PUT", body }),
   products: () => call<{ products: Product[] }>("/products"),
   bank: () => call<{ products: Product[] }>("/product-bank"),
-  bulkProducts: (masterIds: number[]) =>
+  bulkProducts: (masterIds: number[], units?: Record<number,string>) =>
     call<{ products: Product[] }>("/products/bulk", {
       method: "POST",
-      body: { masterIds },
+      body: { masterIds, units },
     }),
-  addProduct: (body: { masterId: number; price: number; stock?: number }) =>
+  addProduct: (body: { masterId: number; price: number; stock?: number; unit?: string }) =>
     call<{ product: Product }>("/products", { method: "POST", body }),
   updateProduct: (
     id: number,
-    body: Partial<Pick<Product, "price" | "stock">> & {
+    body: Partial<Pick<Product, "price" | "stock" | "unit">> & {
       discountPercent?: number;
       discountAmount?: number;
       category?: string;

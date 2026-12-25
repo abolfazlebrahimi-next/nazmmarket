@@ -21,11 +21,12 @@ export default function BankPicker({
   bank: Product[];
   existing: Product[];
   busy: boolean;
-  onAdd: (ids: number[]) => Promise<void>;
+  onAdd: (ids: number[], units: Record<number,string>) => Promise<void>;
 }) {
   const [category, setCategory] = useState(""),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<number[]>([]);
+  const [units,setUnits] = useState<Record<number,string>>({});
   const owned = new Set(existing.map((p) => p.masterId));
   const visible = useMemo(
     () =>
@@ -121,6 +122,7 @@ export default function BankPicker({
                 <small>
                   {owned.has(p.id) ? "در فروشگاه شما موجود است" : p.unit}
                 </small>
+                <select aria-label={`واحد فروش ${p.name}`} disabled={owned.has(p.id) || busy} value={units[p.id] ?? (p.unit === 'کیلو' || p.unit === 'کیلوگرم' ? 'کیلو' : 'عدد')} onClick={e=>e.stopPropagation()} onChange={e=>setUnits(old=>({...old,[p.id]:e.target.value}))}><option value="عدد">عدد</option><option value="کیلو">کیلو</option></select>
               </label>
             ))}
           </div>
@@ -134,7 +136,7 @@ export default function BankPicker({
         <button
           className="btn primary"
           disabled={busy || selected.length === 0 || selected.length > 100}
-          onClick={() => void onAdd(selected)}
+          onClick={() => void onAdd(selected,Object.fromEntries(selected.map(id=>[id,units[id] ?? (bank.find(p=>p.id===id)?.unit === 'کیلو' || bank.find(p=>p.id===id)?.unit === 'کیلوگرم' ? 'کیلو' : 'عدد') ])))}
         >
           {busy ? "در حال افزودن…" : "افزودن گروهی به فروشگاه"}
         </button>

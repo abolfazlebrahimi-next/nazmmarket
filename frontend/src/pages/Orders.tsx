@@ -275,7 +275,7 @@ function OrderCard({ c, o }: { c: AppCtx; o: Order }) {
             key={i.id}
             className="max-w-40 truncate rounded-lg bg-[#f4f3f0] px-2 py-1 text-[9.5px] font-bold text-[#55524e]"
           >
-            {i.name} × {pd(i.qty)}
+            {i.name} × {pd(i.qty)} {i.unit || "عدد"}
           </span>
         ))}
         {o.items.length > 4 && (

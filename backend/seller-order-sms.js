@@ -1,3 +1,4 @@
+import { saleUnit } from './product-units.js';
 import crypto from "node:crypto";
 // Credentials stay server-side. Never log the endpoint, recipient or message.
 function smsConfig() {
@@ -22,7 +23,7 @@ export function sellerOrderMessage(order) {
     "فروشنده عزیز",
     "سفارش جدید دارید",
     `شماره سفارش: ${order.id}`,
-    ...items.map((item) => `${item.qty} عدد ${item.name}`),
+    ...items.map((item) => `${item.qty} ${saleUnit(item.unit)} ${item.name}`),
     `مبلغ نهایی سفارش: ${Number(order.total).toLocaleString("fa-IR")} تومان`,
     "لطفاً سفارش را در پنل فروشنده تأیید کنید.",
     "💙",

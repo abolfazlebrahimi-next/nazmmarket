@@ -132,6 +132,7 @@ function CartLine({
         <p className="line-clamp-2 text-[11px] font-black leading-5 text-ink">
           {product.name}
         </p>
+        <small>{pd(qty)} {product.unit === "کیلو" || product.unit === "کیلوگرم" ? "کیلو" : "عدد"} · قیمت هر واحد: {fa(product.price)} تومان</small>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {/* قیمت واقعی اعمال‌شده: برای کالای «خرید اول» با تخفیف یک واحد */}
           <span className="text-[12px] font-black text-ink">
@@ -635,7 +636,7 @@ export function CheckoutView({ c }: { c: AppCtx }) {
                     className="flex items-center justify-between gap-2 py-2.5"
                   >
                     <p className="min-w-0 flex-1 truncate text-[11px] font-bold text-ink">
-                      {product.name} × {pd(qty)}
+                      {product.name} × {pd(qty)} {product.unit === "کیلو" || product.unit === "کیلوگرم" ? "کیلو" : "عدد"}
                       {c.firstOrderProductId === product.id &&
                         c.firstOrderDiscount > 0 && (
                           <span className="mr-1 text-[9.5px] font-black text-mint">

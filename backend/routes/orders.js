@@ -1,3 +1,4 @@
+import { saleUnit, unitWeight } from '../product-units.js';
 import {splitOrderPayment,refundUnpaidWallet} from "../wallet-funding.js";
 import {ensureSellerDeliveryProof} from "../seller-delivery-proof.js";
 import { freeDeliveryBalance, reserveFreeDelivery } from "../free-deliveries.js";
@@ -110,12 +111,12 @@ router.post("/delivery/quote", requireAuth, async (req, res) => {
   let weightKg = 0;
   for (const [id, qty] of Object.entries(req.body.items || {})) {
     const p = await db.get(
-      "SELECT m.weight_kg FROM products p JOIN master_products m ON m.id=p.master_product_id WHERE p.id=? AND p.store_id=?",
+      "SELECT p.unit,m.weight_kg FROM products p JOIN master_products m ON m.id=p.master_product_id WHERE p.id=? AND p.store_id=?",
       [Number(id) || 0, store.id],
     );
     if (p)
       weightKg +=
-        Number(p.weight_kg) * Math.max(0, Math.min(99, Number(qty) || 0));
+        unitWeight(p.unit,p.weight_kg) * Math.max(0, Math.min(99, Number(qty) || 0));
   }
   const settings = await platformSettings(db);
   const previous=await db.get("SELECT id FROM orders WHERE user_id=? AND status<>0 LIMIT 1",[req.user.id]);
@@ -188,7 +189,8 @@ router.post("/orders", requireAuth, async (req, res) => {
         name: product.name,
         category: product.category,
         qty,
-        weightKg: Number(product.weight_kg || 0.5),
+        unit: saleUnit(product.unit),
+        weightKg: unitWeight(product.unit,product.weight_kg),
         price: Number(product.price),
       });
     }
@@ -319,13 +321,14 @@ router.post("/orders", requireAuth, async (req, res) => {
         if (!master?.active)
           throw error(409, "out_of_stock", "کالا توسط مدیریت غیرفعال شده است.");
         const live = await tx.get(
-          "SELECT price,category,active,stock FROM products WHERE id=? FOR UPDATE",
+          "SELECT price,category,active,stock,unit FROM products WHERE id=? FOR UPDATE",
           [item.id],
         );
         if (
           !live?.active ||
           Number(live.stock) < item.qty ||
           Number(live.price) !== item.price ||
+          saleUnit(live.unit) !== item.unit ||
           live.category !== item.category
         )
           throw error(

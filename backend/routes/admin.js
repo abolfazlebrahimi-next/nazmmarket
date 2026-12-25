@@ -1,3 +1,4 @@
+import { saleUnits, unitWeight } from '../product-units.js';
 import adminNotifications from "./admin-notifications.js";
 import { readHomeSections, validateHomeSections } from "../home-sections.js";
 import { freeDeliveryBalance } from "../free-deliveries.js";
@@ -404,6 +405,7 @@ function productInput(b) {
   };
   if (
     !p.name ||
+    !saleUnits.includes(p.unit) ||
     !categories.includes(p.category) ||
     !Number.isSafeInteger(p.base_price) ||
     p.base_price < 1 ||
@@ -415,6 +417,7 @@ function productInput(b) {
     p.max_discount > 90
   )
     return null;
+  p.weight_kg = unitWeight(p.unit, p.weight_kg);
   return p;
 }
 router.get("/products", async (_req, res) =>
@@ -489,11 +492,10 @@ router.put("/products/:id", upload.single("image"), async (req, res) => {
       ],
     );
     await tx.run(
-      "UPDATE products SET name=?,category=?,unit=?,image_url=?,price=CASE WHEN old_price IS NOT NULL AND price < CEIL(old_price*(100-?)/100) THEN CEIL(old_price*(100-?)/100) ELSE price END WHERE master_product_id=?",
+      "UPDATE products SET name=?,category=?,image_url=?,price=CASE WHEN old_price IS NOT NULL AND price < CEIL(old_price*(100-?)/100) THEN CEIL(old_price*(100-?)/100) ELSE price END WHERE master_product_id=?",
       [
         p.name,
         p.category,
-        p.unit,
         image,
         p.max_discount,
         p.max_discount,

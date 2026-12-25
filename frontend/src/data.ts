@@ -214,7 +214,7 @@ export type User = {
   pro?: boolean;
 };
 
-export type OrderItem = { id: number; name: string; qty: number; price: number };
+export type OrderItem = { id: number; name: string; unit?: string; qty: number; price: number };
 export type Order = {
   id: string;
   storeId: number | null;

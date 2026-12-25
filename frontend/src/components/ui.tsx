@@ -240,7 +240,7 @@ export function ProductCard({
       <div className="market-product-price">
         <strong>
           {faNum(firstOrderOffer ? offerPrice : product.price)}{" "}
-          <small>تومان</small>
+          <small>تومان / {product.unit === "کیلو" || product.unit === "کیلوگرم" ? "کیلو" : "عدد"}</small>
         </strong>
         {saved > 0 && (
           <em className="market-product-saving">
@@ -249,7 +249,7 @@ export function ProductCard({
         )}
       </div>
       {firstOrderOffer && (
-        <p className="market-offer-unit">فقط یک عدد · خرید اول</p>
+        <p className="market-offer-unit">فقط یک {product.unit === "کیلو" || product.unit === "کیلوگرم" ? "کیلو" : "عدد"} · خرید اول</p>
       )}
     </article>
   );
@@ -312,7 +312,7 @@ export function FirstOfferCard({
         {product.name}
       </button>
       <div className="first-order-card-price">
-        <strong>{faNum(product.price - off)} تومان</strong>
+        <strong>{faNum(product.price - off)} تومان / {product.unit === "کیلو" || product.unit === "کیلوگرم" ? "کیلو" : "عدد"}</strong>
         <del>{faNum(product.price)}</del>
       </div>
     </article>

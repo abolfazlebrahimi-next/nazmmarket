@@ -1,3 +1,4 @@
+import { saleUnits, saleUnit } from '../product-units.js';
 import {unbindNotificationSession} from "../notifications-service.js";
 import {ensureSellerDeliveryProof,verifySellerDeliveryProof} from "../seller-delivery-proof.js";
 import {addressInServiceArea as insideNazarabad} from "../../shared/serviceArea.mjs";
@@ -708,6 +709,8 @@ router.post("/products/bulk", async (req, res) => {
       "invalid_selection",
       "بین یک تا صد کالا انتخاب کنید.",
     );
+  const units = req.body?.units ?? {};
+  if(typeof units !== 'object' || units === null || Array.isArray(units) || Object.entries(units).some(([id,unit])=>!ids.includes(Number(id)) || !saleUnits.includes(unit)))return fail(res,400,"invalid_unit","واحد فروش را عدد یا کیلو انتخاب کنید.");
   const store = await sellerStore(req.seller.id,req.seller.storeId);
   if (!store) return fail(res, 404, "store_missing", "فروشگاه پیدا نشد.");
   const products = await db.transaction(async (tx) => {
@@ -735,7 +738,7 @@ router.post("/products/bulk", async (req, res) => {
           productId,
           m.name,
           m.category,
-          m.unit,
+          units[id] ?? saleUnit(m.unit),
           m.image_url,
           Math.max(1, Number(m.base_price)),
           req.seller.id,
@@ -762,7 +765,7 @@ router.post("/products", async (req, res) => {
     return fail(res, 400, "invalid_master", "محصول بانک را انتخاب کنید.");
   if (
     Object.keys(req.body || {}).some(
-      (k) => !["masterId", "price", "stock"].includes(k),
+      (k) => !["masterId", "price", "stock", "unit"].includes(k),
     )
   )
     return fail(
@@ -776,6 +779,7 @@ router.post("/products", async (req, res) => {
     Number(req.body.stock ?? 0) < 0
   )
     return fail(res, 400, "invalid_stock", "موجودی معتبر نیست.");
+  if (req.body.unit !== undefined && !saleUnits.includes(req.body.unit)) return fail(res,400,"invalid_unit","واحد فروش را عدد یا کیلو انتخاب کنید.");
   if (!Number.isSafeInteger(price) || price < 1)
     return fail(res, 400, "invalid_price", "قیمت معتبر نیست.");
   const master = await db.get(
@@ -802,7 +806,7 @@ router.post("/products", async (req, res) => {
           id,
           current.name,
           current.category,
-          current.unit,
+          req.body.unit ?? saleUnit(current.unit),
           current.image_url,
           price,
           Number(req.body.stock ?? 0),
@@ -831,20 +835,21 @@ router.patch("/products/:id", async (req, res) => {
   const b = req.body ?? {};
   if (
     Object.keys(b).some(
-      (k) => !["price", "discountPercent", "discountAmount", "stock", "category"].includes(k),
+      (k) => !["price", "discountPercent", "discountAmount", "stock", "category", "unit"].includes(k),
     )
   )
     return fail(
       res,
       400,
       "forbidden_fields",
-      "فقط قیمت، تخفیف، دسته و موجودی قابل تغییر است.",
+      "فقط قیمت، تخفیف، دسته، واحد فروش و موجودی قابل تغییر است.",
     );
   if (
     b.stock !== undefined &&
     (!Number.isSafeInteger(Number(b.stock)) || Number(b.stock) < 0)
   )
     return fail(res, 400, "invalid_stock", "موجودی معتبر نیست.");
+  if(b.unit !== undefined && !saleUnits.includes(b.unit))return fail(res,400,"invalid_unit","واحد فروش را عدد یا کیلو انتخاب کنید.");
   if(b.category !== undefined && !await db.get("SELECT id FROM master_products WHERE category=? LIMIT 1",[String(b.category)]))return fail(res,400,"invalid_category","دستهٔ کالا معتبر نیست.");
   const product = await db.get(
     "SELECT * FROM products WHERE id=? AND seller_id=?",
@@ -877,12 +882,13 @@ router.patch("/products/:id", async (req, res) => {
         price=base-amount;oldPrice=amount?base:null;
       }
       await tx.run(
-        "UPDATE products SET price=?,old_price=?,stock=?,category=? WHERE id=? AND seller_id=?",
+        "UPDATE products SET price=?,old_price=?,stock=?,category=?,unit=? WHERE id=? AND seller_id=?",
         [
           price,
           oldPrice,
           Number(b.stock ?? live.stock),
           b.category ?? live.category,
+          b.unit ?? live.unit,
           product.id,
           req.seller.id,
         ],
