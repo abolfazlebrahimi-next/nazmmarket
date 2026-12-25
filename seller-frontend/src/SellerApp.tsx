@@ -1,4 +1,3 @@
-import PushCenter from "../../shared/PushCenter";
 import OrderItemPhoto from "./OrderItemPhoto";
 import {productFieldTab} from "./productFieldTab";
 import {useOrderAlarm} from "./useOrderAlarm";
@@ -859,7 +858,6 @@ export default function SellerApp() {
             </div>
           </div>
           <div className="topbar-actions">
-            <PushCenter role="seller" token={sellerToken.get()} onNavigate={target=>goTo(target.type==='wallet'?'account':target.type==='order'||target.type==='orders'?'orders':'overview')}/>
             <button type="button" className="btn small seller-alarm-toggle" aria-pressed={orderAlarm.enabled} onClick={orderAlarm.toggle}>{orderAlarm.enabled?'قطع آلارم سفارش':'وصل آلارم سفارش'}</button>
           </div>
         </header>

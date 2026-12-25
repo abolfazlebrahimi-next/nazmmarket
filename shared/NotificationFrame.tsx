@@ -1,6 +1,6 @@
 import {useEffect,useId,useRef,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import './pushCenter.css';
+import './notificationFrame.css';
 
 /** Portal is essential: a sticky/filtered/transformed header is a containing
  * block for fixed descendants. The dialog must belong to the viewport. */

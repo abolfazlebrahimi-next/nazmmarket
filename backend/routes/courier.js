@@ -1,4 +1,3 @@
-import {unbindNotificationSession} from "../notifications-service.js";
 import {consumePanelSignup} from "../panel-signup.js";
 import { commissionRate } from "../../shared/commission.mjs";
 import courierOperations from "./courier-operations.js";
@@ -172,7 +171,7 @@ router.post("/auth/login", loginThrottle, async (req, res) => {
 
 router.use(requireCourier);
 router.post("/auth/logout", async (req, res) => {
-  await unbindNotificationSession(req.courierToken,"courier");
+  await db.run("DELETE FROM courier_sessions WHERE token=?", [req.courierToken]);
   res.json({ ok: true });
 });
 router.get("/auth/me", (req, res) => res.json({ courier: req.courier }));

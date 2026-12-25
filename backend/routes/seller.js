@@ -1,5 +1,4 @@
 import { saleUnits, saleUnit } from '../product-units.js';
-import {unbindNotificationSession} from "../notifications-service.js";
 import {ensureSellerDeliveryProof,verifySellerDeliveryProof} from "../seller-delivery-proof.js";
 import {addressInServiceArea as insideNazarabad} from "../../shared/serviceArea.mjs";
 import {sellerDeliveryFee} from "../seller-delivery-fee.js";
@@ -303,7 +302,7 @@ router.post("/auth/login", loginThrottle, async (req, res) => {
   res.json({ token, seller: sellerPayload(account, store) });
 });
 router.post("/auth/logout", requireSellerAuth, async (req, res) => {
-  await unbindNotificationSession(req.sellerToken,"seller");
+  await db.run("DELETE FROM seller_sessions WHERE token=?", [req.sellerToken]);
   res.json({ ok: true });
 });
 router.get("/auth/me", requireSellerAuth, async (req, res) => {

@@ -1,4 +1,3 @@
-import {startNotificationWorker} from "./notifications-service.js";
 import {drainSmsQueue} from "./routes/admin-sms.js";
 import "./env.js";
 import app from "./app.js";
@@ -7,7 +6,6 @@ import { PORT } from "./config.js";
 import { reassignSweep } from "./reassign.js";
 try {
   await migrate();
-  if(process.env.NOTIFICATION_WORKER_DISABLED!=="true")startNotificationWorker();
   void drainSmsQueue();
   setInterval(()=>void drainSmsQueue(),5000);
   app.listen(PORT, "0.0.0.0", () => console.log(`API listening on ${PORT}`));

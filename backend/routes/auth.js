@@ -1,4 +1,3 @@
-import {unbindNotificationSession} from "../notifications-service.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import { db, mapAddress, mapUser } from "../db.js";
@@ -515,7 +514,7 @@ router.post("/login", loginThrottle, async (req, res) => {
   const addresses = (await db.all("SELECT * FROM addresses WHERE user_id = ? ORDER BY id ASC", [row.id])).map(mapAddress);
   res.json({ token, user: mapUser(row), addresses });
 });
-router.post("/logout", async (req, res) => { await unbindNotificationSession(bearerToken(req),"customer"); res.json({ ok: true }); });
+router.post("/logout", async (req, res) => { await db.run("DELETE FROM sessions WHERE token=?", [bearerToken(req)]); res.json({ ok: true }); });
 router.get("/me", requireAuth, (req, res) => res.json({ user: req.user }));
 router.patch("/profile", requireAuth, async (req, res) => {
   const firstName = sanitizeName(req.body?.firstName ?? req.user.firstName), lastName = sanitizeName(req.body?.lastName ?? req.user.lastName);

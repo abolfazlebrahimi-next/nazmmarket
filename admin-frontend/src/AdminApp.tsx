@@ -1,5 +1,4 @@
 import AdminLogin from "./AdminLogin";
-import Notifications from "./Notifications";
 import HomeSections from "./HomeSections";
 import { userFacingError } from "../../shared/userFacingError.mjs";
 import SmsCenter from "./SmsCenter";
@@ -83,7 +82,6 @@ const pageHints: Record<string, string> = {
   stores: "تأیید و کنترل فروشگاه‌ها",
   couriers: "بررسی مدارک و فعال‌سازی سفیرها",
   operations: "کارمزد، برداشت‌ها و پشتیبانی",
-  notifications:"ارسال فوری و زمان‌بندی‌شده، صندوق اعلان و پیگیری پذیرش FCM",
   sms: "ارسال تکی و انبوه و پیگیری پیامک‌ها",
 };
 type StatGroup = { title: string; note: string; keys: string[]; hero?: string[] };
@@ -419,7 +417,6 @@ export default function AdminApp() {
         ["couriers", "احراز هویت سفیر", Bike],
         ["operations", "مالی و پشتیبانی", ShieldCheck],
         ["sms", "مرکز پیامک", MessageSquare],
-        ["notifications", "مدیریت اعلان‌ها", MessageSquare],
       ],
     },
   ];
@@ -672,7 +669,7 @@ export default function AdminApp() {
           </>
         ) : page === "waitlist" ? (
           <Waitlist />
-        ) : page === "notifications" ? (<Notifications api={api}/>) : page === "sms" ? (
+        ) : page === "sms" ? (
           <SmsCenter api={api} />
         ) : page === "operations" ? (
           <Operations api={api} />

@@ -1,6 +1,6 @@
 import PaymentPending from "../components/PaymentPending";
 import { api } from "../api/client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -347,11 +347,4 @@ export default function OrdersView({
       )}
     </div>
   );
-}
-
-/** Resolves deep links against the existing owner-checked order API. */
-export function NotificationOrderDetails({c,id}:{c:AppCtx;id:string}){
- const [order,setOrder]=useState<Order|null>(null),[error,setError]=useState('');
- useEffect(()=>{let active=true;setOrder(null);setError('');void api.orders.get(id).then(r=>{if(active)setOrder(r.order);}).catch(()=>{if(active)setError('سفارش یافت نشد یا دسترسی به آن مجاز نیست.');});return()=>{active=false;};},[id]);
- return <div className="mx-auto max-w-3xl p-4"><ScreenHeader title="جزئیات سفارش" onBack={()=>{c.closeSub();c.go('orders');}}/>{error?<p role="alert">{error}</p>:order?<OrderCard c={c} o={order}/>:<p>در حال دریافت سفارش…</p>}</div>;
 }

@@ -24,7 +24,6 @@ export type Sub =
     }
   | { name: "favorites" }
   | { name: "order-history" }
-  | {name:"notification-order";id:string}
   | { name: "account-detail"; id: "codes" | "payments" }
   | { name: "map" }
   | { name: "stores" }

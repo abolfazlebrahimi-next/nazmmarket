@@ -59,13 +59,6 @@ CHROMIUM_PATH=/path/to/chromium node scripts/test-address-courier-redesign.mjs
 - برای بازگشت از پس‌زمینه، pageshow و resize/visualViewport، invalidate/resize/repaint بدون نابودکردن نقشه اجرا می‌شود؛ resize با ابعاد صفر نادیده گرفته می‌شود. context loss پیام و مسیر بازیابی دارد.
 - TypeScript و build پیک موفق؛ تست مرورگر با HTTP mock، حذف کارت مبلغ/منوی قدیمی، بازشدن سفارش‌ها از منو، حفظ همان canvas در تعویض صفحه و ثابت‌ماندن دوربین بعد از سفارش جدید را هم کنترل می‌کند. تست واحد فاصله موفق است. رفتار واقعی WebGL/Safari روی گوشی کاربر و دسترسی زنده سرویس نقشه در این محیط تأیید نشده‌اند.
 
-## Responsive notification centers (all panels)
-- Customer, seller and courier notification dialogs now portal to `document.body`, escaping sticky headers with filters/transforms. Desktop dialog and mobile bottom sheet fit the viewport, with fixed heading/actions, independent scrolling, long-text/image containment and safe-area spacing.
-- Added keyboard focus containment/restoration, Escape/outside dismissal and fixed-body background scroll locking. The courier trip drawer uses the same frame; switching away from its embedded inbox does not leave a modal open.
-- Admin composer/history gains responsive overflow handling for narrow screens, long recipients and history content.
-- Verification: all four panel TypeScript checks and production builds passed (existing bundle-size warnings). Browser regression passed at 320px, 390px, desktop and landscape for three inboxes, plus actual admin composer/history at mobile/landscape/desktop. Covered portal placement under transformed/filtered headers, scrolling, read-all, focus, close, empty/error and courier inline mode. Address/courier/OTP regression passed; six focused API/distance tests passed.
-- Browser HTTP was mocked; live delivery/Firebase/provider behavior and physical iOS Safari were not verified. No notification provider, backend financial workflow or deployment changed.
-
 ## Product sale units: count / kilogram
 - Admin add/edit uses exactly «عدد» and «کیلو». Seller bank picker supports a unit per selected product; seller price/stock editor can save that unit with the price and inventory. Admin catalog metadata edits preserve each store's chosen sale unit.
 - Prices are per sale unit, quantities and stock remain whole units. Three units of yogurt sold by kg means 3kg, price 100 totals 300 before existing discounts/fees. Customer cards/cart/checkout/history and seller order rows identify the unit; order JSON snapshots retain it and seller SMS uses it without provider changes.

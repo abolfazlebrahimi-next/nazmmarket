@@ -1,5 +1,4 @@
 import { saleUnits, unitWeight } from '../product-units.js';
-import adminNotifications from "./admin-notifications.js";
 import { readHomeSections, validateHomeSections } from "../home-sections.js";
 import { freeDeliveryBalance } from "../free-deliveries.js";
 import { decryptSellerValue } from "../seller-security.js";
@@ -79,7 +78,6 @@ router.post("/login/verify",loginThrottle,async(req,res)=>{
  res.json({token});
 });
 router.use(requireAdmin);
-router.use("/notifications",adminNotifications);
 router.get("/home-sections",async(_req,res)=>res.json({sections:await readHomeSections(db)}));
 router.get("/home-sections/products",async(_req,res)=>res.json({products:await db.all("SELECT p.id,p.name,p.category,p.active,p.stock,p.image_url AS imageUrl,p.price,p.old_price AS oldPrice,s.name AS storeName FROM products p JOIN stores s ON s.id=p.store_id WHERE p.seller_id IS NOT NULL ORDER BY p.id DESC")}));
 router.put("/home-sections",async(req,res)=>{

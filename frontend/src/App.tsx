@@ -1,5 +1,3 @@
-import PushCenter from "../../shared/PushCenter";
-import {NotificationOrderDetails} from "./pages/Orders";
 import { deliveryTariff } from "../../shared/deliveryTariff.mjs";
 import { commissionBreakdown } from "../../shared/commission.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1067,7 +1065,6 @@ export default function App() {
     content = <CategoryPage c={c} catId={sub.id} />;
   else if (sub?.name === "search") content = <SearchPage c={c} />;
   else if (sub?.name === "favorites") content = <FavoritesPage c={c} />;
-  else if (sub?.name === "notification-order")content=<NotificationOrderDetails c={c} id={sub.id}/>;
   else if (sub?.name === "order-history")
     content = <OrdersView c={c} historyOnly />;
   else if (sub?.name === "account-detail")
@@ -1166,7 +1163,6 @@ export default function App() {
           </nav>
 
           <div className="mr-auto flex min-w-0 items-center gap-2 mobile-app-actions">
-            <PushCenter role="customer" token={token} onNavigate={target=>{if(target.type==='order'&&target.orderId)c.openSub({name:'notification-order',id:target.orderId});else if(target.type==='wallet')c.setSheet('wallet');else if(target.type==='support')c.setSheet('support');else{c.closeSub();c.go(target.type==='orders'?'orders':'home');}}}/>
             <button
               type="button"
               onClick={() => c.openSub({ name: "search" })}

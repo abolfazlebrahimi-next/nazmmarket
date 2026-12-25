@@ -34,9 +34,7 @@ try{
   if(path.endsWith('/auth/me'))data={courier:{id:7,fullName:'سفیر آزمایشی',phone:'09120000000',active:true,online,verificationStatus:'approved',lat:35.967,lng:50.65}};
   else if(path.endsWith('/orders'))data={orders:[order],online,locationFresh:true,dispatchStatus:'active_trip'};
   else if(path.endsWith('/availability')){online=JSON.parse(r.request().postData()).online;availability++;data={online};}
-  else if(path==='/api/notifications/unread-count')data={count:1};
-  else if(path==='/api/notifications')data={items:[{id:'1',title:'پیام آزمایشی',body:'متن اعلان',createdAt:Date.now(),readAt:null,target:{type:'home'}}],nextBefore:null};
-  else if(path.endsWith('/notifications'))data={notifications:[],unread:0};
+  else if(path.endsWith('/notifications'))data={notifications:[{id:1,title:'پیام آزمایشی',body:'متن سفر',created_at:new Date().toISOString(),is_read:false}],unread:1};
   else if(path.endsWith('/wallet'))data={available:120000,earned:120000,ledger:[],withdrawals:[],periods:{}};
   else if(path.endsWith('/tickets'))data={tickets:[]};
   return r.fulfill({contentType:'application/json',body:JSON.stringify(data)});

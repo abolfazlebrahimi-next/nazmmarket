@@ -1,5 +1,4 @@
 import "express-async-errors";
-import notificationRoutes from "./routes/notifications.js";
 /**
  * نظرآباد شاپ — Node.js backend (Express + MySQL).
  *
@@ -59,7 +58,6 @@ app.use(
     fallthrough: false,
   }),
 );
-app.use("/api/notifications",notificationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/seller", sellerRoutes);
 app.use("/api/courier", courierRoutes);

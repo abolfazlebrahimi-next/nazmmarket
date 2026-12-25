@@ -1,4 +1,3 @@
-import {migrateNotifications} from "./notifications-schema.js";
 import { collectAtDoor } from "./delivery-collection.js";
 /**
  * MySQL persistence for the customer storefront.
@@ -302,7 +301,6 @@ export async function migrate() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   ];
   for (const sql of schema) await db.run(sql);
-  await migrateNotifications(db);
   await ensureColumn("admin_sessions", "mfa_verified", "TINYINT NOT NULL DEFAULT 0");
   // Add the purpose to older auth_otp tables without dropping pending rows.
   await ensureColumn("auth_otps", "purpose", "VARCHAR(24) NOT NULL DEFAULT 'login'");
