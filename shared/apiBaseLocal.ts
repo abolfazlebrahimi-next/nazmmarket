@@ -1,2 +1,2 @@
-// Compatibility import; every panel now uses the same local backend.
+// Compatibility import; every panel now uses the same main API.
 export {API_BASE,apiUrl,apiMedia} from './apiBase';

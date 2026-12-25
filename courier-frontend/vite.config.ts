@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
           target:
             process.env.API_PROXY_TARGET ||
             env.API_PROXY_TARGET ||
-            "http://127.0.0.1:4000",
+            "https://37.152.188.177",
           changeOrigin: true,
         },
       },

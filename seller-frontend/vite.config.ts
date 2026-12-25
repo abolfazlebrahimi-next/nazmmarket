@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => {
   const target =
     process.env.API_PROXY_TARGET ||
     env.API_PROXY_TARGET ||
-    "http://127.0.0.1:4000";
+    "https://37.152.188.177";
   console.info(`[seller] API proxy: ${new URL(target).origin}`);
   return {
     plugins: [react()],
